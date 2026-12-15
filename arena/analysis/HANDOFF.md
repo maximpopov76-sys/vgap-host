@@ -184,3 +184,5 @@ VGAP_INTENT_MODE=enforce PYTHONPATH=. .venv/bin/python -m bots.arena.run_panel \
 - Долгосрочное видение «Джарвис» для игрока (брифинг хода, автоматизация рутины, командный режим, корпус знаний): `arena/analysis/JARVIS-VISION.md`. Не забыть при планировании 0.4+/Golden_Games/ассистента.
 
 - Решение пользователя (2026-12-15): Python остаётся на роли кластеризации/выделения паттернов — JEV проиграл по времени/масштабу; JEV рассматривается только как offline-оценщик паттернов/правил (при доказанной пользе). Векторная БД/корпус знаний — отложено до структурных решений (см. `STRATEGY-KNOWLEDGE-BASE.md`, `JARVIS-VISION.md`).
+
+- Stage 3 seed готов: `arena/analysis/strategy-sources/PLAYBOOK-SCHEMA.md`, `DERIVED-RULES-v0.md`, `playbooks-v0.json` (2 playbook, 40 правил: general early-econ + Federation torp/refit; 65 features, 24 action bindings, 39 probes). Следующий шаг — `vgap_bot/playbook.py` + FeatureProvider/RuleEngine/CLI-валидатор/пробы по спеке.

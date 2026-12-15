@@ -26,7 +26,14 @@ has a second bot.  ``run.name`` is the series identifier
 Every metric cell is two segments: the number keeps its metric role and the
 arrow against ``Avg`` is coloured separately -- ``↑``/``↓`` green when the
 change is an improvement, red when it is not, ``=`` muted.  Growth is good
-for every metric except ``DRY`` (dry ships).  ``Avg`` has no arrows.
+for every metric except ``DRY`` (dry ships).  ``Avg`` has no arrows: its
+arrow slot is a muted space, so columns never shift.  Rows are compact: no
+separator segments, each value reserves one character for the arrow.
+
+The widget document also carries ``legend``: short ``line`` nodes explaining
+the columns, rows and quality probes.  The ``P`` line ends with a green
+``ЛЕГЕНДА`` segment carrying ``action: legend``; the plugin toggles the
+legend on click.
 
 Metric columns: ``PL`` planets, ``BS`` bases, ``SHP`` ships, ``MND`` mined
 resources in Mt (``RaceMetrics.mined`` is in kt, divided by 1000), ``ALC``
@@ -601,31 +608,29 @@ def _metric_role(field: str, value) -> str:
 
 
 def _metric_widths(
-    average: list[dict], last: list[dict], arrows: bool
+    average: list[dict], last: list[dict], arrows: bool = True
 ) -> list[int]:
-    """Exactly the longest header or value of each column (arrow included)."""
-    widths = [max(len("Avg"), len("Last"))]
+    """Widths of the compact rows: each value keeps one arrow slot."""
+    widths = [max(len("Avg"), len("Last")) + 1]  # trailing space after label
     for index, field in enumerate(FIELDS):
         format_cell = _CELL_FORMATTERS.get(field, _cell)
         lengths = [len(TABLE_HEADER[index + 1])]
-        if average:
-            lengths.append(len(format_cell(average[0].get(field, 0))))
-        if last:
-            length = len(format_cell(last[0].get(field, 0)))
-            if arrows and average:
-                length += 1
-            lengths.append(length)
+        for seat in (average, last):
+            if seat:
+                # One character is always reserved for ↑/↓/= (a muted space
+                # when there is no comparison), so columns never shift.
+                lengths.append(len(format_cell(seat[0].get(field, 0))) + 1)
         widths.append(max(lengths))
     return widths
 
 
 def _fit_metric_widths(widths: list[int]) -> list[int]:
-    """Trim the widest columns only if the line would exceed 40 columns."""
+    """Trim the widest columns only if the compact line exceeds 40 columns."""
     widths = list(widths)
-    minimum = [max(len("Avg"), len("Last"))] + [
-        len(header) for header in TABLE_HEADER[1:]
+    minimum = [max(len("Avg"), len("Last")) + 1] + [
+        len(header) + 1 for header in TABLE_HEADER[1:]
     ]
-    while sum(widths) + len(widths) - 1 > LINE_WIDTH:
+    while sum(widths) > LINE_WIDTH:
         slack = [
             (width - floor, index)
             for index, (width, floor) in enumerate(zip(widths, minimum))
@@ -638,14 +643,9 @@ def _fit_metric_widths(widths: list[int]) -> list[int]:
     return widths
 
 
-def _segments(cells: list[list[dict]]) -> list[dict]:
-    """Join cell segment lists with one muted space between columns."""
-    segments = []
-    for index, cell in enumerate(cells):
-        if index:
-            segments.append({"text": " ", "role": "muted"})
-        segments.extend(cell)
-    return segments
+def _join_cells(cells: list[list[dict]]) -> list[dict]:
+    """Concatenate cell segments: padding, not separators, aligns columns."""
+    return [segment for cell in cells for segment in cell]
 
 
 def _line_length(node: dict) -> int:
@@ -655,8 +655,15 @@ def _line_length(node: dict) -> int:
 def _header_line(widths: list[int]) -> dict:
     cells = [[{"text": TABLE_HEADER[0].rjust(widths[0]), "role": "muted"}]]
     for header, width in zip(TABLE_HEADER[1:], widths[1:]):
-        cells.append([{"text": header.rjust(width), "role": "muted"}])
-    return {"type": "line", "kind": "header", "segments": _segments(cells)}
+        cells.append([{"text": " "}, {"text": header.rjust(width)}])
+    return {
+        "type": "line",
+        "kind": "header",
+        "segments": [
+            {**segment, "role": "muted"}
+            for segment in _join_cells(cells)
+        ],
+    }
 
 
 def _metric_line(
@@ -673,19 +680,18 @@ def _metric_line(
         value = seat.get(field, 0)
         text = _CELL_FORMATTERS.get(field, _cell)(value)
         role = _metric_role(field, value)
-        if reference is None:
-            cells.append([{"text": text.rjust(width), "role": role}])
-            continue
-        marker, arrow_role = _change(
-            value, reference.get(field, 0), FIELD_BETTER[field]
-        )
+        marker, arrow_role = " ", "muted"
+        if reference is not None:
+            marker, arrow_role = _change(
+                value, reference.get(field, 0), FIELD_BETTER[field]
+            )
         cells.append(
             [
                 {"text": text[: max(0, width - 1)].rjust(width - 1), "role": role},
                 {"text": marker, "role": arrow_role},
             ]
         )
-    return {"type": "line", "kind": kind, "segments": _segments(cells)}
+    return {"type": "line", "kind": kind, "segments": _join_cells(cells)}
 
 
 def _run_line(run: dict, matches: int | None = None) -> tuple[dict, bool]:
@@ -775,6 +781,41 @@ def _probe_summary(records: list[dict]) -> dict:
     }
 
 
+#: Short reference shown on click; every line fits the 40-column sidebar.
+LEGEND_LINES = (
+    "PL планеты  BS базы  SHP корабли",
+    "MND добыча Mt (kt/1000)  ALC алхимики",
+    "DRY сухие корабли  TimS Tim score",
+    "Avg среднее  Last последний матч",
+    "↑/↓ Last−Avg: зелёный = лучше",
+    "красный = хуже (DRY наоборот)",
+    "Q fwe first_wave_empty_cargo_count",
+    "  меньше лучше",
+    "Q use useful_mission_pct - больше лучше",
+    "M ch intent_owner_churn_pct",
+    "  ch меньше лучше",
+    "M h handoff_to_hold_pct - меньше лучше",
+    "M wo write_off_count - меньше лучше",
+    "P passed/checked проб - больше лучше",
+    "Клик ЛЕГЕНДА - справка",
+)
+
+
+def _legend() -> list[dict]:
+    """Declarative legend nodes for the widget's ``legend`` field."""
+    return [
+        {
+            "type": "line",
+            "segments": [{"text": text, "role": "muted"}],
+        }
+        for text in LEGEND_LINES
+    ]
+
+
+def _legend_segment() -> dict:
+    return {"text": "ЛЕГЕНДА", "role": "green", "action": "legend"}
+
+
 def _passed_line(summary: dict) -> dict | None:
     avg_passed, avg_checked = summary["avg_passed"], summary["avg_checked"]
     last_passed, last_checked = summary["last_passed"], summary["last_checked"]
@@ -802,7 +843,25 @@ def _passed_line(summary: dict) -> dict | None:
                 last_passed / last_checked, avg_passed / avg_checked, True
             )
             segments.append({"text": marker, "role": role})
+    used = sum(len(segment["text"]) for segment in segments)
+    padding = LINE_WIDTH - used - len(_legend_segment()["text"])
+    if padding >= 0:
+        segments.append({"text": " " * padding, "role": "muted"})
+        segments.append(_legend_segment())
     return {"type": "line", "kind": "quality-p", "segments": segments}
+
+
+def _legend_link_line() -> dict:
+    """Legend link on its own line, right-aligned, when P is too long."""
+    return {
+        "type": "line",
+        "kind": "legend-link",
+        "segments": [
+            {"text": " " * (LINE_WIDTH - len(_legend_segment()["text"])),
+             "role": "muted"},
+            _legend_segment(),
+        ],
+    }
 
 
 def _layout(
@@ -858,6 +917,11 @@ def _layout(
         passed = _passed_line(quality)
         if passed:
             layout.append(passed)
+            if not any(
+                segment.get("action") == "legend"
+                for segment in passed["segments"]
+            ):
+                layout.append(_legend_link_line())
     if last and last_match:
         layout.append(
             {
@@ -897,6 +961,7 @@ def build_display(
             compare=comparable,
             quality=_probe_summary(records),
         ),
+        "legend": _legend(),
     }
 
 
@@ -928,6 +993,7 @@ def widget_from_legacy(legacy: dict) -> dict:
         "updatedAt": _now_iso(),
         "ttlMs": DISPLAY_TTL_MS,
         "producer": "bots.tools.arena_stats (migrated from arena.json)",
+        "legend": _legend(),
         "layout": _layout(run, matches, average, last_rows, last.get("matchId")),
     }
 
@@ -1054,6 +1120,7 @@ def update_live(
     else:
         existing = dict(existing)
         existing["updatedAt"] = _now_iso()
+        existing.setdefault("legend", _legend())
         layout = [
             dict(node) if isinstance(node, dict) else node
             for node in existing.get("layout") or []

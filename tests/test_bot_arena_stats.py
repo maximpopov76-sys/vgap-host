@@ -86,19 +86,29 @@ def line_text(node):
 
 
 def metric_cells(node):
-    """Cell segments of a metric line: text, role and an optional arrow."""
+    """Pairs of value + arrow-slot segments of a compact metric line."""
+    segments = node["segments"][1:]
     cells = []
-    for segment in node["segments"][1:]:
-        if segment["text"] == " " and segment["role"] == "muted":
-            continue
-        if segment["text"] in ("↑", "↓", "=") and cells:
-            cells[-1]["arrow"] = segment["text"]
-            cells[-1]["arrowRole"] = segment["role"]
-        else:
-            cells.append(
-                {"text": segment["text"].strip(), "role": segment["role"]}
-            )
+    for index in range(0, len(segments), 2):
+        value, slot = segments[index], segments[index + 1]
+        cells.append(
+            {
+                "text": value["text"].strip(),
+                "role": value["role"],
+                "arrow": None if slot["text"] == " " else slot["text"],
+                "arrowRole": slot["role"],
+            }
+        )
     return cells
+
+
+def header_cells(node):
+    """Header labels, ignoring the muted single-space separators."""
+    return [
+        segment["text"].strip()
+        for segment in node["segments"][1:]
+        if segment["text"].strip()
+    ]
 
 
 def metric_nodes(document):
@@ -283,9 +293,8 @@ class ArenaStatsTests(unittest.TestCase):
                 )
             ]
         )
-        # The label column of the header is blank (it is dropped by the helper).
         self.assertEqual(
-            [cell["text"] for cell in metric_cells(line(document, "header"))],
+            header_cells(line(document, "header")),
             ["PL", "BS", "SHP", "MND", "ALC", "DRY", "TimS"],
         )
         cells = metric_cells(line(document, "avg"))
@@ -297,10 +306,16 @@ class ArenaStatsTests(unittest.TestCase):
             [cell["role"] for cell in cells],
             ["green", "blue", "yellow", "purple", "orange", "red", "green"],
         )
-        # A single match has nothing to compare against: no arrows at all.
+        # No comparison: every arrow slot is a muted space, no separators.
         self.assertEqual(
-            [cell.get("arrow") for cell in metric_cells(line(document, "last"))],
+            [cell["arrow"] for cell in metric_cells(line(document, "last"))],
             [None] * len(FIELDS),
+        )
+        self.assertTrue(
+            all(
+                cell["arrowRole"] == "muted"
+                for cell in metric_cells(line(document, "avg"))
+            )
         )
         self.assertLessEqual(len(line_text(line(document, "avg"))), 40)
 
@@ -373,14 +388,20 @@ class ArenaStatsTests(unittest.TestCase):
         ]
         average = average_rows(records)
         last = average_rows([records[-1]])
-        widths = arena_stats._metric_widths(average, last, arrows=True)
-        self.assertEqual(widths[0], 4)
-        self.assertEqual(widths[1], 4)  # PL header 2, "110↑" 4
-        self.assertEqual(widths[7], 5)  # TimS header 4, "9999↑" 5
-        self.assertLessEqual(sum(widths) + len(widths) - 1, 40)
+        widths = arena_stats._metric_widths(average, last)
+        self.assertEqual(widths[0], 5)  # "Last" + one trailing space
+        self.assertEqual(widths[1], 4)  # "110↑" reserves the arrow slot
+        self.assertEqual(widths[7], 5)  # "9999↑"
+        self.assertLessEqual(sum(widths), 40)
         document = build_display(records)
         for node in metric_nodes(document):
             self.assertLessEqual(len(line_text(node)), 40)
+        # Compact rows have no explicit separators between metrics.
+        self.assertEqual(
+            [segment["text"] for segment in line(document, "last")["segments"][1:]
+             if segment["text"] == " "],
+            [],
+        )
 
     def test_quality_lines_from_probes(self):
         document = build_display(
@@ -423,9 +444,10 @@ class ArenaStatsTests(unittest.TestCase):
             line_text(line(document, "quality-m")),
             "M ch45.0→59.0↑ h2.0→0.0↓ wo527→830↑",
         )
-        self.assertEqual(
-            line_text(line(document, "quality-p")), "P 36/40→36/40="
-        )
+        p_text = line_text(line(document, "quality-p"))
+        self.assertTrue(p_text.startswith("P 36/40→36/40="))
+        self.assertTrue(p_text.endswith("ЛЕГЕНДА"))
+        self.assertEqual(len(p_text), 40)
         q_arrows = [
             segment["role"]
             for segment in line(document, "quality-q")["segments"]
@@ -463,7 +485,55 @@ class ArenaStatsTests(unittest.TestCase):
         self.assertNotIn("↑", text)
         self.assertNotIn("↓", text)
         self.assertNotIn("=", text)
-        self.assertEqual(line_text(line(document, "quality-p")), "P 36/40")
+        p_text = line_text(line(document, "quality-p"))
+        self.assertTrue(p_text.startswith("P 36/40"))
+        self.assertTrue(p_text.endswith("ЛЕГЕНДА"))
+
+    def test_clickable_legend_segment_and_legend_document(self):
+        document = build_display(
+            [
+                record(
+                    "a",
+                    mp=seat(),
+                    probes={"write_off_count": 224},
+                    checked=40,
+                    passed=36,
+                )
+            ]
+        )
+        segments = line(document, "quality-p")["segments"]
+        legend = [segment for segment in segments if segment.get("action")]
+        self.assertEqual(
+            legend,
+            [{"text": "ЛЕГЕНДА", "role": "green", "action": "legend"}],
+        )
+        self.assertEqual(len(line_text(line(document, "quality-p"))), 40)
+        self.assertIn("legend", document)
+        self.assertTrue(document["legend"])
+        for node in document["legend"]:
+            self.assertEqual(node["type"], "line")
+            self.assertLessEqual(len(node["segments"][0]["text"]), 40)
+        legend_text = "\n".join(
+            node["segments"][0]["text"] for node in document["legend"]
+        )
+        for word in ("PL", "BS", "SHP", "MND", "ALC", "DRY", "TimS",
+                     "Avg", "Last", "fwe", "use", "ch", "h", "wo",
+                     "passed/checked"):
+            self.assertIn(word, legend_text)
+
+    def test_migration_has_a_legend(self):
+        legacy = {
+            "format": 2,
+            "run": {"name": "old", "turn": 1, "turns": 1},
+            "averages": {"matches": 1, "rows": [{"label": "MP"}]},
+            "last": {"matchId": "m1", "rows": [{"label": "MP"}]},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy_path = Path(tmp) / "arena.json"
+            widget_path = Path(tmp) / "widget.json"
+            legacy_path.write_text(json.dumps(legacy), encoding="utf-8")
+            document = migrate_legacy(legacy_path, display=widget_path)
+        self.assertEqual(document["legend"], arena_stats._legend())
 
     def test_record_without_probes_has_no_quality_lines(self):
         document = build_display([record("a", mp=seat())])

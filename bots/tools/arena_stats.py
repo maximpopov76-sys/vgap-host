@@ -1,32 +1,37 @@
 #!/usr/bin/env python3
-"""Arena match statistics for the resilience sidebar.
+"""Arena match statistics for the resilience sidebar widget.
 
-The plugin only renders a small JSON document; this tool is the producer
-that knows how to read an arena match (archived ``turns.tar.gz`` or the live
-tmpfs work directory), count what our bot achieved and keep a small
-registry of matches.
+The plugin renders one declarative widget per project; this tool is the
+producer that reads an arena match (archived ``turns.tar.gz`` or the live
+tmpfs work directory), counts what our bot achieved, keeps a small registry
+of matches and writes the widget layout.
 
-Output schemas::
+Output files::
 
-    bots/bot_metrics/arena_matches.json   # registry, one record per match
-    .opencode/resilience/arena.json       # what the TUI renders (format 2)
+    bots/bot_metrics/arena_matches.json      # registry, one record per match
+    .opencode/resilience/widget.json         # sidebar widget (schema 1)
 
-The display document is::
+The widget document is::
 
-    {"format": 2, "updatedAt": "ISO",
-     "run": {"name": "run-0004", "turn": 37, "turns": 100, "active": true},
-     "averages": {"matches": 3, "rows": [{"label": "MP", ...}]},
-     "last": {"matchId": "...", "rows": [{"label": "MP", ...}]}}
+    {"schema": 1, "id": "vgap-arena", "updatedAt": "ISO", "ttlMs": ...,
+     "layout": [{"type": "line", ...}, {"type": "table", ...}, ...]}
 
+The layout is a run line (series name, TURN, optional progress), an ``Avg``
+table over every recorded match and a ``Last`` table for the newest one.
 Only the MP seat (our bot) is reported: the arena no longer has a second
 bot.  ``run.name`` is the series identifier (``MatchConfig.series_name``,
 written as ``series`` in ``match.json``).
+
+The old ``.opencode/resilience/arena.json`` (format 2) is no longer read by
+the plugin.  ``migrate`` converts it into the new widget without losing the
+recorded averages/last values.
 
 Usage::
 
     python -m bots.tools.arena_stats record /tmp/opencode/arena_try9/s409-...
     python -m bots.tools.arena_stats live /mnt/vgap-arena-ram/vgap-arena/s410-...
     python -m bots.tools.arena_stats sync DIR [DIR ...]
+    python -m bots.tools.arena_stats migrate [arena.json] [--to widget.json]
     python -m bots.tools.arena_stats show
 """
 
@@ -44,16 +49,21 @@ from pathlib import Path
 from bots.tools.bot_metrics import collect
 
 __all__ = [
-    "DISPLAY_FORMAT",
     "DISPLAY_PATH",
     "FIELDS",
+    "LEGACY_DISPLAY_PATH",
     "REGISTRY_PATH",
+    "TABLE_HEADER",
+    "WIDGET_ID",
+    "WIDGET_SCHEMA",
     "average_rows",
     "build_display",
     "match_record",
+    "migrate_legacy",
     "record_match",
     "run_block",
     "update_live",
+    "widget_from_legacy",
 ]
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -66,11 +76,18 @@ REGISTRY_PATH = Path(
 DISPLAY_PATH = Path(
     os.environ.get(
         "ARENA_STATS_DISPLAY",
-        PROJECT_ROOT / ".opencode" / "resilience" / "arena.json",
+        PROJECT_ROOT / ".opencode" / "resilience" / "widget.json",
     )
 )
-DISPLAY_FORMAT = 2
-#: Display order of the averaged columns (the TUI renders them as a table).
+#: The format-2 document the old plugin rendered; only ``migrate`` reads it.
+LEGACY_DISPLAY_PATH = PROJECT_ROOT / ".opencode" / "resilience" / "arena.json"
+WIDGET_SCHEMA = 1
+WIDGET_ID = "vgap-arena"
+#: The widget goes muted after this long without an update.
+DISPLAY_TTL_MS = 6 * 60 * 60 * 1000
+#: Sidebar width the run line tries to stay within.
+LINE_WIDTH = 40
+#: Display order of the averaged columns (the widget renders them as a table).
 FIELDS = (
     "planets",
     "bases",
@@ -331,8 +348,30 @@ def match_record(match: Path) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Registry -> display document
+# Registry -> sidebar widget
 # ---------------------------------------------------------------------------
+#: Table header: label column plus one column per :data:`FIELDS` entry.
+TABLE_HEADER = ("Avg", "PL", "BS", "SHP", "FAC", "MIN", "ALC", "DRY", "TimS")
+#: Narrowest useful column widths; full values are never cut on purpose.
+TABLE_MIN_WIDTHS = (4, 3, 2, 3, 4, 4, 3, 3, 4)
+#: Role of each value cell.  ``dry`` is coloured from its value.
+TABLE_ROLES = (
+    "green",
+    "blue",
+    "yellow",
+    "purple",
+    "purple",
+    "orange",
+    None,
+    "green",
+)
+_LAYOUT_TYPES = frozenset({"line", "text", "table", "kv", "rows", "bars"})
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
 def _load_registry() -> dict:
     data = _read_json(REGISTRY_PATH)
     if data is None:
@@ -405,34 +444,185 @@ def run_block(records: list[dict], work_match: Path | None = None) -> dict:
     }
 
 
+# -- widget primitives ------------------------------------------------------
+def _cell(value) -> str:
+    """A metric as a rounded integer cell; missing values render as 0."""
+    try:
+        return str(int(round(float(value))))
+    except (TypeError, ValueError):
+        return "0"
+
+
+def _dry_role(value) -> str:
+    return "red" if _cell(value) != "0" and float(value or 0) > 0 else "green"
+
+
+def _seat_cells(seat: dict) -> list[str]:
+    return [_cell(seat.get(field, 0)) for field in FIELDS]
+
+
+def _table_widths(seats: list[dict]) -> list[int]:
+    widths = list(TABLE_MIN_WIDTHS)
+    for index, header in enumerate(TABLE_HEADER):
+        widths[index] = max(widths[index], len(header))
+    for seat in seats:
+        for index, cell in enumerate(_seat_cells(seat), start=1):
+            widths[index] = max(widths[index], len(cell))
+    return widths
+
+
+def _table_row(seat: dict, label: str, label_role: str) -> dict:
+    cells = [label, *_seat_cells(seat)]
+    roles = [label_role]
+    for role, field in zip(TABLE_ROLES, FIELDS):
+        roles.append(_dry_role(seat.get(field, 0)) if role is None else role)
+    return {"cells": cells, "roles": roles}
+
+
+def _table(
+    title: str, seats: list[dict], label_role: str, widths: list[int]
+) -> dict:
+    return {
+        "type": "table",
+        "header": [title, *TABLE_HEADER[1:]],
+        "widths": widths,
+        "align": ["left", *["right"] * (len(TABLE_HEADER) - 1)],
+        "rows": [_table_row(seat, "MP", label_role) for seat in seats],
+    }
+
+
+def _run_line(run: dict, matches: int | None = None) -> tuple[dict, bool]:
+    """The run line and whether the match count fits on it."""
+    name = str(run.get("name") or "?")
+    turn = int(run.get("turn") or 0)
+    turns = int(run.get("turns") or 0)
+    active = bool(run.get("active"))
+    segments = [{"text": name, "role": "orange"}]
+    if active:
+        segments[0]["blink"] = True
+    segments.append({"text": " TURN:", "role": "muted"})
+    segments.append({"text": str(turn), "role": "orange"})
+    length = len(name) + len(" TURN:") + len(str(turn))
+    matches_shown = False
+    if turns > 0 and length + len(f"/{turns}") <= LINE_WIDTH:
+        segments.append({"text": f"/{turns}", "role": "muted"})
+    elif matches is not None and length + len(f" matches:{matches}") <= LINE_WIDTH:
+        segments.append({"text": f" matches:{matches}", "role": "muted"})
+        matches_shown = True
+    return {"type": "line", "kind": "run", "segments": segments}, matches_shown
+
+
+def _layout(
+    run: dict,
+    matches: int | None,
+    average: list[dict],
+    last: list[dict],
+    last_match: str | None = None,
+) -> list[dict]:
+    """A valid layout: run line first, then optional Avg/Last tables."""
+    line, matches_shown = _run_line(run, matches)
+    layout = [line]
+    if matches and not matches_shown:
+        layout.append(
+            {
+                "type": "text",
+                "kind": "matches",
+                "text": f"matches: {matches}",
+                "role": "muted",
+            }
+        )
+    widths = _table_widths([*average, *last])
+    if average:
+        layout.append(_table("Avg", average, "green", widths))
+    if last:
+        layout.append(_table("Last", last, "blue", widths))
+        if last_match:
+            layout.append(
+                {
+                    "type": "kv",
+                    "kind": "match",
+                    "items": [
+                        {
+                            "label": "match",
+                            "value": str(last_match),
+                            "role": "muted",
+                        }
+                    ],
+                }
+            )
+    return layout
+
+
 def build_display(
     records: list[dict], work_match: Path | None = None
 ) -> dict:
+    """Build the sidebar widget document from the registry records."""
     last = _last_record(records)
     return {
-        "format": DISPLAY_FORMAT,
-        "updatedAt": datetime.now(timezone.utc).isoformat(),
-        "run": run_block(records, work_match),
-        "averages": {
-            "matches": len(records),
-            "rows": average_rows(records),
-        },
-        "last": (
-            {
-                "matchId": last.get("matchId"),
-                "rows": average_rows([last]),
-            }
-            if last
-            else None
+        "schema": WIDGET_SCHEMA,
+        "id": WIDGET_ID,
+        "updatedAt": _now_iso(),
+        "ttlMs": DISPLAY_TTL_MS,
+        "layout": _layout(
+            run_block(records, work_match),
+            len(records),
+            average_rows(records),
+            average_rows([last]) if last else [],
+            last.get("matchId") if last else None,
         ),
     }
+
+
+def widget_from_legacy(legacy: dict) -> dict:
+    """Convert a format-2 ``arena.json`` document into a widget document."""
+    if not isinstance(legacy, dict):
+        raise ValueError("legacy arena document is not a JSON object")
+    run = legacy.get("run") if isinstance(legacy.get("run"), dict) else {}
+    averages = (
+        legacy.get("averages")
+        if isinstance(legacy.get("averages"), dict)
+        else {}
+    )
+    last = legacy.get("last") if isinstance(legacy.get("last"), dict) else {}
+    average = [
+        row for row in averages.get("rows") or [] if isinstance(row, dict)
+    ]
+    last_rows = [
+        row for row in last.get("rows") or [] if isinstance(row, dict)
+    ]
+    matches = averages.get("matches")
+    try:
+        matches = int(matches) if matches is not None else None
+    except (TypeError, ValueError):
+        matches = None
+    return {
+        "schema": WIDGET_SCHEMA,
+        "id": WIDGET_ID,
+        "updatedAt": _now_iso(),
+        "ttlMs": DISPLAY_TTL_MS,
+        "producer": "bots.tools.arena_stats (migrated from arena.json)",
+        "layout": _layout(run, matches, average, last_rows, last.get("matchId")),
+    }
+
+
+def migrate_legacy(
+    legacy_path: Path = LEGACY_DISPLAY_PATH, *, display: Path = DISPLAY_PATH
+) -> dict:
+    """Convert the old ``arena.json`` into ``widget.json`` and return it."""
+    legacy_path = Path(legacy_path)
+    legacy = _read_json(legacy_path)
+    if legacy is None:
+        raise ValueError(f"cannot read legacy arena document: {legacy_path}")
+    document = widget_from_legacy(legacy)
+    _write_json(Path(display), document)
+    return document
 
 
 # ---------------------------------------------------------------------------
 # Public operations
 # ---------------------------------------------------------------------------
 def record_match(match: Path, *, display: Path = DISPLAY_PATH) -> dict:
-    """Upsert one match in the registry and rewrite the display document."""
+    """Upsert one match in the registry and rewrite the widget document."""
     match = Path(match)
     registry = _load_registry()
     record = match_record(match)
@@ -444,19 +634,55 @@ def record_match(match: Path, *, display: Path = DISPLAY_PATH) -> dict:
     return record
 
 
+def _is_widget(document) -> bool:
+    if not isinstance(document, dict):
+        return False
+    if document.get("schema") != WIDGET_SCHEMA:
+        return False
+    layout = document.get("layout")
+    return isinstance(layout, list) and any(
+        isinstance(node, dict) and node.get("type") in _LAYOUT_TYPES
+        for node in layout
+    )
+
+
 def update_live(
     work_match: Path, *, display: Path = DISPLAY_PATH
 ) -> dict:
-    """Refresh only the ``run`` block while a match is running."""
+    """Refresh the run line and ``updatedAt`` while a match is running.
+
+    The Avg/Last tables are kept as they are.  A missing or legacy document
+    (the old format-2 ``arena.json``) is rebuilt from the registry instead.
+    """
     registry = _load_registry()
     records = list(registry.values())
-    existing = _read_json(display) or {}
-    if existing.get("format") != DISPLAY_FORMAT or "averages" not in existing:
+    run = run_block(records, Path(work_match))
+    existing = _read_json(display)
+    if not _is_widget(existing):
         existing = build_display(records, Path(work_match))
     else:
         existing = dict(existing)
-        existing["updatedAt"] = datetime.now(timezone.utc).isoformat()
-        existing["run"] = run_block(records, Path(work_match))
+        existing["updatedAt"] = _now_iso()
+        layout = [
+            dict(node) if isinstance(node, dict) else node
+            for node in existing.get("layout") or []
+        ]
+        line, _ = _run_line(run, len(records))
+        replaced = False
+        for index, node in enumerate(layout):
+            if isinstance(node, dict) and node.get("kind") == "run":
+                layout[index] = line
+                replaced = True
+                break
+        if not replaced:
+            for index, node in enumerate(layout):
+                if isinstance(node, dict) and node.get("type") in {"line", "text"}:
+                    layout[index] = line
+                    replaced = True
+                    break
+        if not replaced:
+            layout.insert(0, line)
+        existing["layout"] = layout
     _write_json(display, existing)
     return existing
 
@@ -477,7 +703,14 @@ def main(argv: list[str] | None = None) -> int:
     sync = sub.add_parser("sync", help="record several matches")
     sync.add_argument("matches", type=Path, nargs="+")
     sync.add_argument("--live", type=Path, default=None)
-    sub.add_parser("show", help="print the display document")
+    migrate = sub.add_parser(
+        "migrate", help="convert the legacy arena.json into widget.json"
+    )
+    migrate.add_argument(
+        "legacy", type=Path, nargs="?", default=LEGACY_DISPLAY_PATH
+    )
+    migrate.add_argument("--to", type=Path, default=DISPLAY_PATH)
+    sub.add_parser("show", help="print the widget document")
     args = parser.parse_args(argv)
     try:
         if args.command == "record":
@@ -489,8 +722,19 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(record_match(match), ensure_ascii=False))
             if args.live is not None:
                 update_live(args.live)
-        else:
+        elif args.command == "migrate":
+            document = migrate_legacy(args.legacy, display=args.to)
+            print(json.dumps(document, ensure_ascii=False))
+        elif DISPLAY_PATH.is_file():
             print(DISPLAY_PATH.read_text(encoding="utf-8"))
+        else:
+            print(
+                json.dumps(
+                    build_display(list(_load_registry().values())),
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

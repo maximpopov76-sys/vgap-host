@@ -194,7 +194,8 @@ Romulus не участвует: все 11 рас ведёт наш бот («в
 |---|---|
 | `bots/bot_metrics/stats_try_N.md` | отчёт по попытке (планеты, шахты, фабрики, алхимики) |
 | `bots/bot_metrics/arena_matches.json` | реестр матчей для средних значений |
-| `.opencode/resilience/arena.json` | документ сайдбара (`Avg`, `Current`, `Last`) |
+| `.opencode/resilience/widget.json` | виджет сайдбара (schema 1: строка прогона, `Avg`, `Last`) |
+| `.opencode/resilience/arena.json` | устаревший format 2; читается только `arena_stats migrate` |
 | `bots/tools/bot_metrics.py` | расчёт метрик по архиву |
 | `bots/tools/arena_stats.py` | запись матча в реестр и сайдбар |
 
@@ -203,6 +204,7 @@ Romulus не участвует: все 11 рас ведёт наш бот («в
 ```bash
 python -m bots.tools.bot_metrics arena/matches/<match-id> --turn 50 --races 1-11
 python -m bots.tools.arena_stats record arena/matches/<match-id>
+python -m bots.tools.arena_stats migrate   # старый arena.json -> widget.json
 ```
 
 Если матч игрался с `--no-vpa-replay`, каталог для просмотра можно

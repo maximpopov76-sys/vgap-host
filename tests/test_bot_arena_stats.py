@@ -16,7 +16,9 @@ from bots.tools.arena_stats import (
     average_rows,
     build_display,
     match_record,
+    migrate_legacy,
     run_block,
+    update_live,
 )
 from bots.tools.bot_metrics import RaceMetrics
 
@@ -57,6 +59,20 @@ def record(
         "turn": turn,
         "mp": mp,
     }
+
+
+def first_line(document):
+    return document["layout"][0]
+
+
+def tables(document):
+    return [node for node in document["layout"] if node.get("type") == "table"]
+
+
+def table(document, title):
+    return next(
+        node for node in tables(document) if node["header"][0] == title
+    )
 
 
 class ArenaStatsTests(unittest.TestCase):
@@ -145,7 +161,7 @@ class ArenaStatsTests(unittest.TestCase):
             self.assertFalse(block["active"])
             self.assertEqual(block["turn"], 20)
 
-    def test_build_display_format_2_has_only_mp(self):
+    def test_build_display_is_a_schema_1_widget_with_only_mp(self):
         document = build_display(
             [
                 record(
@@ -156,19 +172,249 @@ class ArenaStatsTests(unittest.TestCase):
                 ),
             ]
         )
-        self.assertEqual(document["format"], 2)
+        self.assertEqual(document["schema"], 1)
+        self.assertEqual(document["id"], "vgap-arena")
+        self.assertIn("updatedAt", document)
+        self.assertTrue(document["layout"])
+        self.assertLessEqual(len(document["layout"]), 80)
+        self.assertNotIn("format", document)
+        self.assertNotIn("averages", document)
+        self.assertNotIn("last", document)
         self.assertNotIn("current", document)
-        self.assertEqual(document["averages"]["matches"], 2)
+        avg = table(document, "Avg")
+        self.assertEqual([row["cells"][0] for row in avg["rows"]], ["MP"])
+        self.assertEqual(table(document, "Last")["rows"][0]["cells"][0], "MP")
+
+    def test_run_line_blinks_only_for_an_active_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = self._live_match(
+                Path(tmp),
+                "m1",
+                {"turn": 37, "turns": 100},
+                {
+                    "config": {"series_name": "run-0004", "turns": 100},
+                    "completed": 36,
+                },
+            )
+            active = first_line(build_display([record("a", mp=seat())], work))
+            idle = first_line(build_display([record("a", mp=seat())]))
+        self.assertEqual(active["segments"][0]["text"], "run-0004")
+        self.assertEqual(active["segments"][0]["role"], "orange")
+        self.assertTrue(active["segments"][0]["blink"])
         self.assertEqual(
-            [row["label"] for row in document["averages"]["rows"]], ["MP"]
+            active["segments"][1], {"text": " TURN:", "role": "muted"}
         )
-        self.assertEqual(document["last"]["matchId"], "b")
+        self.assertEqual(active["segments"][2]["text"], "37")
+        self.assertEqual(active["segments"][2]["role"], "orange")
+        self.assertEqual(idle["segments"][0]["text"], "series-a")
+        self.assertNotIn("blink", idle["segments"][0])
+
+    def test_average_table_headers_cells_roles_and_rounding(self):
+        document = build_display(
+            [
+                record(
+                    "a",
+                    mp=seat(
+                        planets=209.916,
+                        bases=14.416,
+                        ships=412.333,
+                        factories=5056.333,
+                        mines=5371.25,
+                        alchemists=11.25,
+                        dry=94.333,
+                        score=5955.25,
+                    ),
+                )
+            ]
+        )
+        avg = table(document, "Avg")
         self.assertEqual(
-            [row["label"] for row in document["last"]["rows"]], ["MP"]
+            avg["header"],
+            ["Avg", "PL", "BS", "SHP", "FAC", "MIN", "ALC", "DRY", "TimS"],
         )
-        self.assertNotIn("opponent", document["last"])
-        self.assertEqual(document["run"]["name"], "series-a")
-        self.assertFalse(document["run"]["active"])
+        self.assertEqual(avg["widths"], [4, 3, 2, 3, 4, 4, 3, 3, 4])
+        self.assertLessEqual(
+            sum(avg["widths"]) + len(avg["widths"]) - 1, 40
+        )
+        self.assertEqual(avg["align"][0], "left")
+        self.assertTrue(all(item == "right" for item in avg["align"][1:]))
+        row = avg["rows"][0]
+        self.assertEqual(
+            row["cells"],
+            ["MP", "210", "14", "412", "5056", "5371", "11", "94", "5955"],
+        )
+        self.assertEqual(
+            row["roles"],
+            [
+                "green",
+                "green",
+                "blue",
+                "yellow",
+                "purple",
+                "purple",
+                "orange",
+                "red",
+                "green",
+            ],
+        )
+
+    def test_dry_ships_zero_is_green_and_positive_is_red(self):
+        green = build_display([record("a", mp=seat(dry=0))])
+        red = build_display([record("a", mp=seat(dry=3))])
+        self.assertEqual(table(green, "Avg")["rows"][0]["roles"][7], "green")
+        self.assertEqual(table(red, "Avg")["rows"][0]["roles"][7], "red")
+
+    def test_last_table_and_match_id(self):
+        document = build_display(
+            [
+                record(
+                    "a", mp=seat(score=100), started="2026-12-13T10:00:00"
+                ),
+                record(
+                    "b",
+                    mp=seat(score=967, dry=1),
+                    started="2026-12-13T11:00:00",
+                ),
+            ]
+        )
+        last = table(document, "Last")
+        self.assertEqual(last["rows"][0]["cells"][-1], "967")
+        match = next(
+            node for node in document["layout"] if node.get("kind") == "match"
+        )
+        self.assertEqual(match["items"][0]["label"], "match")
+        self.assertEqual(match["items"][0]["value"], "b")
+        self.assertEqual(match["items"][0]["role"], "muted")
+
+    def test_empty_registry_still_has_a_valid_layout(self):
+        document = build_display([])
+        self.assertEqual(document["schema"], 1)
+        self.assertTrue(document["layout"])
+        line = first_line(document)
+        self.assertEqual(line["type"], "line")
+        self.assertEqual(line["segments"][0]["text"], "?")
+        self.assertEqual(line["segments"][2]["text"], "0")
+        self.assertEqual(tables(document), [])
+
+    def test_update_live_keeps_tables_and_changes_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = root / "registry.json"
+            display = root / "widget.json"
+            records = {"a": record("a", mp=seat())}
+            registry.write_text(json.dumps(records), encoding="utf-8")
+            work = self._live_match(
+                root,
+                "m1",
+                {"turn": 37, "turns": 100},
+                {"config": {"series_name": "run-0004", "turns": 100}},
+            )
+            with mock.patch.object(arena_stats, "REGISTRY_PATH", registry):
+                before = build_display(list(records.values()))
+                before["updatedAt"] = "2026-12-13T00:00:00+00:00"
+                display.write_text(json.dumps(before), encoding="utf-8")
+                after = update_live(work, display=display)
+        self.assertNotEqual(after["updatedAt"], before["updatedAt"])
+        self.assertEqual(tables(after), tables(before))
+        self.assertEqual(first_line(after)["segments"][0]["text"], "run-0004")
+        self.assertTrue(first_line(after)["segments"][0]["blink"])
+
+    def test_update_live_rebuilds_a_legacy_document(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = root / "registry.json"
+            display = root / "widget.json"
+            registry.write_text(
+                json.dumps({"a": record("a", mp=seat())}), encoding="utf-8"
+            )
+            display.write_text(
+                json.dumps(
+                    {
+                        "format": 2,
+                        "run": {"name": "old", "turn": 1},
+                        "averages": {"matches": 1, "rows": []},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            work = self._live_match(root, "m1", {"turn": 5, "turns": 10})
+            with mock.patch.object(arena_stats, "REGISTRY_PATH", registry):
+                document = update_live(work, display=display)
+        self.assertEqual(document["schema"], 1)
+        self.assertNotIn("format", document)
+        self.assertEqual(first_line(document)["segments"][0]["text"], "?")
+        self.assertEqual(first_line(document)["segments"][2]["text"], "5")
+
+    def test_migrate_legacy_keeps_all_matches_and_values(self):
+        legacy = {
+            "format": 2,
+            "updatedAt": "2026-12-15T15:11:30+00:00",
+            "run": {
+                "name": "panel-playbook-enforce-nodry-3",
+                "turn": 50,
+                "turns": 50,
+                "active": False,
+            },
+            "averages": {
+                "matches": 12,
+                "rows": [
+                    {
+                        "label": "MP",
+                        "planets": 209.916666,
+                        "bases": 14.416666,
+                        "ships": 412.333333,
+                        "factories": 5056.333333,
+                        "mines": 5371.25,
+                        "alchemists": 11.25,
+                        "dry": 94.333333,
+                        "score": 5955.25,
+                    }
+                ],
+            },
+            "last": {
+                "matchId": "s6009-t50-self-r1-11-std",
+                "rows": [
+                    {
+                        "label": "MP",
+                        "planets": 205.0,
+                        "bases": 12.0,
+                        "ships": 390.0,
+                        "factories": 4613.0,
+                        "mines": 5125.0,
+                        "alchemists": 11.0,
+                        "dry": 77.0,
+                        "score": 5068.0,
+                    }
+                ],
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy_path = Path(tmp) / "arena.json"
+            widget_path = Path(tmp) / "widget.json"
+            legacy_path.write_text(json.dumps(legacy), encoding="utf-8")
+            document = migrate_legacy(legacy_path, display=widget_path)
+            on_disk = json.loads(widget_path.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk, document)
+        self.assertEqual(document["schema"], 1)
+        self.assertEqual(
+            first_line(document)["segments"][0]["text"],
+            "panel-playbook-enforce-nodry-3",
+        )
+        self.assertIn("matches: 12", json.dumps(document["layout"]))
+        self.assertEqual(
+            table(document, "Avg")["rows"][0]["cells"],
+            ["MP", "210", "14", "412", "5056", "5371", "11", "94", "5955"],
+        )
+        self.assertEqual(
+            table(document, "Last")["rows"][0]["cells"],
+            ["MP", "205", "12", "390", "4613", "5125", "11", "77", "5068"],
+        )
+        match = next(
+            node for node in document["layout"] if node.get("kind") == "match"
+        )
+        self.assertEqual(
+            match["items"][0]["value"], "s6009-t50-self-r1-11-std"
+        )
 
     # -- match_record: run name and dry ships ------------------------------
     def _archive(

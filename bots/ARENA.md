@@ -149,15 +149,22 @@ python -m bots.tools.bot_metrics <match-dir> --turn 50 --races 1-11
 Результаты вручную сводятся в `bots/bot_metrics/stats_try_N.md`
 (дата, версия бота, три задачи, таблица по расам, итог и анализ).
 
-Для живого отображения в сайдбаре resilience:
+Для живого отображения в сайдбаре resilience (внешний виджет проекта
+`.opencode/resilience/widget.json`, schema 1):
 
 ```bash
 python -m bots.tools.arena_stats record <match-dir>   # добавить матч в реестр
 python -m bots.tools.arena_stats live <work-match>    # текущий прогресс
+python -m bots.tools.arena_stats migrate              # arena.json -> widget.json
+python -m bots.tools.arena_stats show                 # напечатать виджет
 ```
 
 `record` обновляет `bots/bot_metrics/arena_matches.json` (реестр) и
-`.opencode/resilience/arena.json` (документ для TUI-плагина
-`opencode-resilience`, блок под пулами: Avg / Current / Last).
+`.opencode/resilience/widget.json` (документ для TUI-плагина
+`opencode-resilience`, блок под пулами: строка прогона, `Avg` и `Last`).
 `bots/arena/run_match.py` вызывает `live` каждый ход и `record` при
 финализации автоматически.
+
+Старый `.opencode/resilience/arena.json` (format 2) больше не читается
+плагином: он остаётся только источником для `migrate`, после миграции его
+можно удалить. `widget.json` локальный (untracked), в git не коммитится.

@@ -92,7 +92,7 @@ fuel_delivered сильно лучше), но формально §7.4 ещё н
 | `arena/analysis/panels/` | baseline + candidate v1–v6 + отчёты |
 | `arena/golden/` | golden-сценарий replay (обновлён под Plan B) |
 | `arena/matches/`, `arena/analysis/panels/*/matches/` | архивы (в git НЕ коммитить) |
-| `arena/analysis/HANDOFF.md`, `GITHUB-RELEASE.md`, `JEV-PLAN.md`, `VERSIONING.md`, `WORKFLOW-BENCHMARK.md`, `STRATEGY-KNOWLEDGE-BASE.md`, `jen/`... | контекст, релиз, JEV, версионность, бенчмарк, база знаний |
+| `arena/analysis/HANDOFF.md`, `GITHUB-RELEASE.md`, `JEV-PLAN.md`, `VERSIONING.md`, `WORKFLOW-BENCHMARK.md`, `STRATEGY-KNOWLEDGE-BASE.md`, `jev/` | контекст, релиз, JEV, версионность, бенчмарк, база знаний |
 | `bots/STRATEGY-EARLY-GAME.md` | экспертные правила пользователя (стратегия) |
 | `specs/phost-docs/` | формулы PHost 4.1h — источник истины |
 | `.opencode/resilience/` | личная телеметрия/сессии OpenCode — в git НЕ коммитить |

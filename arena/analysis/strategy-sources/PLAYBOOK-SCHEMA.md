@@ -248,6 +248,7 @@ action из `then.actions` существует в словаре; для `imple
 | `expected` | array | да** | ожидаемые наблюдения: `{probe|metric, op, value, within_turns?}` |
 | `priority` | int 0..999 | да | см. §9 |
 | `scope` | enum | да | `global/race/phase:<name>/diplomacy/fleet/ship/planet/target` |
+| `target_scope` | enum | нет | `global` (default) или `object`: эффекты правила сливаются в общий target-map или в карту на объект (`ship:<id>`, `planet:<id>`, …); `object` допустим только при не-глобальном scope, см. `PLAYBOOK-OBJECT-TARGETS.md` |
 | `for_turns` | int ≥ 1 | нет | условие должно держаться N ходов (hysteresis) |
 | `cooldown` | int ≥ 0 | нет | ходов до повторного срабатывания |
 | `probes` | array | нет | пробы, связанные с правилом |
@@ -362,6 +363,12 @@ Missouri»). Валидатор требует существования `rule:
 6. Записать в decision log для каждого target: `value`, `emitted_by`
    (цепочку правил), проигравшие правила и причину (`priority`,
    `scope`, `specificity`, `override`).
+
+Правило с `target_scope: object` проходит те же шаги 4–6, но в отдельной
+target-map своего объекта (`ship:<id>`, `planet:<id>`, …): конфликт
+возникает только между правилами на одном объекте, а глобальные и
+объектные значения не смешиваются. Подробности и ограничения:
+`PLAYBOOK-OBJECT-TARGETS.md`.
 
 **Обязательные ошибки конфликтов:**
 

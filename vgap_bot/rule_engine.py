@@ -309,6 +309,7 @@ class RuleEngineResult:
     disabled: list[dict] = field(default_factory=list)
     replaced: list[dict] = field(default_factory=list)
     targets: dict[str, dict] = field(default_factory=dict)
+    object_targets: dict[str, dict[str, dict]] = field(default_factory=dict)
     conflicts: list[dict] = field(default_factory=list)
     unresolved: list[dict] = field(default_factory=list)
     skipped: list[dict] = field(default_factory=list)
@@ -330,6 +331,36 @@ class RuleEngineResult:
             if not record.get("removed")
         }
 
+    def object_policy(
+        self, object_key: str | None = None
+    ) -> dict[str, Any]:
+        """Winning values of the per-object targets.
+
+        Without *object_key* the whole map ``{object: {target: value}}`` is
+        returned; with it only that object's ``{target: value}``.  Removed
+        targets are omitted, exactly like :meth:`policy`.
+        """
+        if object_key is None:
+            return {
+                key: {
+                    name: record.get("value")
+                    for name, record in records.items()
+                    if not record.get("removed")
+                }
+                for key, records in self.object_targets.items()
+            }
+        records = self.object_targets.get(object_key, {})
+        return {
+            name: record.get("value")
+            for name, record in records.items()
+            if not record.get("removed")
+        }
+
+    @property
+    def object_policies(self) -> dict[str, dict[str, Any]]:
+        """``object_policy()`` as a property: object -> target -> value."""
+        return self.object_policy()
+
     def to_dict(self) -> dict:
         return {
             "turn": self.turn,
@@ -344,7 +375,15 @@ class RuleEngineResult:
             "targets": {
                 name: self.targets[name] for name in sorted(self.targets)
             },
+            "object_targets": {
+                key: {
+                    name: self.object_targets[key][name]
+                    for name in sorted(self.object_targets[key])
+                }
+                for key in sorted(self.object_targets)
+            },
             "policy": self.policy(),
+            "object_policy": self.object_policies,
             "conflicts": list(self.conflicts),
             "unresolved": list(self.unresolved),
             "skipped": list(self.skipped),
@@ -992,6 +1031,9 @@ class RuleEngine:
                 )
                 continue
             replace = target_plan.get("replace")
+            object_keys = [
+                entry["object_key"] for entry in group if entry["object_key"]
+            ]
             if replace is not None:
                 item = replace["item"]
                 emissions.append(
@@ -1000,6 +1042,7 @@ class RuleEngine:
                         sequence,
                         scope_rank=scope_rank(rule.scope),
                         target_rule=rule_id,
+                        object_keys=object_keys,
                     )
                 )
                 sequence += 1
@@ -1046,6 +1089,7 @@ class RuleEngine:
                         sequence,
                         scope_rank=scope_rank(rule.scope),
                         target_rule=rule_id,
+                        object_keys=object_keys,
                     )
                 )
                 sequence += 1
@@ -1097,6 +1141,7 @@ class RuleEngine:
         *,
         scope_rank: int,
         target_rule: str | None = None,
+        object_keys: list[str] | None = None,
     ) -> dict:
         item = modifier["item"]
         chain = [
@@ -1114,6 +1159,7 @@ class RuleEngine:
             "scope_rank": scope_rank,
             "specificity": modifier["specificity"],
             "object_key": "",
+            "object_keys": list(object_keys or ()),
             "object": None,
             "chain": chain,
             "target_rule": target_rule,
@@ -1126,68 +1172,59 @@ class RuleEngine:
         self, emissions: list[dict], result: RuleEngineResult
     ) -> None:
         targets: dict[str, _TargetValue] = {}
+        object_targets: dict[str, dict[str, _TargetValue]] = {}
         conflicts: dict[tuple, dict] = {}
+        # Object keys a rule fired on this turn: a merge/replace override of
+        # that rule applies to the same objects, not to the empire.
+        rule_objects: dict[str, list[str]] = {}
         for emission in emissions:
+            entry = emission.get("entry")
+            if entry is None:
+                continue
+            keys = rule_objects.setdefault(entry["rule"].id, [])
+            object_key = self._emission_object_key(emission, result)
+            if object_key not in keys:
+                keys.append(object_key)
+        for emission in emissions:
+            buckets = self._target_buckets(emission, result, rule_objects)
             for kind in ("set", "add", "append", "remove"):
                 for target, value in emission["effects"][kind].items():
-                    self._apply(
-                        targets,
-                        conflicts,
-                        emission,
-                        kind,
-                        target,
-                        value,
-                    )
+                    for bucket in buckets:
+                        if bucket is None:
+                            self._apply(
+                                targets,
+                                conflicts,
+                                emission,
+                                kind,
+                                target,
+                                value,
+                            )
+                        else:
+                            self._apply(
+                                object_targets.setdefault(bucket, {}),
+                                conflicts,
+                                emission,
+                                kind,
+                                target,
+                                value,
+                                object_key=bucket,
+                            )
             for action in emission["effects"]["actions"]:
                 self._record_action(result, emission, action)
         for target in sorted(targets):
-            merged = targets[target]
-            spec = _target_spec(self.bundle.policy_vocabulary, target)
-            contributions = merged.contributions
-            last_set = max(
-                (
-                    index
-                    for index, item in enumerate(contributions)
-                    if item["kind"] == "set"
-                ),
-                default=0,
-            )
-            chain: list[str] = []
-            for item in contributions[last_set:]:
-                if item["rule"] not in chain:
-                    chain.append(item["rule"])
-            result.targets[target] = {
-                "value": (
-                    None if merged.value is _UNSET else _jsonable(merged.value)
-                ),
-                "removed": merged.value is _UNSET,
-                "emitted_by": chain,
-                "winner": (
-                    contributions[-1]["rule"] if contributions else None
-                ),
-                "status": spec.status if spec is not None else "unsupported",
-                "bound_to": spec.bound_to if spec is not None else None,
-                "domain": (
-                    spec.domain
-                    if spec is not None
-                    else target.split(".", 1)[0]
-                ),
-                "contributions": contributions,
-                "losers": merged.losers,
-            }
-            if spec is None or spec.status != "implemented":
-                result.planned.append(
-                    {
-                        "kind": "policy",
-                        "target": target,
-                        "value": result.targets[target]["value"],
-                        "status": (
-                            spec.status
-                            if spec is not None
-                            else "unsupported"
-                        ),
-                        "emitted_by": chain,
-                    }
+            record = self._target_record(target, targets[target])
+            result.targets[target] = record
+            self._record_planned_policy(result, target, record)
+        for object_key in sorted(object_targets):
+            records: dict[str, dict] = {}
+            result.object_targets[object_key] = records
+            for target in sorted(object_targets[object_key]):
+                record = self._target_record(
+                    target, object_targets[object_key][target]
+                )
+                records[target] = record
+                self._record_planned_policy(
+                    result, target, record, object_key=object_key
                 )
         result.conflicts.extend(
             conflicts[key] for key in sorted(conflicts, key=repr)
@@ -1203,6 +1240,110 @@ class RuleEngine:
                 self._fired_entry(emission, entry, rule, playbook)
             )
 
+    @staticmethod
+    def _emission_object_key(
+        emission: dict, result: RuleEngineResult
+    ) -> str:
+        """Stable object key of an emission (``kind:id`` or ``empire:N``)."""
+        key = emission.get("object_key")
+        if key:
+            return str(key)
+        obj = emission.get("object")
+        if isinstance(obj, dict) and obj.get("kind"):
+            return f"{obj['kind']}:{obj.get('id')}"
+        race = result.race if result.race is not None else 0
+        return f"empire:{race}"
+
+    def _target_buckets(
+        self,
+        emission: dict,
+        result: RuleEngineResult,
+        rule_objects: dict[str, list[str]],
+    ) -> tuple[str | None, ...]:
+        """Where an emission's effects go: ``(None,)`` means global targets.
+
+        ``target_scope: object`` rules (and merge/replace overrides addressed
+        at them) are keyed by the object they fired on; everything else keeps
+        the single global map.  A rule with an object target but a scope that
+        is evaluated once (fleet/race/diplomacy/phase) uses the empire key.
+        """
+        rule = None
+        entry = emission.get("entry")
+        if entry is not None:
+            rule = entry["rule"]
+        elif emission.get("target_rule"):
+            try:
+                rule = self._rule_by_id(emission["target_rule"])
+            except RuleEngineError:
+                rule = None
+        if rule is None or rule.target_scope != "object":
+            return (None,)
+        key = emission.get("object_key")
+        if key:
+            return (str(key),)
+        objects = (
+            list(emission.get("object_keys") or ())
+            or rule_objects.get(rule.id)
+            or []
+        )
+        if len(objects) > 1:
+            return tuple(objects)
+        if objects:
+            return (objects[0],)
+        return (self._emission_object_key(emission, result),)
+
+    def _target_record(self, target: str, merged: _TargetValue) -> dict:
+        spec = _target_spec(self.bundle.policy_vocabulary, target)
+        contributions = merged.contributions
+        last_set = max(
+            (
+                index
+                for index, item in enumerate(contributions)
+                if item["kind"] == "set"
+            ),
+            default=0,
+        )
+        chain: list[str] = []
+        for item in contributions[last_set:]:
+            if item["rule"] not in chain:
+                chain.append(item["rule"])
+        return {
+            "value": (
+                None if merged.value is _UNSET else _jsonable(merged.value)
+            ),
+            "removed": merged.value is _UNSET,
+            "emitted_by": chain,
+            "winner": contributions[-1]["rule"] if contributions else None,
+            "status": spec.status if spec is not None else "unsupported",
+            "bound_to": spec.bound_to if spec is not None else None,
+            "domain": (
+                spec.domain if spec is not None else target.split(".", 1)[0]
+            ),
+            "contributions": contributions,
+            "losers": merged.losers,
+        }
+
+    @staticmethod
+    def _record_planned_policy(
+        result: RuleEngineResult,
+        target: str,
+        record: dict,
+        *,
+        object_key: str | None = None,
+    ) -> None:
+        if record["status"] == "implemented":
+            return
+        item = {
+            "kind": "policy",
+            "target": target,
+            "value": record["value"],
+            "status": record["status"],
+            "emitted_by": list(record["emitted_by"]),
+        }
+        if object_key is not None:
+            item["object"] = object_key
+        result.planned.append(item)
+
     def _apply(
         self,
         targets: dict[str, _TargetValue],
@@ -1211,6 +1352,8 @@ class RuleEngine:
         kind: str,
         target: str,
         value: Any,
+        *,
+        object_key: str | None = None,
     ) -> None:
         current = targets.setdefault(target, _TargetValue())
         contribution = {
@@ -1223,6 +1366,8 @@ class RuleEngine:
             "specificity": emission["specificity"],
             "object": emission["object"],
         }
+        if object_key is not None:
+            contribution["object_key"] = object_key
         current.contributions.append(contribution)
         if kind == "set":
             if current.value is not _UNSET and current.value != value:
@@ -1258,24 +1403,24 @@ class RuleEngine:
                         rules = sorted(
                             (previous["rule"], contribution["rule"])
                         )
-                        key = ("equal", target, tuple(rules))
-                        conflicts.setdefault(
-                            key,
-                            {
-                                "kind": "equal-key",
-                                "target": target,
-                                "rules": rules,
-                                "values": [
-                                    previous["value"],
-                                    contribution["value"],
-                                ],
-                                "priority": contribution["priority"],
-                                "scope_rank": contribution["scope_rank"],
-                                "specificity": contribution["specificity"],
-                                "resolved_by": "id",
-                                "winner": contribution["rule"],
-                            },
-                        )
+                        key = ("equal", target, tuple(rules), object_key)
+                        conflict = {
+                            "kind": "equal-key",
+                            "target": target,
+                            "rules": rules,
+                            "values": [
+                                previous["value"],
+                                contribution["value"],
+                            ],
+                            "priority": contribution["priority"],
+                            "scope_rank": contribution["scope_rank"],
+                            "specificity": contribution["specificity"],
+                            "resolved_by": "id",
+                            "winner": contribution["rule"],
+                        }
+                        if object_key is not None:
+                            conflict["object"] = object_key
+                        conflicts.setdefault(key, conflict)
             current.value = value
         elif kind == "add":
             if current.value is _UNSET:
@@ -1289,7 +1434,7 @@ class RuleEngine:
                 current.value = current.value + value
             else:
                 self._type_conflict(
-                    conflicts, target, contribution, current
+                    conflicts, target, contribution, current, object_key
                 )
         elif kind == "append":
             items = value if isinstance(value, list) else [value]
@@ -1301,7 +1446,7 @@ class RuleEngine:
                         current.value.append(item)
             else:
                 self._type_conflict(
-                    conflicts, target, contribution, current
+                    conflicts, target, contribution, current, object_key
                 )
         elif kind == "remove":
             items = value if isinstance(value, list) else [value]
@@ -1320,23 +1465,24 @@ class RuleEngine:
         target: str,
         contribution: dict,
         current: _TargetValue,
+        object_key: str | None = None,
     ) -> None:
-        key = ("type", target, contribution["rule"])
-        conflicts.setdefault(
-            key,
-            {
-                "kind": "type",
-                "target": target,
-                "rules": [contribution["rule"]],
-                "values": [current.value, contribution["value"]],
-                "resolved_by": None,
-                "winner": None,
-                "note": (
-                    f"{contribution['kind']} cannot be applied to "
-                    f"{type(current.value).__name__}"
-                ),
-            },
-        )
+        key = ("type", target, contribution["rule"], object_key)
+        record = {
+            "kind": "type",
+            "target": target,
+            "rules": [contribution["rule"]],
+            "values": [current.value, contribution["value"]],
+            "resolved_by": None,
+            "winner": None,
+            "note": (
+                f"{contribution['kind']} cannot be applied to "
+                f"{type(current.value).__name__}"
+            ),
+        }
+        if object_key is not None:
+            record["object"] = object_key
+        conflicts.setdefault(key, record)
 
     def _record_action(
         self, result: RuleEngineResult, emission: dict, action: str
@@ -1404,6 +1550,7 @@ class RuleEngine:
             "emitted_by": list(emission["chain"]),
             "priority": rule.priority,
             "scope": rule.scope,
+            "target_scope": rule.target_scope,
             "scope_rank": scope_rank(rule.scope),
             "specificity": self._rule_specificity(rule),
             "when": rule.when,
@@ -1647,6 +1794,17 @@ def _print_text(
             f"  {name} = {record['value']!r} "
             f"({record['status']}, by {', '.join(record['emitted_by'])})"
         )
+    if result.object_targets:
+        print(f"object targets: {len(result.object_targets)} object(s)")
+        for object_key in sorted(result.object_targets):
+            records = result.object_targets[object_key]
+            for name in sorted(records):
+                record = records[name]
+                print(
+                    f"  {object_key} {name} = {record['value']!r} "
+                    f"({record['status']}, by "
+                    f"{', '.join(record['emitted_by'])})"
+                )
     for counter in result.counters:
         print(
             f"counter {counter['id']}: {counter['status']} "

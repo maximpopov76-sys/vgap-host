@@ -69,6 +69,16 @@ def golden_turns(report: dict) -> list[dict]:
                 }
                 for name, record in entry["targets"].items()
             },
+            "object_targets": {
+                object_key: {
+                    target: {
+                        "value": record.get("value"),
+                        "winner": record.get("winner"),
+                    }
+                    for target, record in records.items()
+                }
+                for object_key, records in entry["object_targets"].items()
+            },
             "counts": entry["counts"],
             "errors": entry["errors"],
         }

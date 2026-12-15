@@ -194,6 +194,7 @@ def _merge_turn(turn: int, race: int, payloads: list[dict]) -> dict:
     conflicts: dict[str, dict] = {}
     policy: dict[str, object] = {}
     targets: dict[str, dict] = {}
+    object_targets: dict[str, dict] = {}
     counts: Counter = Counter()
     errors: list[str] = []
     for payload in payloads:
@@ -225,6 +226,17 @@ def _merge_turn(turn: int, race: int, payloads: list[dict]) -> dict:
                 "value": record.get("value"),
                 "winner": record.get("winner"),
             }
+        for object_key, records in (payload.get("object_targets") or {}).items():
+            if not isinstance(records, dict):
+                continue
+            merged = object_targets.setdefault(str(object_key), {})
+            for target, record in records.items():
+                if not isinstance(record, dict):
+                    continue
+                merged[str(target)] = {
+                    "value": record.get("value"),
+                    "winner": record.get("winner"),
+                }
         for name, value in (payload.get("counts") or {}).items():
             if isinstance(value, int) and not isinstance(value, bool):
                 counts[str(name)] += value
@@ -246,6 +258,13 @@ def _merge_turn(turn: int, race: int, payloads: list[dict]) -> dict:
         "conflicts": [conflicts[key] for key in sorted(conflicts)],
         "policy": {target: policy[target] for target in sorted(policy)},
         "targets": {target: targets[target] for target in sorted(targets)},
+        "object_targets": {
+            object_key: {
+                target: object_targets[object_key][target]
+                for target in sorted(object_targets[object_key])
+            }
+            for object_key in sorted(object_targets)
+        },
         "counts": {name: counts[name] for name in sorted(counts)},
         "errors": errors,
     }

@@ -19,8 +19,10 @@ bookkeeping-записи `playbook-shadow`:
 - `conflicts`;
 - `policy` — target -> победившее значение;
 - `targets` — target -> `{value, winner}`;
-- `counts` (fired/entries, unresolved, targets, actions, skipped, planned, …)
-  и `errors` (сейчас пусто).
+- `object_targets` — object key -> target -> `{value, winner}` (эффекты
+  правил с `target_scope: object`, см. `PLAYBOOK-OBJECT-TARGETS.md`);
+- `counts` (fired/entries, unresolved, targets, object_targets, objects,
+  actions, skipped, planned, …) и `errors` (сейчас пусто).
 
 Абсолютные пути, `state_path`, bundle-путь, timestamp и прочие
 недетерминированные поля не сохраняются. `manifest.json` описывает матч,

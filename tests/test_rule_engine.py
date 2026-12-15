@@ -61,6 +61,13 @@ POLICIES = [
         "values": ["chokepoints"],
         "status": "planned",
     },
+    {
+        "id": "defense.dp_mode",
+        "type": "enum",
+        "domain": "defense",
+        "values": ["none", "minimum", "breakpoints", "max"],
+        "status": "planned",
+    },
 ]
 
 ACTIONS = {
@@ -75,6 +82,19 @@ ACTIONS = {
         "value": 3,
         "const": "MISSION_LAY_MINES",
         "status": "implemented",
+    },
+}
+
+FEATURES = {
+    "planet_owned": {
+        "type": "bool",
+        "source": "rst",
+        "availability": "planet",
+    },
+    "planet_defense": {
+        "type": "int",
+        "source": "rst",
+        "availability": "planet",
     },
 }
 
@@ -95,6 +115,7 @@ def _rule(
     then: dict | None = None,
     priority: int = 100,
     scope: str = "global",
+    target_scope: str | None = None,
     for_turns: int | None = None,
     cooldown: int | None = None,
     conflicts_with: tuple[str, ...] = (),
@@ -114,6 +135,8 @@ def _rule(
         "conflicts_with": list(conflicts_with),
         "no_probe_reason": "unit test",
     }
+    if target_scope is not None:
+        data["target_scope"] = target_scope
     if for_turns is not None:
         data["for_turns"] = for_turns
     if cooldown is not None:
@@ -159,11 +182,12 @@ def make_bundle(
     overrides=(),
     policies=None,
     actions=None,
+    features=None,
 ):
     document = {
         "format": "strategy-playbook/1",
         "source_registry": {"TEST §1": {"origin": "unit test"}},
-        "feature_vocabulary": {},
+        "feature_vocabulary": FEATURES if features is None else features,
         "policy_vocabulary": POLICIES if policies is None else policies,
         "action_bindings": ACTIONS if actions is None else actions,
         "probe_registry": {},
@@ -507,6 +531,310 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(result.overrides[0]["status"], "target-inactive")
 
 
+class ObjectTargetTest(unittest.TestCase):
+    """``target_scope: object`` rules merge per object, not per empire."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.world = World.from_rst(parse_rst(G1 / "player1.rst"))
+
+    @classmethod
+    def context(cls, **features) -> FeatureContext:
+        return FeatureContext(world=cls.world, overrides=features)
+
+    def test_different_objects_do_not_conflict(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-DEF-001",
+                    when="planet_defense >= 1",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"defense.dp_mode": "breakpoints"}},
+                ),
+                _rule(
+                    "PB-TST-DEF-002",
+                    when="planet_defense < 1",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"defense.dp_mode": "minimum"}},
+                ),
+            ]
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertEqual(result.targets, {})
+        self.assertEqual(result.conflicts, [])
+        values = {
+            key: records["defense.dp_mode"]["value"]
+            for key, records in result.object_targets.items()
+        }
+        self.assertTrue(values)
+        self.assertIn("breakpoints", values.values())
+        self.assertIn("minimum", values.values())
+        for records in result.object_targets.values():
+            record = records["defense.dp_mode"]
+            self.assertEqual(len(record["emitted_by"]), 1)
+            self.assertEqual(record["winner"], record["emitted_by"][0])
+            self.assertEqual(record["status"], "planned")
+        self.assertEqual(
+            result.object_policy(),
+            {
+                key: {"defense.dp_mode": records["defense.dp_mode"]["value"]}
+                for key, records in result.object_targets.items()
+            },
+        )
+        payload = result.to_dict()
+        self.assertEqual(payload, json.loads(json.dumps(payload)))
+
+    def test_equal_key_conflict_is_per_object(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-DEF-001",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"defense.dp_mode": "breakpoints"}},
+                ),
+                _rule(
+                    "PB-TST-DEF-002",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"defense.dp_mode": "minimum"}},
+                ),
+            ]
+        )
+        result = RuleEngine(bundle).step(self.context())
+        equal = [item for item in result.conflicts if item["kind"] == "equal-key"]
+        self.assertTrue(equal)
+        self.assertEqual(len(equal), len(result.object_targets))
+        self.assertTrue(
+            all(item["object"] in result.object_targets for item in equal)
+        )
+        self.assertTrue(
+            all(item["winner"] == "PB-TST-DEF-002" for item in equal)
+        )
+
+    def test_global_targets_are_not_mixed(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-ECO-001",
+                    then={"set": {"economy.tax_policy": "growth"}},
+                ),
+                _rule(
+                    "PB-TST-ECO-002",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"economy.tax_policy": "max"}},
+                ),
+            ]
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertEqual(
+            result.targets["economy.tax_policy"]["value"], "growth"
+        )
+        self.assertEqual(
+            result.targets["economy.tax_policy"]["emitted_by"],
+            ["PB-TST-ECO-001"],
+        )
+        object_values = {
+            key: records["economy.tax_policy"]["value"]
+            for key, records in result.object_targets.items()
+        }
+        self.assertTrue(object_values)
+        self.assertEqual(set(object_values.values()), {"max"})
+        self.assertEqual(result.conflicts, [])
+
+    def test_actions_are_recorded_as_before(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-MIL-001",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"actions": ["build.ship_role"]},
+                )
+            ]
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertTrue(result.actions)
+        self.assertTrue(
+            all(item["action"] == "build.ship_role" for item in result.actions)
+        )
+        self.assertEqual(len(result.actions), len(result.fired))
+
+    def test_add_append_remove_are_per_object(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-ECO-001",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={
+                        "set": {
+                            "economy.build_priority": ["base", "tech"]
+                        }
+                    },
+                ),
+                _rule(
+                    "PB-TST-ECO-002",
+                    priority=200,
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={
+                        "append": {
+                            "economy.build_priority": ["warship"]
+                        },
+                        "remove": {"economy.build_priority": ["tech"]},
+                    },
+                ),
+            ]
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertTrue(result.object_targets)
+        for records in result.object_targets.values():
+            self.assertEqual(
+                records["economy.build_priority"]["value"],
+                ["base", "warship"],
+            )
+
+    def test_global_counter_does_not_enter_object_targets(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-ECO-001",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"economy.tax_policy": "growth"}},
+                )
+            ],
+            counters=[
+                _counter(
+                    "C-TST-01",
+                    priority=350,
+                    set={"economy.tax_policy": "max"},
+                )
+            ],
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertEqual(
+            result.targets["economy.tax_policy"]["value"], "max"
+        )
+        self.assertEqual(
+            {
+                records["economy.tax_policy"]["value"]
+                for records in result.object_targets.values()
+            },
+            {"growth"},
+        )
+
+    def test_override_merge_lands_on_the_same_object(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-DEF-001",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"defense.dp_mode": "breakpoints"}},
+                )
+            ],
+            overrides=[
+                _counter(
+                    "OV-TST-01",
+                    priority=350,
+                    applies_to="rule:PB-TST-DEF-001",
+                    mode="merge",
+                    set={"defense.dp_mode": "max"},
+                )
+            ],
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertTrue(result.object_targets)
+        for records in result.object_targets.values():
+            target = records["defense.dp_mode"]
+            self.assertEqual(target["value"], "max")
+            self.assertIn("OV-TST-01", target["emitted_by"])
+
+    def test_override_replace_applies_to_every_object(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-DEF-001",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"defense.dp_mode": "breakpoints"}},
+                )
+            ],
+            overrides=[
+                _counter(
+                    "OV-TST-02",
+                    priority=450,
+                    applies_to="rule:PB-TST-DEF-001",
+                    mode="replace",
+                    set={"defense.dp_mode": "max"},
+                )
+            ],
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertEqual(len(result.replaced), 1)
+        values = {
+            records["defense.dp_mode"]["value"]
+            for records in result.object_targets.values()
+        }
+        self.assertEqual(values, {"max"})
+
+    def test_override_disable_removes_object_targets(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-DEF-001",
+                    when="planet_owned",
+                    scope="planet",
+                    target_scope="object",
+                    then={"set": {"defense.dp_mode": "breakpoints"}},
+                )
+            ],
+            overrides=[
+                _counter(
+                    "OV-TST-03",
+                    priority=460,
+                    applies_to="rule:PB-TST-DEF-001",
+                    mode="disable",
+                )
+            ],
+        )
+        result = RuleEngine(bundle).step(self.context())
+        self.assertEqual(result.object_targets, {})
+        self.assertEqual(result.disabled[0]["rule"], "PB-TST-DEF-001")
+
+    def test_global_evaluated_scope_uses_empire_key(self) -> None:
+        bundle = make_bundle(
+            [
+                _rule(
+                    "PB-TST-FLT-001",
+                    scope="fleet",
+                    target_scope="object",
+                    then={"set": {"fleet.doctrine": "raid"}},
+                )
+            ]
+        )
+        result = RuleEngine(bundle).step(self.context())
+        expected = f"empire:{self.world.player}"
+        self.assertEqual(list(result.object_targets), [expected])
+        self.assertEqual(
+            result.object_policy(expected), {"fleet.doctrine": "raid"}
+        )
+
+
 class CrossPlaybookTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -564,24 +892,45 @@ class CrossPlaybookTest(unittest.TestCase):
             result.replaced,
         )
 
-    def test_real_corpus_equal_key_conflict_without_override(self) -> None:
+    def test_real_corpus_object_targets_keep_equal_key_conflicts_apart(
+        self,
+    ) -> None:
         world = World.from_rst(parse_rst(G1 / "player1.rst"))
         result = RuleEngine(self.bundle).step(FeatureContext(world=world))
         equal = [
             item for item in result.conflicts if item["kind"] == "equal-key"
         ]
-        # Two planet rules set the global defense.dp_mode for different
-        # planets (one with defence, one without) at the same key.
-        self.assertTrue(
+        # The two planet rules no longer collide: their defense.dp_mode is
+        # keyed by the planet, not by the empire.
+        self.assertFalse(
             any(
-                set(item["rules"])
-                == {"PB-GEN-DEF-001", "PB-GEN-DEF-002"}
-                and item["target"] == "defense.dp_mode"
-                and item["winner"] == "PB-GEN-DEF-002"
+                set(item["rules"]) == {"PB-GEN-DEF-001", "PB-GEN-DEF-002"}
                 for item in equal
             ),
             equal,
         )
+        planet_targets = {
+            key: records["defense.dp_mode"]["value"]
+            for key, records in result.object_targets.items()
+            if "defense.dp_mode" in records
+        }
+        self.assertTrue(planet_targets)
+        self.assertTrue(
+            all(key.startswith("planet:") for key in planet_targets)
+        )
+        self.assertIn("breakpoints", planet_targets.values())
+        self.assertIn("minimum", planet_targets.values())
+        # Global targets stay global: a global rule still sets dp_mode and
+        # the object rules do not leak into it.
+        self.assertIn("defense.dp_mode", result.targets)
+        for rule_id in ("PB-GEN-DEF-001", "PB-GEN-DEF-002"):
+            self.assertNotIn(
+                rule_id, result.targets["defense.dp_mode"]["emitted_by"]
+            )
+        # JSON-safe and deterministic.
+        payload = result.to_dict()
+        self.assertEqual(payload, json.loads(json.dumps(payload)))
+        self.assertEqual(payload["object_policy"], result.object_policies)
 
     def test_fuzz_500_seeds_is_deterministic(self) -> None:
         world = World.from_rst(parse_rst(G1 / "player1.rst"))

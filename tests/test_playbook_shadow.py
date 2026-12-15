@@ -199,7 +199,14 @@ class ShadowModeTests(unittest.TestCase):
         self.assertIsNone(inputs["error"])
         self.assertTrue(inputs["fired"])
         self.assertTrue(inputs["unresolved"])
-        for key in ("emitted_by", "policy", "targets", "conflicts", "counts"):
+        for key in (
+            "emitted_by",
+            "policy",
+            "targets",
+            "object_targets",
+            "conflicts",
+            "counts",
+        ):
             self.assertIn(key, inputs)
         self.assertEqual(
             inputs["fired"], sorted(inputs["fired"])
@@ -207,6 +214,27 @@ class ShadowModeTests(unittest.TestCase):
         self.assertEqual(
             decision.rule_ref,
             [f"bot:playbook:{rule_id}" for rule_id in inputs["fired"]],
+        )
+        json.dumps(inputs)
+
+    def test_object_targets_are_summarised_separately(self):
+        decision = self.record()
+        inputs = decision.inputs
+        self.assertIn("object_targets", inputs)
+        self.assertTrue(inputs["object_targets"])
+        for object_key, records in inputs["object_targets"].items():
+            self.assertIn(":", object_key)
+            for record in records.values():
+                self.assertEqual(
+                    set(record), {"value", "winner", "emitted_by"}
+                )
+        self.assertGreater(inputs["counts"]["object_targets"], 0)
+        self.assertGreater(inputs["counts"]["objects"], 0)
+        # The global dp_mode winner is never one of the object-scoped rules.
+        global_dp = inputs["targets"].get("defense.dp_mode") or {}
+        self.assertNotIn(
+            global_dp.get("winner"),
+            {"PB-GEN-DEF-001", "PB-GEN-DEF-002"},
         )
         json.dumps(inputs)
 

@@ -309,6 +309,17 @@ def _summarize(result: Any) -> dict:
         }
         for name, record in sorted(result.targets.items())
     }
+    object_targets = {
+        object_key: {
+            target: {
+                "value": record.get("value"),
+                "winner": record.get("winner"),
+                "emitted_by": list(record.get("emitted_by") or ()),
+            }
+            for target, record in sorted(records.items())
+        }
+        for object_key, records in sorted(result.object_targets.items())
+    }
     conflicts = [
         {
             "kind": item.get("kind"),
@@ -338,6 +349,7 @@ def _summarize(result: Any) -> dict:
         "emitted_by": emitted_by,
         "policy": policy,
         "targets": targets,
+        "object_targets": object_targets,
         "conflicts": conflicts,
         "unresolved": unresolved,
         "counts": {
@@ -350,6 +362,10 @@ def _summarize(result: Any) -> dict:
             "planned": len(result.planned),
             "actions": len(result.actions),
             "targets": len(result.targets),
+            "object_targets": sum(
+                len(records) for records in result.object_targets.values()
+            ),
+            "objects": len(result.object_targets),
             "counters": len(result.counters),
             "overrides": len(result.overrides),
         },
@@ -371,6 +387,7 @@ def _payload(
         "emitted_by": {},
         "policy": {},
         "targets": {},
+        "object_targets": {},
         "conflicts": [],
         "unresolved": {},
         "counts": {
@@ -383,6 +400,8 @@ def _payload(
             "planned": 0,
             "actions": 0,
             "targets": 0,
+            "object_targets": 0,
+            "objects": 0,
             "counters": 0,
             "overrides": 0,
         },

@@ -12,10 +12,12 @@
         "counters": 0,
         "fired": 11,
         "fired_rules": 11,
+        "object_targets": 1,
+        "objects": 1,
         "overrides": 2,
         "planned": 9,
         "skipped": 6,
-        "targets": 14,
+        "targets": 13,
         "unresolved": 1,
         "unresolved_rules": 1
       },
@@ -33,9 +35,16 @@
         "PB-GEN-EXP-001",
         "PB-GEN-EXP-003"
       ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
       "policy": {
         "defense.base_fighter_target": 60,
-        "defense.dp_mode": "max",
         "diplomacy.stance": "friendly",
         "economy.alchemy_priority": "early",
         "economy.base_priority": "high",
@@ -54,10 +63,6 @@
         "defense.base_fighter_target": {
           "value": 60,
           "winner": "PB-GEN-DEF-003"
-        },
-        "defense.dp_mode": {
-          "value": "max",
-          "winner": "OV-GEN-01"
         },
         "diplomacy.stance": {
           "value": "friendly",
@@ -123,10 +128,12 @@
         "counters": 0,
         "fired": 14,
         "fired_rules": 14,
+        "object_targets": 1,
+        "objects": 1,
         "overrides": 2,
         "planned": 9,
         "skipped": 1,
-        "targets": 18,
+        "targets": 17,
         "unresolved": 4,
         "unresolved_rules": 4
       },
@@ -147,9 +154,16 @@
         "PB-GEN-LOG-003",
         "PB-GEN-LOG-005"
       ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
       "policy": {
         "defense.base_fighter_target": 60,
-        "defense.dp_mode": "max",
         "diplomacy.stance": "friendly",
         "economy.alchemy_priority": "early",
         "economy.base_priority": "high",
@@ -172,10 +186,6 @@
         "defense.base_fighter_target": {
           "value": 60,
           "winner": "PB-GEN-DEF-003"
-        },
-        "defense.dp_mode": {
-          "value": "max",
-          "winner": "OV-GEN-01"
         },
         "diplomacy.stance": {
           "value": "friendly",
@@ -268,10 +278,12 @@
         "counters": 0,
         "fired": 15,
         "fired_rules": 14,
+        "object_targets": 1,
+        "objects": 1,
         "overrides": 2,
         "planned": 9,
         "skipped": 1,
-        "targets": 18,
+        "targets": 17,
         "unresolved": 7,
         "unresolved_rules": 4
       },
@@ -292,9 +304,16 @@
         "PB-GEN-LOG-003",
         "PB-GEN-LOG-005"
       ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
       "policy": {
         "defense.base_fighter_target": 60,
-        "defense.dp_mode": "max",
         "diplomacy.stance": "friendly",
         "economy.alchemy_priority": "early",
         "economy.base_priority": "high",
@@ -317,10 +336,6 @@
         "defense.base_fighter_target": {
           "value": 60,
           "winner": "PB-GEN-DEF-003"
-        },
-        "defense.dp_mode": {
-          "value": "max",
-          "winner": "OV-GEN-01"
         },
         "diplomacy.stance": {
           "value": "friendly",
@@ -413,10 +428,12 @@
         "counters": 0,
         "fired": 17,
         "fired_rules": 14,
+        "object_targets": 1,
+        "objects": 1,
         "overrides": 2,
         "planned": 9,
         "skipped": 1,
-        "targets": 18,
+        "targets": 17,
         "unresolved": 10,
         "unresolved_rules": 4
       },
@@ -437,9 +454,16 @@
         "PB-GEN-LOG-003",
         "PB-GEN-LOG-005"
       ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
       "policy": {
         "defense.base_fighter_target": 60,
-        "defense.dp_mode": "max",
         "diplomacy.stance": "friendly",
         "economy.alchemy_priority": "early",
         "economy.base_priority": "high",
@@ -462,10 +486,6 @@
         "defense.base_fighter_target": {
           "value": 60,
           "winner": "PB-GEN-DEF-003"
-        },
-        "defense.dp_mode": {
-          "value": "max",
-          "winner": "OV-GEN-01"
         },
         "diplomacy.stance": {
           "value": "friendly",
@@ -558,10 +578,12 @@
         "counters": 0,
         "fired": 20,
         "fired_rules": 15,
+        "object_targets": 3,
+        "objects": 2,
         "overrides": 2,
         "planned": 11,
         "skipped": 1,
-        "targets": 20,
+        "targets": 17,
         "unresolved": 11,
         "unresolved_rules": 4
       },
@@ -583,9 +605,26 @@
         "PB-GEN-LOG-003",
         "PB-GEN-LOG-005"
       ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        },
+        "ship:108": {
+          "logistics.fuel_margin_pct": {
+            "value": 20,
+            "winner": "PB-GEN-LOG-001"
+          },
+          "logistics.round_trip_when_no_refuel": {
+            "value": false,
+            "winner": "PB-GEN-LOG-001"
+          }
+        }
+      },
       "policy": {
         "defense.base_fighter_target": 60,
-        "defense.dp_mode": "max",
         "diplomacy.stance": "friendly",
         "economy.alchemy_priority": "early",
         "economy.base_priority": "high",
@@ -601,8 +640,6 @@
         "fleet.roles.scout": 3,
         "fleet.roles.tanker": 1,
         "logistics.dry_streak_limit": 3,
-        "logistics.fuel_margin_pct": 20,
-        "logistics.round_trip_when_no_refuel": false,
         "tech.bias": "engines"
       },
       "race": 1,
@@ -610,10 +647,6 @@
         "defense.base_fighter_target": {
           "value": 60,
           "winner": "PB-GEN-DEF-003"
-        },
-        "defense.dp_mode": {
-          "value": "max",
-          "winner": "OV-GEN-01"
         },
         "diplomacy.stance": {
           "value": "friendly",
@@ -674,14 +707,6 @@
         "logistics.dry_streak_limit": {
           "value": 3,
           "winner": "PB-GEN-LOG-003"
-        },
-        "logistics.fuel_margin_pct": {
-          "value": 20,
-          "winner": "PB-GEN-LOG-001"
-        },
-        "logistics.round_trip_when_no_refuel": {
-          "value": false,
-          "winner": "PB-GEN-LOG-001"
         },
         "tech.bias": {
           "value": "engines",

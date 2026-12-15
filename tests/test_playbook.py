@@ -96,6 +96,44 @@ class RealCorpusTest(unittest.TestCase):
             rule_specificity(rule, self.bundle.feature_vocabulary), 0
         )
 
+    def test_target_scope_is_parsed_and_defaults_to_global(self) -> None:
+        object_ids = {
+            rule.id
+            for rule in self.bundle.rules
+            if rule.target_scope == "object"
+        }
+        self.assertEqual(
+            object_ids,
+            {
+                "PB-GEN-DEF-001",
+                "PB-GEN-DEF-002",
+                "PB-GEN-LOG-001",
+                "PB-GEN-LOG-002",
+            },
+        )
+        for rule in self.bundle.rules:
+            self.assertIn(rule.target_scope, ("global", "object"))
+            self.assertNotIn("target_scope", rule.extra)
+
+    def test_compile_keeps_object_rules_planned(self) -> None:
+        playbook = self.bundle.find_playbook("gen-early-econ-v0")
+        assert playbook is not None
+        compiled = compile_playbook(playbook, race=11)
+        for rule_id in (
+            "PB-GEN-DEF-001",
+            "PB-GEN-DEF-002",
+            "PB-GEN-LOG-001",
+            "PB-GEN-LOG-002",
+        ):
+            self.assertNotIn(rule_id, compiled.compiled)
+        self.assertTrue(
+            any(
+                "object-scoped targets" in item
+                for item in compiled.planned
+            ),
+            compiled.planned,
+        )
+
     def test_compile_federation(self) -> None:
         playbook = self.bundle.find_playbook("fed-torp-refit-v0")
         assert playbook is not None
@@ -334,6 +372,37 @@ class ValidationTest(unittest.TestCase):
             rule.pop("no_probe_reason", None)
 
         self.assert_error(mutate, "no no_probe_reason")
+
+    def test_unknown_target_scope_is_rejected(self) -> None:
+        data = real_data()
+        data["playbooks"][0]["rules"][0]["target_scope"] = "per-object"
+        with self.assertRaises(PlaybookError) as caught:
+            bundle_from(data)
+        self.assertIn("target_scope must be one of", str(caught.exception))
+
+    def test_object_target_scope_on_global_rule_is_an_error(self) -> None:
+        def mutate(data):
+            rule = next(
+                rule
+                for rule in data["playbooks"][0]["rules"]
+                if rule["scope"] == "global"
+            )
+            rule["target_scope"] = "object"
+
+        self.assert_error(
+            mutate, "target_scope 'object' needs an object rule scope"
+        )
+
+    def test_object_target_scope_on_object_rules_is_clean(self) -> None:
+        bundle = load_playbooks(PLAYBOOKS)
+        report = validate_playbooks(bundle)
+        self.assertFalse(
+            [
+                item
+                for item in report.errors
+                if "target_scope" in item.message
+            ]
+        )
 
     def test_unknown_extension_is_preserved(self) -> None:
         data = real_data()

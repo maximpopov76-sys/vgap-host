@@ -89,6 +89,10 @@ ACTION_KINDS = (
     "abstract",
 )
 COUNTER_MODES = ("merge", "replace", "disable")
+#: How a rule's policy effects address the merged state: ``global`` is the
+#: single empire-wide target map, ``object`` keys the effects by the object
+#: (ship/planet/...) the rule fired on.
+TARGET_SCOPES = ("global", "object")
 SCOPE_RANK = {
     "global": 0,
     "race": 1,
@@ -798,6 +802,7 @@ class PlaybookRule:
     tags: tuple[str, ...] = ()
     conflicts_with: tuple[str, ...] = ()
     notes: str = ""
+    target_scope: str = "global"
     extra: dict = field(default_factory=dict)
 
     _KEYS = {
@@ -810,6 +815,7 @@ class PlaybookRule:
         "expected",
         "priority",
         "scope",
+        "target_scope",
         "for_turns",
         "cooldown",
         "probes",
@@ -884,6 +890,11 @@ class PlaybookRule:
                 data.get("conflicts_with", []), f"{what}.conflicts_with"
             ),
             notes=_optional_string(data.get("notes"), f"{what}.notes") or "",
+            target_scope=_enum(
+                data.get("target_scope", "global"),
+                f"{what}.target_scope",
+                TARGET_SCOPES,
+            ),
             extra=_extra(data, cls._KEYS),
         )
 
@@ -2109,6 +2120,13 @@ def validate_playbooks(
                 report.error(
                     "L1", f"unknown scope '{rule.scope}'", rule_where
                 )
+            if rule.target_scope == "object" and rule.scope == "global":
+                report.error(
+                    "L1",
+                    "target_scope 'object' needs an object rule scope, "
+                    "not 'global'",
+                    rule_where,
+                )
             if not rule.source:
                 report.error("L2", "rule has no source", rule_where)
             for source in rule.source:
@@ -2551,7 +2569,8 @@ def fuzz_playbooks(
             ):
                 fired_without_effect.add(rule.id)
         groups: dict[
-            tuple[str, tuple[int, int, int]], list[tuple[PlaybookRule, Any]]
+            tuple[str, str, tuple[int, int, int]],
+            list[tuple[PlaybookRule, Any]],
         ] = defaultdict(list)
         for rule in fired:
             key = (
@@ -2560,20 +2579,25 @@ def fuzz_playbooks(
                 specificities[rule.id],
             )
             for target, value in rule.then.set.items():
-                groups[(target, key)].append((rule, value))
-        for (target, key), entries in sorted(groups.items()):
+                # Object-scoped effects land in per-object maps at runtime,
+                # so a global rule and an object rule never collide here.
+                groups[(target, rule.target_scope, key)].append(
+                    (rule, value)
+                )
+        for (target, target_scope, key), entries in sorted(groups.items()):
             if len(entries) < 2:
                 continue
             if len({repr(value) for _, value in entries}) < 2:
                 continue
             first, second = entries[0], entries[1]
             ids = sorted((first[0].id, second[0].id))
-            record_key = (ids[0], ids[1], target)
+            record_key = (ids[0], ids[1], target, target_scope)
             record = conflicts.setdefault(
                 record_key,
                 {
                     "rules": ids,
                     "target": target,
+                    "target_scope": target_scope,
                     "values": [first[1], second[1]],
                     "priority": key[0],
                     "scope_rank": key[1],
@@ -2817,6 +2841,12 @@ def _rule_counter(
     rule: PlaybookRule,
     planned: list[str],
 ) -> tuple[int, Counter] | None:
+    if rule.target_scope == "object":
+        planned.append(
+            f"rule {rule.id}: object-scoped targets (no StrategyProfile "
+            "field; kept for the RuleEngine)"
+        )
+        return None
     economy = EconomyPolicy()
     fleet = FleetPolicy()
     diplomacy = DiplomacyPolicy()
@@ -3276,6 +3306,7 @@ __all__ = [
     "SCOPE_RANK",
     "SourceRef",
     "STATUSES",
+    "TARGET_SCOPES",
     "ValidationReport",
     "compile_playbook",
     "fuzz_playbooks",

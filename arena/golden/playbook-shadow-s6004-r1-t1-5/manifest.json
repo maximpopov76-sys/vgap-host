@@ -11,6 +11,6 @@
   "playbook_mode": "shadow",
   "playbook_bundle": "arena/analysis/strategy-sources/playbooks-v0.json",
   "bundle_source": "default bundle, relative to the repository root (the golden test pins VGAP_PLAYBOOK_BUNDLE to it)",
-  "compare": "turns: fired (unique, sorted), unresolved (rule -> features), conflicts, policy (target -> value), targets (target -> value/winner), counts, errors",
+  "compare": "turns: fired (unique, sorted), unresolved (rule -> features), conflicts, policy (target -> value), targets (target -> value/winner), object_targets (object -> target -> value/winner), counts, errors",
   "expected": "expected.json"
 }

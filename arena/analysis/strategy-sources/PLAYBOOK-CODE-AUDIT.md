@@ -499,3 +499,51 @@ tests.test_playbook_shadow` = 77 OK, `ruff check` изменённых файл�
   (было 8–12), fired 11–15; TRN-команды не изменились. Остались
   `base_idle_turns` (нет истории в RST), `own_minefield_near_path`
   (нет минных полей в RST) и target-фичи контактов без RST-записи.
+
+### 9.8 Stage 4B: object-aware policy targets (2026-12-15)
+
+Файлы: `vgap_bot/playbook.py`, `vgap_bot/rule_engine.py`,
+`vgap_bot/playbook_shadow.py`, `bots/tools/playbook_shadow_report.py`,
+`arena/analysis/strategy-sources/playbooks-v0.json`, тесты
+`tests/test_playbook.py`, `tests/test_rule_engine.py`,
+`tests/test_playbook_shadow.py`, `tests/test_playbook_golden.py`. Матчи
+PHost/JEV не запускались (только архивный shadow replay для golden).
+
+**Схема.** `PlaybookRule.target_scope: "global" | "object"` (default
+`global`), парсится из JSON, неизвестное значение — `PlaybookError`.
+`object` при `scope: global` — L1-ошибка валидатора. Поле известное (не в
+`extra`). В корпусе помечены `PB-GEN-LOG-001/002`, `PB-GEN-DEF-001/002`.
+
+**RuleEngine.** Эффекты правил с `target_scope: object` сливаются в
+`RuleEngineResult.object_targets[object_key][target]` (ключ —
+`FeatureObject.key`, для once-per-empire scope — `empire:<race>`), а не в
+глобальный `targets`. Внутри объекта — прежняя семантика
+(`contributions`, `winner`, `losers`, equal-key конфликты с полем
+`object`); межобъектных конфликтов нет. `policy()`/`targets` остаются
+глобальными, поэтому `playbook_enforce` не видит object-цели. Добавлены
+`object_policy(object_key=None)`, свойство `object_policies`, поля
+`object_targets`/`object_policy` в `to_dict()`. Actions не изменились.
+Counters `applies_to: all` остаются глобальными; merge/replace override
+применяется к каждому объекту целевого правила, disable убирает их все.
+`compile_playbook` помечает object-правила как `planned`; fuzz группирует
+global и object правила раздельно и не падает.
+
+**Shadow/golden.** `_summarize` добавляет `object_targets`
+(`{object: {target: {value, winner, emitted_by}}}`) и counts
+`object_targets`/`objects`; `policy`/`targets` глобальные.
+`bots/tools/playbook_shadow_report.py` агрегирует новое поле per turn.
+Golden `playbook-shadow-s6004-r1-t1-5` обновлён детерминированно:
+`defense.dp_mode` переехал в `object_targets` (`planet:17`, `OV-GEN-01`),
+на ходу 5 — `ship:108` с `logistics.*` от `PB-GEN-LOG-001`; конфликтов 0.
+
+**Проверки.** Targeted: `tests.test_playbook tests.test_rule_engine
+tests.test_playbook_shadow` 112 OK; golden дважды OK; fuzz 500 на
+`playbooks-v0` accepted (40/40 правил сработали, 0 конфликтов);
+полный набор 1971 OK (skipped=7); `ruff check` изменённых файлов чист.
+Архивный shadow replay s6004, раса 1, ходы 1–10: 0 конфликтов,
+`logistics.*` только в object targets кораблей, `defense.dp_mode` — по
+планетам.
+
+**Ограничения.** Потребителя object targets (планировщик/enforce) нет:
+нужен слой настроек на корабль/планету. Fuzz не моделирует объекты.
+Подробности: `PLAYBOOK-OBJECT-TARGETS.md`.

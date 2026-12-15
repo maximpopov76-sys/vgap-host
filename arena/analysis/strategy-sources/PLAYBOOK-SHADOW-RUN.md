@@ -43,3 +43,16 @@ Shadow-режим работает end-to-end на архивных ходах �
 3. добавить 10 planned probes для измерения эффекта;
 4. закрепить golden-фикстуру shadow-прогона и затем решать, какие правила
    можно включать в enforce.
+
+
+## Повторный прогон после Stage 3D (ролевые фичи + pconfig)
+
+После `dc7581a` (6 ролевых фич) и `c158ef9` (авточтение `host_is_phost`/`esb`
+из `pconfig.src`, env/JSON-контекст):
+
+- fired: 11–15 правил (уникальных 11–14) на ход, конфликтов 0;
+- unresolved: **1–4 правила на ход** (было 8–12); features:
+  `base_idle_turns` (PB-GEN-ECO-005), `own_minefield_near_path`
+  (PB-FED-MIL-011), `target_has_fuel`/`target_is_planet` у
+  PB-GEN-LOG-001/002 (контакт-цель без RST-записи);
+- TRN-команды всех 5 ходов снова идентичны off-прогону (sha256).

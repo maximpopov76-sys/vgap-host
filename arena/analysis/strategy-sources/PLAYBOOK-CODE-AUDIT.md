@@ -151,14 +151,15 @@
 
 ## 5. Probes
 
-Реализованы (29 из 39 реестра): все записи `status: implemented`
-существуют в `bots/tools/pattern_probes.py::PROBES`. Отсутствуют 10
-planned:
-
-`colony_kit_shortfall`, `tax_happiness_margin`, `dp_breakpoint_waste`,
-`minefield_coverage_pct`, `terraform_climate_avg`, `ship_limit_refit_queue`,
-`fuel_margin_violations`, `loki_escort_pct`, `base_idle_turns`,
-`planet_factories_avg`.
+Реализованы все 39 записей реестра (29 implemented + 10 planned из
+Stage 3D-2): в `bots/tools/pattern_probes.py::PROBES` теперь **40 проб**
+(добавлены `colony_kit_shortfall`, `tax_happiness_margin`,
+`dp_breakpoint_waste`, `minefield_coverage_pct`, `terraform_climate_avg`,
+`ship_limit_refit_queue`, `fuel_margin_violations`, `loki_escort_pct`,
+`base_idle_turns`, `planet_factories_avg`; плюс `base_defence_100_count`).
+`minefield_coverage_pct` и `loki_escort_pct` честно возвращают `n/a`
+(в RST нет минных полей/координат/поля Loki), остальные считают доступные
+данные. Описания и ограничения — `arena/analysis/MEASUREMENT.md`.
 
 Дополнительно: `base_defence_100_count` есть в коде, но не в реестре
 плейбука. Новые пробы добавлять в `bots/tools/pattern_probes.py` (`PROBES`
@@ -482,3 +483,19 @@ shadow.
 `tests.test_playbook_features tests.test_rule_engine
 tests.test_playbook_shadow` = 77 OK, `ruff check` изменённых файлов
 чистый.
+
+
+### 9.7 Stage 3D: внешний контекст и пробы (2026-12-15)
+
+- `vgap_bot/playbook_shadow.py`: `pconfig.src` рядом с RST автоматически
+  даёт `host_is_phost` (`% PHOST`/`% HOST`) и `esb`
+  (`AllowEngineShieldBonus` + `EngineShieldBonusRate`); переопределения —
+  env `VGAP_PLAYBOOK_HOST_IS_PHOST`/`VGAP_PLAYBOOK_HOST_TYPE`/
+  `VGAP_PLAYBOOK_ESB` и JSON-файл `VGAP_PLAYBOOK_CONTEXT_JSON`, приоритет
+  явный `playbook_context` > env > pconfig.
+- `bots/tools/pattern_probes.py`: **40 проб** (10 planned реализованы);
+  `tests.test_pattern_probes` 92 OK; полный набор 1907 OK (skipped=7).
+- Shadow s6004 ходы 1–5 после Stage 3D: unresolved 1–4 правила на ход
+  (было 8–12), fired 11–15; TRN-команды не изменились. Остались
+  `base_idle_turns` (нет истории в RST), `own_minefield_near_path`
+  (нет минных полей в RST) и target-фичи контактов без RST-записи.

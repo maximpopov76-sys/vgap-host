@@ -146,6 +146,22 @@ class EconomySettings:
     #: dataclass is frozen, but ``replace`` shares this mapping: callers must
     #: copy it before writing (``playbook_enforce`` does).
     planet_dp_mode: dict[int, str] = field(default_factory=dict)
+    #: Factory target from playbook policy (``economy.factory_target``).
+    #: ``None`` keeps the classic population cap, ``0`` disables building
+    #: new factories (``"none"`` in playbooks), and a positive integer caps
+    #: the requested factories at ``min(population cap, factory_target)``.
+    #: ``"max"`` maps to ``None`` in enforce.  Existing factories are never
+    #: scrapped.
+    factory_target: int | None = None
+    #: Mine target from playbook policy (``economy.mine_target``).
+    #: ``None`` keeps the classic population cap, a non-negative integer
+    #: caps the requested mines at ``min(population cap, mine_target)``.
+    mine_target: int | None = None
+    #: Happiness threshold for the ``max`` tax policy
+    #: (``economy.happy_target``).  ``max`` uses a negative happiness margin
+    #: only when happiness is strictly above this value; at or below it the
+    #: margin is neutral (0.0).  Default 60 preserves the classic behavior.
+    happy_target: int = TAX_MARGIN_MAX_HAPPINESS
 
 
 @dataclass(frozen=True)
@@ -362,17 +378,18 @@ def planet_value(planet: WorldPlanet) -> float:
 # ---------------------------------------------------------------------------
 # Taxes
 # ---------------------------------------------------------------------------
-def tax_margin(policy: str, happiness: int) -> float:
+def tax_margin(policy: str, happiness: int, *, happy_target: int | None = None) -> float:
     """Happiness margin of *policy* for a population at *happiness*.
 
     Only the ``max`` policy aims below a flat happiness change.  Its -1.0
     margin is accepted only while the population is comfortable
-    (happiness > 60): a one point drop there cannot push the colony below
-    PHost's tax floor, and the decision log states the expected loss.  A
-    less happy colony gets the neutral 0.0 margin instead.
+    (happiness > *happy_target*, default 60): a one point drop there cannot
+    push the colony below PHost's tax floor, and the decision log states the
+    expected loss.  A less happy colony gets the neutral 0.0 margin instead.
     """
     margin = _TAX_MARGIN.get(policy, 0.0)
-    if margin < 0 and happiness <= TAX_MARGIN_MAX_HAPPINESS:
+    threshold = TAX_MARGIN_MAX_HAPPINESS if happy_target is None else happy_target
+    if margin < 0 and happiness <= threshold:
         return 0.0
     return margin
 
@@ -760,7 +777,9 @@ def choose_colonist_tax(
         # Below one million colonists (10,000 clans) the colony grows
         # fastest untaxed; the few credits are not worth the happiness.
         return 0
-    margin = tax_margin(settings.tax_policy, planet.happiness)
+    margin = tax_margin(
+        settings.tax_policy, planet.happiness, happy_target=settings.happy_target
+    )
     base_delta = _colonist_delta(planet, 0)
     target = _desired_tax(
         planet.planet.Ctax,
@@ -805,7 +824,11 @@ def choose_native_tax(
     """
     if planet.natives <= 0 or planet.species == 5:
         return 0
-    margin = tax_margin(settings.tax_policy, planet.native_happiness)
+    margin = tax_margin(
+        settings.tax_policy,
+        planet.native_happiness,
+        happy_target=settings.happy_target,
+    )
     base_delta = _native_delta(planet, 0)
     target = _desired_tax(
         planet.planet.Ntax,
@@ -878,6 +901,12 @@ def production_targets(
     colony without a base is the exception once it has its first 100
     factories: mines come next (fuel/minerals) before factories above 100.
 
+    ``settings.factory_target`` / ``settings.mine_target`` (playbook policy
+    targets) optionally cap the population-based limits: ``None`` keeps the
+    classic cap, a non-negative integer applies ``min(population cap,
+    target)`` (including bootstrap).  Existing structures above the target
+    are never scrapped (``_pay_for_builds`` only builds up).
+
     ``settings.planet_dp_mode`` (object-aware playbook target
     ``defense.dp_mode``) adjusts only the defence request of the named
     planet; without an entry the classic targets are returned unchanged.
@@ -886,6 +915,10 @@ def production_targets(
     mine_cap = planet.mine_cap
     defense_cap = planet.defense_cap
     mode = (settings.planet_dp_mode or {}).get(planet.id)
+    if settings.factory_target is not None:
+        factory_cap = min(factory_cap, max(0, settings.factory_target))
+    if settings.mine_target is not None:
+        mine_cap = min(mine_cap, max(0, settings.mine_target))
 
     factories = factory_cap
     mines = planet.mines

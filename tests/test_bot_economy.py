@@ -28,6 +28,7 @@ from vgap_bot.economy import (
     BASE_COST_CREDITS,
     DEFAULT_MAX_PLANETARY_INCOME,
     MIN_TAXABLE_COLONIST_CLANS,
+    TAX_MARGIN_MAX_HAPPINESS,
     AlchemyGoal,
     EconomySettings,
     EconomyPlan,
@@ -1990,6 +1991,213 @@ class SandboxCargoLedgerTests(unittest.TestCase):
             ships = F.read_ship_file(sandbox / "ship.hst")
             host_ship = next(s for s in ships if s.ID == ship.ID)
             self.assertGreaterEqual(host_ship.eleN, 0)
+
+
+class ProductionTargetTests(unittest.TestCase):
+    """Playbook policy targets for factory/mine caps."""
+
+    def _planet(self, **kwargs):
+        defaults = dict(
+            colonists=5000,
+            factories=100,
+            mines=100,
+            defposts=0,
+            supplies=5000,
+            credits=5000,
+            Nmined=5000,
+            Tmined=5000,
+            Dmined=5000,
+            Mmined=5000,
+        )
+        defaults.update(kwargs)
+        return make_planet(**defaults)
+
+    def test_default_none_keeps_population_cap(self):
+        planet = self._planet(colonists=5000, factories=100, mines=100)
+        settings = EconomySettings()
+        self.assertIsNone(settings.factory_target)
+        self.assertIsNone(settings.mine_target)
+        self.assertEqual(
+            production_targets(planet, value=100.0, settings=settings),
+            production_targets(planet, value=100.0, settings=EconomySettings()),
+        )
+
+    def test_factory_target_caps_below_population_cap(self):
+        planet = self._planet(colonists=10000, factories=0, mines=0)
+        cap = planet.factory_cap
+        settings = EconomySettings(factory_target=50)
+        factories, mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        self.assertEqual(factories, min(cap, 50))
+        # Factories still below target cap, so mines/defense stay at current.
+        self.assertEqual(mines, 0)
+
+    def test_factory_target_reached_opens_mines(self):
+        planet = self._planet(colonists=10000, factories=50, mines=0)
+        settings = EconomySettings(factory_target=50)
+        factories, mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        self.assertEqual(factories, 50)
+        self.assertEqual(mines, planet.mine_cap)
+
+    def test_factory_target_none_means_max_population_cap(self):
+        planet = self._planet(colonists=10000, factories=0, mines=0)
+        settings = EconomySettings(factory_target=None)
+        factories, _mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        self.assertEqual(factories, planet.factory_cap)
+
+    def test_factory_target_zero_disables_building(self):
+        planet = self._planet(colonists=10000, factories=0, mines=0)
+        settings = EconomySettings(factory_target=0)
+        factories, mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        self.assertEqual(factories, 0)
+        # factory cap is 0 and planet.factories >= 0, so mines phase opens.
+        self.assertEqual(mines, planet.mine_cap)
+
+    def test_mine_target_caps_below_population_cap(self):
+        planet = self._planet(colonists=10000, factories=500, mines=0)
+        settings = EconomySettings(mine_target=50)
+        factories, mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        self.assertEqual(factories, planet.factory_cap)
+        self.assertEqual(mines, 50)
+
+    def test_mine_target_zero(self):
+        planet = self._planet(colonists=10000, factories=500, mines=0)
+        settings = EconomySettings(mine_target=0)
+        _factories, mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        self.assertEqual(mines, 0)
+
+    def test_current_above_target_does_not_scrap(self):
+        planet = self._planet(colonists=10000, factories=200, mines=200)
+        settings = EconomySettings(factory_target=50, mine_target=50)
+        factories, mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        # Requested target is capped (50), not current; no scrapping happens.
+        self.assertEqual(factories, 50)
+        self.assertEqual(mines, 50)
+        base_plan = None
+        plan_planet = PlanetPlan(
+            planet_id=planet.id,
+            factories=factories,
+            mines=mines,
+            defposts=planet.defposts,
+            colonist_tax=0,
+            native_tax=0,
+        )
+        _pay_for_builds(planet, plan_planet, base_plan)
+        # _pay_for_builds never reduces existing structures.
+        self.assertEqual(plan_planet.factories, 200)
+        self.assertEqual(plan_planet.mines, 200)
+
+    def test_bootstrap_respects_factory_target(self):
+        # Colony without base: bootstrap wants 100 factories, but target is 20.
+        planet = self._planet(colonists=5000, factories=20, mines=0, defposts=0)
+        self.assertFalse(planet.has_base)
+        settings = EconomySettings(factory_target=20)
+        factories, mines, _defposts = production_targets(
+            planet, value=10.0, settings=settings
+        )
+        # factory_cap becomes 20, so factories are at cap and bootstrap
+        # "factories < factory_cap" is false; mines phase opens (capped by
+        # mine cap/population).
+        self.assertEqual(factories, 20)
+        self.assertEqual(mines, planet.mine_cap)
+
+    def test_bootstrap_respects_mine_target(self):
+        planet = self._planet(colonists=5000, factories=100, mines=10, defposts=0)
+        self.assertFalse(planet.has_base)
+        settings = EconomySettings(mine_target=10)
+        factories, mines, _defposts = production_targets(
+            planet, value=10.0, settings=settings
+        )
+        # mine_target caps mines at 10; factories are not capped by mine_target.
+        self.assertEqual(mines, 10)
+        self.assertEqual(factories, planet.factory_cap)
+
+    def test_mine_target_does_not_break_default(self):
+        planet = self._planet(colonists=10000, factories=500, mines=0)
+        default = production_targets(planet, value=100.0, settings=EconomySettings())
+        explicit_none = production_targets(
+            planet,
+            value=100.0,
+            settings=EconomySettings(factory_target=None, mine_target=None),
+        )
+        self.assertEqual(default, explicit_none)
+
+
+class HappyTargetTests(unittest.TestCase):
+    def test_default_boundary_is_60(self):
+        self.assertEqual(tax_margin("max", 60), 0.0)
+        self.assertEqual(tax_margin("max", 61), -1.0)
+
+    def test_custom_happy_target_boundary(self):
+        self.assertEqual(tax_margin("max", 62, happy_target=62), 0.0)
+        self.assertEqual(tax_margin("max", 63, happy_target=62), -1.0)
+        # 61 is above nothing when threshold is 62 -> neutral
+        self.assertEqual(tax_margin("max", 61, happy_target=62), 0.0)
+
+    def test_old_call_without_argument_keeps_behavior(self):
+        for happiness in range(0, 101):
+            self.assertEqual(
+                tax_margin("max", happiness),
+                tax_margin("max", happiness, happy_target=TAX_MARGIN_MAX_HAPPINESS),
+            )
+
+    def test_choose_colonist_tax_uses_settings_happy_target(self):
+        planet = make_planet(colonists=10000, Ctax=0, Chappy=61)
+        # With default 60, happiness 61 is "comfortable" => max can use -1 margin.
+        default = EconomySettings(tax_policy="max", max_tax_step=100)
+        # With happy_target 62, happiness 61 is not above threshold => neutral margin.
+        stricter = EconomySettings(
+            tax_policy="max", max_tax_step=100, happy_target=62
+        )
+        tax_default = choose_colonist_tax(planet, default)
+        tax_stricter = choose_colonist_tax(planet, stricter)
+        # Neutral margin (stricter) is more conservative than -1 margin.
+        self.assertLessEqual(tax_stricter, tax_default)
+        self.assertNotEqual(tax_stricter, tax_default)
+
+    def test_choose_native_tax_uses_settings_happy_target(self):
+        planet = make_planet(natives=5000, nrace=2, Ntax=0, Nhappy=61)
+        default = EconomySettings(tax_policy="max", max_tax_step=100)
+        stricter = EconomySettings(
+            tax_policy="max", max_tax_step=100, happy_target=62
+        )
+        tax_default = choose_native_tax(planet, default)
+        tax_stricter = choose_native_tax(planet, stricter)
+        # Neutral margin (stricter) is more conservative than -1 margin.
+        self.assertLessEqual(tax_stricter, tax_default)
+        self.assertNotEqual(tax_stricter, tax_default)
+
+    def test_plan_economy_uses_happy_target(self):
+        base_planet = make_planet(
+            pNum=1, colonists=10000, Ctax=50, Chappy=61
+        )
+        world = make_world(planets=[base_planet])
+        default = plan_economy(
+            world, settings=EconomySettings(tax_policy="max", max_tax_step=100)
+        )
+        stricter = plan_economy(
+            world,
+            settings=EconomySettings(
+                tax_policy="max", max_tax_step=100, happy_target=62
+            ),
+        )
+        self.assertGreaterEqual(
+            stricter.planet(1).colonist_tax,
+            default.planet(1).colonist_tax,
+        )
 
 
 class SandboxBaseTechTests(unittest.TestCase):

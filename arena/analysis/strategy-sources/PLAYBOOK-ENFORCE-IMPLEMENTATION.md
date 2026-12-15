@@ -48,6 +48,9 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
 |---|---|---|
 | `economy.tax_policy` | `EconomySettings.tax_policy` | `TAX_POLICIES` |
 | `economy.credit_reserve` | `EconomySettings.credit_reserve` | int >= 0 |
+| `economy.factory_target` | `EconomySettings.factory_target` | `"max"` -> `None`, `"none"` -> `0`, int >= 0 |
+| `economy.mine_target` | `EconomySettings.mine_target` | `"max"` -> `None`, `"none"` -> `0`, int >= 0 |
+| `economy.happy_target` | `EconomySettings.happy_target` | int 0..100 |
 | `fleet.doctrine` | `MilitarySettings.doctrine` | `DOCTRINES` |
 | `fleet.roles.<role>` | `MilitarySettings.role_bias[role]` | только роли planner'а, int >= 0 |
 | `logistics.dry_streak_limit` | `MilitarySettings.fuel_wait_limit` | int >= 0 |
@@ -91,9 +94,11 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
   конфликты.
 - Whitelist — по target, не по rule: любое правило, задающее эти targets,
   применяется. Rule-level whitelist пока нет.
-- Поля `defense.dp_mode`, `economy.happy_target`, `fleet.preferred_warship`,
-  `expansion.*` и прочие из §3.3 аудита не существуют в настройках и
-  пропускаются.
+- Поля `fleet.preferred_warship`, `expansion.*` и прочие из §3.3 аудита не
+  существуют в настройках и пропускаются.  `defense.dp_mode` применяется
+  только как object target (`planet:*`, Stage 4C), не как глобальный target.
+  `economy.factory_target`/`mine_target`/`happy_target` реализованы (Stage
+  4D, см. `PLAYBOOK-POLICY-FIELDS.md`).
 - Enforce и shadow взаимоисключающие в один ход; сравнение с shadow-трассой
   делается отдельными прогонами.
 

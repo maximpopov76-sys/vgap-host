@@ -273,6 +273,86 @@ class EnforceOnRealRstTests(unittest.TestCase):
         )
         self.assertGreater(after, before)
 
+    def test_economy_policy_targets_are_applied_and_reach_plan_economy(self):
+        # G1/player1.rst is turn 65 (late). PB-GEN-ECO-001/PB-FED-ECO-001 are
+        # early-phase rules, so model the same RST at an early turn to exercise
+        # the real pre-plan mapping on this fixture.
+        early_dir = self.directory / "early"
+        early_dir.mkdir(exist_ok=True)
+        early_rst = copy_rst(G1 / "player1.rst", early_dir)
+        early_world = World.from_rst(early_rst)
+        early_world.rst.turn = 5
+        early_world.turn = 5
+
+        with clean_env():
+            outcome = run_enforce(
+                early_world,
+                rst=early_rst,
+                settings=EconomySettings(),
+                mode="enforce",
+                context={"host_is_phost": True},
+            )
+        payload = outcome.payload
+        applied = payload["applied"]
+
+        # PB-GEN-ECO-001: factory_target "max" -> None, mine_target 50.
+        self.assertIn("economy.factory_target", applied)
+        factory = applied["economy.factory_target"]
+        self.assertEqual(factory["old"], None)
+        self.assertEqual(factory["new"], None)
+        self.assertFalse(factory["changed"])
+        self.assertEqual(factory["winner"], "PB-GEN-ECO-001")
+
+        self.assertIn("economy.mine_target", applied)
+        mine = applied["economy.mine_target"]
+        self.assertEqual(mine["old"], None)
+        self.assertEqual(mine["new"], 50)
+        self.assertTrue(mine["changed"])
+        self.assertEqual(mine["winner"], "PB-GEN-ECO-001")
+
+        # PB-FED-ECO-001: happy_target 62 (and tax_policy balanced).
+        self.assertIn("economy.happy_target", applied)
+        happy = applied["economy.happy_target"]
+        self.assertEqual(happy["old"], 60)
+        self.assertEqual(happy["new"], 62)
+        self.assertTrue(happy["changed"])
+        self.assertEqual(happy["winner"], "PB-FED-ECO-001")
+
+        self.assertIsNone(outcome.economy.factory_target)
+        self.assertEqual(outcome.economy.mine_target, 50)
+        self.assertEqual(outcome.economy.happy_target, 62)
+
+        # Settings reach the economy planner (mine cap respected; "max"
+        # factory target leaves the population cap unchanged).
+        off_plan = plan_economy(early_world, settings=EconomySettings())
+        enforced_plan = plan_economy(early_world, settings=outcome.economy)
+        off_by_id = {p.planet_id: p for p in off_plan.planets}
+        enf_by_id = {p.planet_id: p for p in enforced_plan.planets}
+        self.assertEqual(set(off_by_id), set(enf_by_id))
+        for pid, off_p in off_by_id.items():
+            enf_p = enf_by_id[pid]
+            current = early_world.planet(pid)
+            if current.mines <= 50:
+                self.assertLessEqual(enf_p.mines, 50)
+            else:
+                self.assertEqual(enf_p.mines, current.mines)
+            self.assertEqual(enf_p.factories, off_p.factories)
+
+        # Off/shadow commands are unchanged (enforce is opt-in).
+        with clean_env():
+            off_again = PlayerBot(decisions_dir=None).plan(self.rst)
+            shadow = PlayerBot(
+                decisions_dir=None, playbook_mode="shadow"
+            ).plan(self.rst)
+        self.assertEqual(
+            command_signature(off_again.commands),
+            command_signature(self.off.commands),
+        )
+        self.assertEqual(
+            command_signature(shadow.commands),
+            command_signature(self.off.commands),
+        )
+
 
 # ---------------------------------------------------------------------------
 # State book: written next to the RST, idempotent, skipped without a path
@@ -410,7 +490,7 @@ class ApplyPolicyTests(unittest.TestCase):
     def test_unsupported_and_invalid_targets_are_skipped(self):
         economy, military, applied, skipped = apply_policy(
             {
-                "economy.happy_target": 62,
+                "economy.native_tax_target": 62,
                 "economy.tax_policy": "banana",
                 "economy.credit_reserve": -1,
                 "fleet.doctrine": "banana",
@@ -425,7 +505,7 @@ class ApplyPolicyTests(unittest.TestCase):
         self.assertEqual(
             set(skipped),
             {
-                "economy.happy_target",
+                "economy.native_tax_target",
                 "economy.tax_policy",
                 "economy.credit_reserve",
                 "fleet.doctrine",
@@ -434,7 +514,7 @@ class ApplyPolicyTests(unittest.TestCase):
                 "fleet.roles.freighter",
             },
         )
-        self.assertIn("not enforced", skipped["economy.happy_target"])
+        self.assertIn("not enforced", skipped["economy.native_tax_target"])
         self.assertIn("invalid", skipped["economy.tax_policy"])
         self.assertIn("invalid", skipped["economy.credit_reserve"])
         self.assertIn("invalid", skipped["fleet.doctrine"])
@@ -445,6 +525,75 @@ class ApplyPolicyTests(unittest.TestCase):
         )
         self.assertEqual(economy, EconomySettings())
         self.assertEqual(military, MilitarySettings())
+
+    def test_factory_mine_happy_targets_are_applied(self):
+        economy, _military, applied, skipped = apply_policy(
+            {
+                "economy.factory_target": "max",
+                "economy.mine_target": 50,
+                "economy.happy_target": 62,
+            },
+            EconomySettings(),
+            MilitarySettings(),
+        )
+        self.assertEqual(skipped, {})
+        self.assertIsNone(economy.factory_target)
+        self.assertEqual(economy.mine_target, 50)
+        self.assertEqual(economy.happy_target, 62)
+        self.assertEqual(applied["economy.factory_target"]["old"], None)
+        self.assertEqual(applied["economy.factory_target"]["new"], None)
+        self.assertFalse(applied["economy.factory_target"]["changed"])
+        self.assertEqual(applied["economy.mine_target"]["old"], None)
+        self.assertEqual(applied["economy.mine_target"]["new"], 50)
+        self.assertTrue(applied["economy.mine_target"]["changed"])
+        self.assertEqual(applied["economy.happy_target"]["new"], 62)
+
+    def test_factory_target_none_and_invalid_values(self):
+        economy, _military, applied, skipped = apply_policy(
+            {
+                "economy.factory_target": "none",
+                "economy.mine_target": "max",
+            },
+            EconomySettings(factory_target=10, mine_target=10),
+        )
+        self.assertEqual(skipped, {})
+        self.assertEqual(economy.factory_target, 0)
+        self.assertIsNone(economy.mine_target)
+        self.assertEqual(applied["economy.factory_target"]["new"], 0)
+        self.assertEqual(applied["economy.mine_target"]["new"], None)
+
+        economy2, _military2, applied2, skipped2 = apply_policy(
+            {
+                "economy.factory_target": -1,
+                "economy.mine_target": "banana",
+                "economy.happy_target": 101,
+            },
+            EconomySettings(),
+            MilitarySettings(),
+        )
+        self.assertEqual(applied2, {})
+        self.assertIn("invalid", skipped2["economy.factory_target"])
+        self.assertIn("invalid", skipped2["economy.mine_target"])
+        self.assertIn("invalid", skipped2["economy.happy_target"])
+        self.assertEqual(economy2, EconomySettings())
+
+    def test_new_targets_respect_target_filter(self):
+        economy, _military, applied, skipped = apply_policy(
+            {
+                "economy.factory_target": "max",
+                "economy.mine_target": 50,
+                "economy.happy_target": 62,
+            },
+            EconomySettings(),
+            MilitarySettings(),
+            allowed_targets="economy.happy_target",
+        )
+        self.assertEqual(set(applied), {"economy.happy_target"})
+        self.assertIn("economy.factory_target", skipped)
+        self.assertIn("economy.mine_target", skipped)
+        self.assertIsNone(economy.factory_target)
+        self.assertIsNone(economy.mine_target)
+        self.assertEqual(economy.happy_target, 62)
 
     def test_target_filter_applies_only_selected_targets(self):
         self.assertIsNone(resolve_allowed_targets())

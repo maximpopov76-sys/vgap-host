@@ -28,10 +28,17 @@ In enforce mode:
        fleet.roles.<role>              -> MilitarySettings.role_bias[role]
        logistics.dry_streak_limit      -> MilitarySettings.fuel_wait_limit
 
+       economy.factory_target         -> EconomySettings.factory_target
+       economy.mine_target            -> EconomySettings.mine_target
+       economy.happy_target           -> EconomySettings.happy_target
+
    and, from the object-aware targets (``target_scope: object``) only::
 
        planet:<id>:defense.dp_mode     -> EconomySettings.planet_dp_mode[id]
 
+   ``factory_target`` maps ``"max"`` to ``None`` (population cap) and
+   ``"none"`` to ``0``; ``mine_target`` accepts a non-negative integer.
+   ``happy_target`` is an integer 0..100 (the ``max`` tax margin threshold).
    ``fleet.roles.*`` accepts the roles ``plan_military`` really consumes
    (the ones :meth:`StrategyState.military_settings` keeps); the conceptual
    ``warship_*`` names are mapped through ``strategy.ROLE_TO_PLANNER`` and
@@ -74,6 +81,9 @@ ROLE_PREFIX = "fleet.roles."
 WHITELIST = (
     "economy.tax_policy",
     "economy.credit_reserve",
+    "economy.factory_target",
+    "economy.mine_target",
+    "economy.happy_target",
     "fleet.doctrine",
     ROLE_PREFIX + "<role>",
     "logistics.dry_streak_limit",
@@ -90,9 +100,7 @@ PLANNER_ROLES = frozenset(
 PLANET_KIND = "planet"
 PLANET_PREFIX = PLANET_KIND + ":"
 
-#: Object-scoped policy targets with a direct lever on the settings.  Ship
-#: targets (``logistics.*``) are not here: they need real ``ShipTask`` values
-#: and therefore a post-plan layer.
+#: Object-scoped policy targets with a direct lever on the settings.
 OBJECT_WHITELIST = ("defense.dp_mode",)
 
 
@@ -229,6 +237,34 @@ def apply_policy(
                 continue
             old = economy.credit_reserve
             economy = replace(economy, credit_reserve=number)
+            record(target, old, number)
+        elif target in ("economy.factory_target", "economy.mine_target"):
+            if value == "max":
+                new = None
+            elif value == "none":
+                new = 0
+            else:
+                number = _int_value(value)
+                if number is None or number < 0:
+                    skipped[target] = (
+                        f"invalid value {value!r}: expected 'max', 'none', "
+                        "or an integer >= 0"
+                    )
+                    continue
+                new = number
+            field = target.rsplit(".", 1)[1]
+            old = getattr(economy, field)
+            economy = replace(economy, **{field: new})
+            record(target, old, new)
+        elif target == "economy.happy_target":
+            number = _int_value(value)
+            if number is None or number < 0 or number > 100:
+                skipped[target] = (
+                    f"invalid value {value!r}: expected an integer 0..100"
+                )
+                continue
+            old = economy.happy_target
+            economy = replace(economy, happy_target=number)
             record(target, old, number)
         elif target == "fleet.doctrine":
             if not isinstance(value, str) or value not in DOCTRINES:

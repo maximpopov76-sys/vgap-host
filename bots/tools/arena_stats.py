@@ -16,19 +16,29 @@ The widget document is::
     {"schema": 1, "id": "vgap-arena", "updatedAt": "ISO", "ttlMs": ...,
      "layout": [{"type": "line", ...}, {"type": "table", ...}, ...]}
 
-The layout is a run line (series name, TURN, optional progress) and one
-table: an empty header over the value columns, an ``Avg`` row averaged over
-every recorded match and a ``Last`` row for the newest one.  Only the MP
-seat (our bot) is reported: the arena no longer has a second bot.
-``run.name`` is the series identifier (``MatchConfig.series_name``, written
-as ``series`` in ``match.json``).  The ``Last`` cells carry a comparison
-marker against ``Avg``: ``↑`` (green, higher), ``↓`` (red, lower) or ``=``
-(muted, equal); ``Avg`` itself has no markers.
+The layout is a run line (series name, TURN, optional progress), a header
+line, an ``Avg`` line averaged over every recorded match and a ``Last`` line
+for the newest one, plus the quality lines ``Q``/``M``/``P`` measured by the
+pattern probes.  Only the MP seat (our bot) is reported: the arena no longer
+has a second bot.  ``run.name`` is the series identifier
+(``MatchConfig.series_name``, written as ``series`` in ``match.json``).
 
-Table columns: ``PL`` planets, ``BS`` bases, ``SHP`` ships, ``MND`` mined
+Every metric cell is two segments: the number keeps its metric role and the
+arrow against ``Avg`` is coloured separately -- ``↑``/``↓`` green when the
+change is an improvement, red when it is not, ``=`` muted.  Growth is good
+for every metric except ``DRY`` (dry ships).  ``Avg`` has no arrows.
+
+Metric columns: ``PL`` planets, ``BS`` bases, ``SHP`` ships, ``MND`` mined
 resources in Mt (``RaceMetrics.mined`` is in kt, divided by 1000), ``ALC``
 alchemists, ``DRY`` dry ships and ``TimS`` score.  The registry also keeps
 ``htech``, ``warships`` and ``freighters`` for future rows.
+
+Quality lines: ``Q`` decision quality (``fwe`` first-wave empty cargo, lower
+is better; ``use`` useful missions %), ``M`` task-management degradation
+(``ch`` intent-owner churn, ``h`` handoff-to-hold, ``wo`` write-offs; lower
+is better) and ``P`` passed/checked probes.  Probes are optional: ``record``
+does not measure them, ``backfill`` does, so quality rows of a new match
+appear after the next backfill.
 
 The old ``.opencode/resilience/arena.json`` (format 2) is no longer read by
 the plugin.  ``migrate`` converts it into the new widget without losing the
@@ -56,6 +66,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from bots.tools.bot_metrics import collect
+from bots.tools.pattern_probes import probe_match
 
 __all__ = [
     "DISPLAY_PATH",
@@ -65,9 +76,11 @@ __all__ = [
     "TABLE_HEADER",
     "WIDGET_ID",
     "WIDGET_SCHEMA",
-    "backfill",
+    "average_probes",
     "average_rows",
+    "backfill",
     "build_display",
+    "match_probes",
     "match_record",
     "migrate_legacy",
     "record_match",
@@ -350,8 +363,33 @@ def _dry_ships(match: Path) -> int:
     return 0
 
 
-def match_record(match: Path) -> dict:
-    """Metrics of our seat at the played turn, ready for the registry."""
+def match_probes(match: Path) -> dict:
+    """Compact quality probes of one match: values plus pass/check counts."""
+    report = probe_match(Path(match))
+    values = {}
+    checked = passed = 0
+    for item in report.get("probes") or []:
+        if not isinstance(item, dict):
+            continue
+        checked += 1
+        value = item.get("value")
+        if value is None:
+            continue
+        passed += 1
+        values[str(item.get("probe"))] = value
+    return {
+        "probes": values,
+        "probes_checked": checked,
+        "probes_passed": passed,
+    }
+
+
+def match_record(match: Path, *, probes: bool = False) -> dict:
+    """Metrics of our seat at the played turn, ready for the registry.
+
+    ``probes=True`` also measures the quality probes (slow); ``record`` leaves
+    them out, so quality rows of a new match appear after a ``backfill``.
+    """
     match = Path(match)
     meta = _meta(match)
     turn = max(1, meta["turn"] or meta["turns"] or 1)
@@ -368,6 +406,8 @@ def match_record(match: Path) -> dict:
     mp = _seat_row(match, meta["mpRaces"], turn, dry=_dry_ships(match))
     if mp is not None:
         record["mp"] = mp
+    if probes:
+        record.update(match_probes(match))
     return record
 
 
@@ -376,8 +416,6 @@ def match_record(match: Path) -> dict:
 # ---------------------------------------------------------------------------
 #: Table header: an empty label cell plus one column per :data:`FIELDS` entry.
 TABLE_HEADER = ("", "PL", "BS", "SHP", "MND", "ALC", "DRY", "TimS")
-#: Narrowest useful column widths; full values are never cut on purpose.
-TABLE_MIN_WIDTHS = (4, 3, 2, 3, 4, 3, 3, 4)
 #: Role of each value cell.  ``dry`` is coloured from its value.
 TABLE_ROLES = (
     "green",
@@ -387,6 +425,27 @@ TABLE_ROLES = (
     "orange",
     None,
     "green",
+)
+#: Whether a higher value is better; everything grows with the game except
+#: dry ships (fewer is better).
+FIELD_BETTER = {field: field != "dry" for field in FIELDS}
+#: Quality rows below the table: label and ``(probe, short, higher is better)``.
+PROBE_ROWS = (
+    (
+        "Q",
+        (
+            ("first_wave_empty_cargo_count", "fwe", False),
+            ("useful_mission_pct", "use", True),
+        ),
+    ),
+    (
+        "M",
+        (
+            ("intent_owner_churn_pct", "ch", False),
+            ("handoff_to_hold_pct", "h", False),
+            ("write_off_count", "wo", False),
+        ),
+    ),
 )
 _LAYOUT_TYPES = frozenset({"line", "text", "table", "kv", "rows", "bars"})
 
@@ -424,6 +483,29 @@ def average_rows(records: list[dict]) -> list[dict]:
             },
         }
     ]
+
+
+def average_probes(records: list[dict]) -> dict:
+    """Mean of every probe over the records that carry probes."""
+    rows = [record for record in records if isinstance(record.get("probes"), dict)]
+    names = {name for row in rows for name in row["probes"]}
+    averaged = {}
+    for name in names:
+        values = [
+            float(row["probes"][name]) for row in rows if name in row["probes"]
+        ]
+        if values:
+            averaged[name] = sum(values) / len(values)
+    return averaged
+
+
+def _average_counter(records: list[dict], field: str) -> float | None:
+    values = [
+        float(record[field])
+        for record in records
+        if isinstance(record.get(field), (int, float))
+    ]
+    return sum(values) / len(values) if values else None
 
 
 def _last_record(records: list[dict]) -> dict | None:
@@ -502,68 +584,52 @@ def _number(value) -> float:
         return 0.0
 
 
-def _compared(value, reference) -> tuple[str, str]:
-    """Comparison marker and role of a ``Last`` cell against ``Avg``."""
+def _change(value, reference, better: bool) -> tuple[str, str]:
+    """Arrow and role of a change: direction from the sign, colour by sense."""
     current, previous = _number(value), _number(reference)
-    if current > previous + 1e-9:
-        return "↑", "green"
-    if current < previous - 1e-9:
-        return "↓", "red"
-    return "=", "muted"
+    delta = current - previous
+    if abs(delta) <= 1e-9:
+        return "=", "muted"
+    up = delta > 0
+    improved = up if better else not up
+    return ("↑" if up else "↓"), ("green" if improved else "red")
 
 
-def _compare_cell(field: str, value, reference) -> tuple[str, str]:
-    """Compare two values as they are displayed, to avoid misleading arrows."""
-    format_cell = _CELL_FORMATTERS.get(field, _cell)
-    return _compared(format_cell(value), format_cell(reference))
+def _metric_role(field: str, value) -> str:
+    role = TABLE_ROLES[FIELDS.index(field)]
+    return _dry_role(value) if role is None else role
 
 
-def _seat_cells(seat: dict, reference: dict | None = None) -> list[str]:
-    cells = []
-    for field in FIELDS:
-        value = seat.get(field, 0)
-        cell = _CELL_FORMATTERS.get(field, _cell)(value)
-        if reference is not None:
-            marker, _ = _compare_cell(field, value, reference.get(field, 0))
-            cell += marker
-        cells.append(cell)
-    return cells
-
-
-def _table_cells(seats: list[dict], reference: dict | None) -> list[list[str]]:
-    """Display rows of *seats*, optionally compared against *reference*."""
-    return [
-        [label, *_seat_cells(seat, reference)]
-        for label, seat in seats
-    ]
-
-
-def _table_widths(
-    cells: list[list[str]], arrows: bool = False
+def _metric_widths(
+    average: list[dict], last: list[dict], arrows: bool
 ) -> list[int]:
-    widths = list(TABLE_MIN_WIDTHS)
-    if arrows:
-        widths = [widths[0], *[width + 1 for width in widths[1:]]]
-    for index, header in enumerate(TABLE_HEADER):
-        widths[index] = max(widths[index], len(header))
-    for row in cells:
-        for index, cell in enumerate(row):
-            widths[index] = max(widths[index], len(cell))
+    """Exactly the longest header or value of each column (arrow included)."""
+    widths = [max(len("Avg"), len("Last"))]
+    for index, field in enumerate(FIELDS):
+        format_cell = _CELL_FORMATTERS.get(field, _cell)
+        lengths = [len(TABLE_HEADER[index + 1])]
+        if average:
+            lengths.append(len(format_cell(average[0].get(field, 0))))
+        if last:
+            length = len(format_cell(last[0].get(field, 0)))
+            if arrows and average:
+                length += 1
+            lengths.append(length)
+        widths.append(max(lengths))
     return widths
 
 
-def _fit_widths(widths: list[int], contents: list[list[str]]) -> list[int]:
-    """Keep the table within 40 columns by trimming columns with slack."""
+def _fit_metric_widths(widths: list[int]) -> list[int]:
+    """Trim the widest columns only if the line would exceed 40 columns."""
     widths = list(widths)
-    exact = [
-        max([len(TABLE_HEADER[index])] + [len(row[index]) for row in contents])
-        for index in range(len(widths))
+    minimum = [max(len("Avg"), len("Last"))] + [
+        len(header) for header in TABLE_HEADER[1:]
     ]
     while sum(widths) + len(widths) - 1 > LINE_WIDTH:
         slack = [
-            (width - minimum, index)
-            for index, (width, minimum) in enumerate(zip(widths, exact))
-            if width > minimum
+            (width - floor, index)
+            for index, (width, floor) in enumerate(zip(widths, minimum))
+            if width > floor
         ]
         if not slack:
             break
@@ -572,33 +638,54 @@ def _fit_widths(widths: list[int], contents: list[list[str]]) -> list[int]:
     return widths
 
 
-def _table_row(
+def _segments(cells: list[list[dict]]) -> list[dict]:
+    """Join cell segment lists with one muted space between columns."""
+    segments = []
+    for index, cell in enumerate(cells):
+        if index:
+            segments.append({"text": " ", "role": "muted"})
+        segments.extend(cell)
+    return segments
+
+
+def _line_length(node: dict) -> int:
+    return sum(len(segment["text"]) for segment in node["segments"])
+
+
+def _header_line(widths: list[int]) -> dict:
+    cells = [[{"text": TABLE_HEADER[0].rjust(widths[0]), "role": "muted"}]]
+    for header, width in zip(TABLE_HEADER[1:], widths[1:]):
+        cells.append([{"text": header.rjust(width), "role": "muted"}])
+    return {"type": "line", "kind": "header", "segments": _segments(cells)}
+
+
+def _metric_line(
+    kind: str,
     seat: dict,
     label: str,
     label_role: str,
+    widths: list[int],
     reference: dict | None = None,
-    mark: bool = True,
 ) -> dict:
-    cells = [label, *_seat_cells(seat, reference if mark else None)]
-    roles = [label_role]
-    for role, field in zip(TABLE_ROLES, FIELDS):
-        if reference is None or not mark:
-            roles.append(_dry_role(seat.get(field, 0)) if role is None else role)
-        else:
-            roles.append(
-                _compare_cell(field, seat.get(field, 0), reference.get(field, 0))[1]
-            )
-    return {"cells": cells, "roles": roles}
-
-
-def _table(rows: list[dict], widths: list[int]) -> dict:
-    return {
-        "type": "table",
-        "header": list(TABLE_HEADER),
-        "widths": widths,
-        "align": ["left", *["right"] * len(FIELDS)],
-        "rows": rows,
-    }
+    cells = [[{"text": label.ljust(widths[0]), "role": label_role}]]
+    for index, field in enumerate(FIELDS, start=1):
+        width = widths[index]
+        value = seat.get(field, 0)
+        text = _CELL_FORMATTERS.get(field, _cell)(value)
+        role = _metric_role(field, value)
+        if reference is None:
+            cells.append([{"text": text.rjust(width), "role": role}])
+            continue
+        marker, arrow_role = _change(
+            value, reference.get(field, 0), FIELD_BETTER[field]
+        )
+        cells.append(
+            [
+                {"text": text[: max(0, width - 1)].rjust(width - 1), "role": role},
+                {"text": marker, "role": arrow_role},
+            ]
+        )
+    return {"type": "line", "kind": kind, "segments": _segments(cells)}
 
 
 def _run_line(run: dict, matches: int | None = None) -> tuple[dict, bool]:
@@ -622,6 +709,102 @@ def _run_line(run: dict, matches: int | None = None) -> tuple[dict, bool]:
     return {"type": "line", "kind": "run", "segments": segments}, matches_shown
 
 
+def _probe_text(name: str, value, decimals: int = 1) -> str:
+    if value is None:
+        return "-"
+    number = float(value)
+    if name.endswith("_pct"):
+        return f"{number:.{decimals}f}"
+    return f"{number:.0f}"
+
+
+def _quality_segments(
+    label: str,
+    specs,
+    average: dict,
+    last: dict,
+    decimals: int,
+) -> list[dict]:
+    segments = [{"text": label, "role": "orange"}]
+    for name, short, better in specs:
+        mean, current = average.get(name), last.get(name)
+        if mean is None and current is None:
+            continue
+        segments.append({"text": f" {short}", "role": "muted"})
+        if mean is not None:
+            segments.append(
+                {"text": _probe_text(name, mean, decimals), "role": "text"}
+            )
+        if current is not None:
+            if mean is not None:
+                segments.append({"text": "→", "role": "muted"})
+            segments.append(
+                {"text": _probe_text(name, current, decimals), "role": "text"}
+            )
+            if mean is not None:
+                marker, role = _change(current, mean, better)
+                segments.append({"text": marker, "role": role})
+    return segments
+
+
+def _quality_line(
+    label: str, specs, average: dict, last: dict
+) -> dict | None:
+    node = {
+        "type": "line",
+        "kind": f"quality-{label.lower()}",
+        "segments": _quality_segments(label, specs, average, last, 1),
+    }
+    if len(node["segments"]) <= 1:
+        return None
+    if _line_length(node) > LINE_WIDTH:
+        node["segments"] = _quality_segments(label, specs, average, last, 0)
+    return node
+
+
+def _probe_summary(records: list[dict]) -> dict:
+    rows = [record for record in records if isinstance(record.get("probes"), dict)]
+    last = _last_record(records)
+    return {
+        "average": average_probes(records),
+        "last": dict(last.get("probes") or {}) if last else {},
+        "avg_passed": _average_counter(rows, "probes_passed"),
+        "avg_checked": _average_counter(rows, "probes_checked"),
+        "last_passed": last.get("probes_passed") if last else None,
+        "last_checked": last.get("probes_checked") if last else None,
+    }
+
+
+def _passed_line(summary: dict) -> dict | None:
+    avg_passed, avg_checked = summary["avg_passed"], summary["avg_checked"]
+    last_passed, last_checked = summary["last_passed"], summary["last_checked"]
+    if avg_passed is None and last_passed is None:
+        return None
+    segments = [{"text": "P", "role": "orange"}]
+    if avg_passed is not None and avg_checked:
+        segments.append({"text": " ", "role": "muted"})
+        segments.append(
+            {
+                "text": f"{round(avg_passed)}/{round(avg_checked)}",
+                "role": "text",
+            }
+        )
+    if last_passed is not None and last_checked:
+        segments.append(
+            {"text": "→" if avg_passed is not None and avg_checked else " ",
+             "role": "muted"}
+        )
+        segments.append(
+            {"text": f"{round(last_passed)}/{round(last_checked)}", "role": "text"}
+        )
+        if avg_passed is not None and avg_checked:
+            marker, role = _change(
+                last_passed / last_checked, avg_passed / avg_checked, True
+            )
+            segments.append({"text": marker, "role": role})
+    return {"type": "line", "kind": "quality-p", "segments": segments}
+
+
 def _layout(
     run: dict,
     matches: int | None,
@@ -629,8 +812,9 @@ def _layout(
     last: list[dict],
     last_match: str | None = None,
     compare: bool = True,
+    quality: dict | None = None,
 ) -> list[dict]:
-    """A valid layout: run line first, then one optional Avg/Last table."""
+    """A valid layout: run line, the metric lines and optional quality lines."""
     line, matches_shown = _run_line(run, matches)
     layout = [line]
     if matches and not matches_shown:
@@ -643,25 +827,37 @@ def _layout(
             }
         )
     reference = average[0] if compare and average and last else None
-    labels = []
-    if average:
-        labels.append(("Avg", average[0]))
-    if last:
-        labels.append(("Last", last[0]))
     rows = []
-    if labels:
-        contents = _table_cells(labels, reference)
-        widths = _fit_widths(
-            _table_widths(contents, arrows=reference is not None),
-            contents,
+    if average:
+        rows.append(("Avg", average[0], "green"))
+    if last:
+        rows.append(("Last", last[0], "blue"))
+    if rows:
+        widths = _fit_metric_widths(
+            _metric_widths(average, last, arrows=reference is not None)
         )
-        for index, ((label, seat), label_role) in enumerate(
-            zip(labels, ("green", "blue"))
-        ):
-            rows.append(
-                _table_row(seat, label, label_role, reference, mark=index > 0)
+        layout.append(_header_line(widths))
+        for index, (label, seat, label_role) in enumerate(rows):
+            layout.append(
+                _metric_line(
+                    label.lower(),
+                    seat,
+                    label,
+                    label_role,
+                    widths,
+                    reference if index else None,
+                )
             )
-        layout.append(_table(rows, widths))
+    if quality:
+        for label, specs in PROBE_ROWS:
+            node = _quality_line(
+                label, specs, quality["average"], quality["last"]
+            )
+            if node:
+                layout.append(node)
+        passed = _passed_line(quality)
+        if passed:
+            layout.append(passed)
     if last and last_match:
         layout.append(
             {
@@ -699,6 +895,7 @@ def build_display(
             average_rows([last]) if last else [],
             last.get("matchId") if last else None,
             compare=comparable,
+            quality=_probe_summary(records),
         ),
     }
 
@@ -818,7 +1015,7 @@ def backfill(
             str(record["matchId"]), record.get("run"), roots
         )
         if match is not None:
-            merged.update(match_record(match))
+            merged.update(match_record(match, probes=True))
             if record.get("run"):
                 merged["run"] = record["run"]
         updated[key] = merged

@@ -62,10 +62,10 @@
 - `PB-GEN-CLK-102` [tactical/global] Web mines ловят клокеры с шансом 5%/ly независимо от cloak (conf=high, confirmed)
 
 ### 3.2 Требуют новых features/targets/actions
-- `PB-GEN-NAT-102` [economic/planet] Авиане позволяют сверхналог: +10 к счастью аборигенов каждый ход — native_type
-- `PB-GEN-NAT-103` [pitfall/planet] Аморфных не облагать налогом: они не платят и едят колонистов — native_type
-- `PB-GEN-NAT-104` [economic/planet] Инсектоиды платят двойной налог — можно повышать налоговый доход осторожно — native_type
-- `PB-GEN-NAT-105` [strategic/planet] Планета с tech-дающими аборигенами приоритетна под базу — native_type
+- `PB-GEN-NAT-102` [economic/planet] Авиане позволяют сверхналог: +10 к счастью аборигенов каждый ход — feature `planet_native_type` ready (Stage 4F); правило остаётся кандидатом
+- `PB-GEN-NAT-103` [pitfall/planet] Аморфных не облагать налогом: они не платят и едят колонистов — feature `planet_native_type` ready (Stage 4F); правило остаётся кандидатом
+- `PB-GEN-NAT-104` [economic/planet] Инсектоиды платят двойной налог — можно повышать налоговый доход осторожно — feature `planet_native_type` ready (Stage 4F); правило остаётся кандидатом
+- `PB-GEN-NAT-105` [strategic/planet] Планета с tech-дающими аборигенами приоритетна под базу — feature `planet_native_type` ready (Stage 4F); правило остаётся кандидатом
 - `PB-LIZ-GRD-101` [tactical/fleet] Лизард: LCC с кланами в клоке захватывает слабые планеты (30:1 ground bonus) — new action/feature
 - `PB-LIZ-MIL-101` [economic/global] Лизард: строить базы и Eros для hiss дохода — new action/feature
 - `PB-BRD-INT-101` [strategic/fleet] Птицы: Super Spy ворует ресурсы с незащищённой планеты при известном FC — new action/feature
@@ -90,10 +90,10 @@
 | `PB-GEN-MIN-102` | GEN | mid | В ионном шторме минные поля не видны и не свипаются (кроме колонистов) | hypothesis | VP_MINES.txt §ion storm (John Matvievsky 2:5040/15, FIDO VGA.PLANETS); VP_CLOAC.txt упомин |
 | `PB-GEN-CLK-101` | GEN | mid/late | Клокер уязвим: урон >1%, нет топлива, Loki в 10 ly (кроме Fed/Lizard), ионный шторм | ready | VP_CLOAC.txt (VPL3 FAQ, date 15.04.99) §§Корабли-невидимки/Борьба с клокерами |
 | `PB-GEN-NAT-101` | GEN | early/mid | Бовиноидов и рептилоидов на ценной планете ценить выше: supplies/двойная добыча | ready | VP_NATIV.txt (VPL3 FAQ, date 25.11.97) §§Bovinoid/Reptilian; RACE_01.TXT Fed 70% mining ко |
-| `PB-GEN-NAT-102` | GEN | mid/late | Авиане позволяют сверхналог: +10 к счастью аборигенов каждый ход | new feature/action | VP_NATIV.txt §Avian; VP_STRAT.txt (Edward Pukhov 2:5070/666) о налогах по типам аборигенов |
-| `PB-GEN-NAT-103` | GEN | mid/late | Аморфных не облагать налогом: они не платят и едят колонистов | new feature/action | VP_NATIV.txt §Amorphous; VP_STRAT.txt (Edward Pukhov) налоговые рекомендации |
-| `PB-GEN-NAT-104` | GEN | mid/late | Инсектоиды платят двойной налог — можно повышать налоговый доход осторожно | new feature/action | VP_NATIV.txt §Insectoid (двойная сумма налога на процент); VP_STRAT.txt налоговые советы |
-| `PB-GEN-NAT-105` | GEN | early/mid | Планета с tech-дающими аборигенами приоритетна под базу | new feature/action | VP_NATIV.txt §§Humanoid/Amphibian/Ghipsoldal/Siliconoid (tech 10 hull/beam/engine/torp при |
+| `PB-GEN-NAT-102` | GEN | mid/late | Авиане позволяют сверхналог: +10 к счастью аборигенов каждый ход | feature ready, rule candidate | VP_NATIV.txt §Avian; VP_STRAT.txt (Edward Pukhov 2:5070/666) о налогах по типам аборигенов |
+| `PB-GEN-NAT-103` | GEN | mid/late | Аморфных не облагать налогом: они не платят и едят колонистов | feature ready, rule candidate | VP_NATIV.txt §Amorphous; VP_STRAT.txt (Edward Pukhov) налоговые рекомендации |
+| `PB-GEN-NAT-104` | GEN | mid/late | Инсектоиды платят двойной налог — можно повышать налоговый доход осторожно | feature ready, rule candidate | VP_NATIV.txt §Insectoid (двойная сумма налога на процент); VP_STRAT.txt налоговые советы |
+| `PB-GEN-NAT-105` | GEN | early/mid | Планета с tech-дающими аборигенами приоритетна под базу | feature ready, rule candidate | VP_NATIV.txt §§Humanoid/Amphibian/Ghipsoldal/Siliconoid (tech 10 hull/beam/engine/torp при |
 | `PB-GEN-EXP-101` | GEN | early/mid | Двухсредний колонизационный конвейер: кланы первым, supplies+MC вторым | ready | VP_STRAT.txt (Tim Palamarchuk 2:5040/36) §начальная колонизация: два медиума с разницей в  |
 | `PB-GEN-LOG-101` | GEN | mid/late | Не рассчитывать на tow-победу по ID без учёта PHOST правил тяги | ready | VP_STRAT.txt (Dmitry Subbotin 2:5020/308.28) §tow; PHost formulas doc mention in source co |
 | `PB-LIZ-GRD-101` | LIZ | early/mid | Лизард: LCC с кланами в клоке захватывает слабые планеты (30:1 ground bonus) | new feature/action | VP_ST02A.txt (VPL3 FAQ: Max Masyutin 2:469/38.12, Alexander Sessa 2:464/36, Vladimir Posdn |
@@ -476,7 +476,7 @@
 - **PB-GEN-ECO-101** уточняет `PB-GEN-ECO-001`: даёт конкретный штраф структуры к безопасному налогу (170/240 на 1%) из VP_NATIV; поддерживает консервативный mine_target=50.
 - **PB-GEN-EXP-101** уточняет `PB-GEN-EXP-001`/`PB-GEN-ECO-002`: двухсредний конвейер (кланы первым, supplies+MC вторым через ход).
 - **PB-GEN-CLK-101/102** расширяют анти-клок доктрину v0 (Fed Loki/counters): явная механика срыва cloak + web как анти-клок инструмент.
-- **PB-GEN-NAT-102..105** конфликтуют/уточняют `PB-GEN-ECO-004` (единая ставка 6–8% для natives): реальная ставка должна зависеть от native_type (Avian/Insectoid/Amorphous). Нужен `planet_native_type`.
+- **PB-GEN-NAT-102..105** конфликтуют/уточняют `PB-GEN-ECO-004` (единая ставка 6–8% для natives): реальная ставка должна зависеть от native_type (Avian/Insectoid/Amorphous). Фича `planet_native_type` готова (Stage 4F); сами правила остаются кандидатами.
 - **PB-GEN-LOG-101** уточняет tow-логику: HOST/PHOST различаются; бот не должен опираться на ID-трюки.
 - Источник VP_STRAT содержит «97% налоговый цикл» (фактически exploit/абьюз) — **не рекомендовать** в playbook; фиксируем как known pattern/risk, не как правило для бота.
 
@@ -491,7 +491,7 @@
 
 ## 8. Новые features/probes/actions, которые стоит добавить первыми
 
-1. `planet_native_type` (+ probe/feature extraction) — разблокирует PB-GEN-NAT-102..105 и точные налог/рост решения.
+1. ~~`planet_native_type`~~ — готово (Stage 4F, `vgap_bot/playbook_features.py` + vocabulary). Разблокирует формализацию PB-GEN-NAT-102..105 (сами правила ещё кандидаты, не в v0).
 2. `mission.pillage` / `mission.rob_ship` / `mission.super_spy_steal` / `mission.hiss` — ключевые race-specific actions (Fascist/Privateer/Bird/Lizard).
 3. Пробы: `native_tax_profile_ok`/`native_type_distribution`, `pillage_income`, `rob_capture_success`, `spy_steal_events`, `cloak_visible_repeat_count`.
 4. Route-evasion/anti-predictability feature для anti-Privateer (или хотя бы waypoint jitter policy) — PB-PRV-LOG-101.

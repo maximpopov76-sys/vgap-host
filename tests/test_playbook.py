@@ -58,7 +58,7 @@ class RealCorpusTest(unittest.TestCase):
             ["gen-early-econ-v0", "fed-torp-refit-v0"],
         )
         self.assertEqual(self.bundle.rule_count, 40)
-        self.assertEqual(len(self.bundle.feature_vocabulary), 65)
+        self.assertEqual(len(self.bundle.feature_vocabulary), 66)
         self.assertEqual(len(self.bundle.policy_vocabulary), 33)
         self.assertEqual(len(self.bundle.action_bindings), 24)
         self.assertEqual(len(self.bundle.probe_registry), 39)

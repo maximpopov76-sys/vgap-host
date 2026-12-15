@@ -11,7 +11,7 @@ from pathlib import Path
 
 from vgap_bot import hull_roles, military
 from vgap_bot.expansion import SHIP_CARGO_COLONISTS, SHIP_CARGO_SUPPLIES
-from vgap_bot.model import RstFile, Ship
+from vgap_bot.model import Planet, RstFile, Ship
 from vgap_bot.playbook import load_playbooks
 from vgap_bot.playbook_features import (
     CORE_FEATURES,
@@ -373,6 +373,122 @@ class FeatureProviderOverridesTest(unittest.TestCase):
                 provider.resolve("target_is_planet", obj),
                 target.hull == 0,
             )
+
+
+class FeatureProviderNativeTypeTest(unittest.TestCase):
+    """planet_native_type maps Planet.nrace to a stable name."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.bundle = load_playbooks(PLAYBOOKS)
+
+    def _planet_provider(self, nrace: int, natives: int = 0, owner: int = 1):
+        planet = Planet(Id=42, pNum=owner, nrace=nrace, natives=natives)
+        rst = RstFile()
+        rst.general.player = 1
+        rst.general.turn = 10
+        rst.planets = [planet]
+        world = World.from_rst(rst)
+        provider = FeatureProvider(self.bundle, FeatureContext(world=world))
+        obj = FeatureObject("planet", 42, world.planets[42])
+        return provider, obj
+
+    def test_all_known_codes(self) -> None:
+        expected = {
+            0: "none",
+            1: "humanoid",
+            2: "bovinoid",
+            3: "reptilian",
+            4: "avian",
+            5: "amorphous",
+            6: "insectoid",
+            7: "amphibian",
+            8: "ghipsoldal",
+            9: "silicoid",
+        }
+        for code, name in expected.items():
+            with self.subTest(code=code):
+                provider, obj = self._planet_provider(code, natives=100)
+                self.assertEqual(provider.resolve("planet_native_type", obj), name)
+
+    def test_planet_without_natives_is_none(self) -> None:
+        provider, obj = self._planet_provider(0, natives=0)
+        self.assertEqual(provider.resolve("planet_native_type", obj), "none")
+        # species 0 is an exact value, not "unavailable"
+        snapshot = provider.snapshot(obj)
+        self.assertNotIn("planet_native_type", snapshot["missing"])
+        self.assertEqual(snapshot["values"]["planet_native_type"], "none")
+
+    def test_unknown_code_is_unavailable(self) -> None:
+        for code in (-1, 10, 99):
+            with self.subTest(code=code):
+                provider, obj = self._planet_provider(code, natives=100)
+                with self.assertRaises(FeatureUnavailable) as caught:
+                    provider.resolve("planet_native_type", obj)
+                self.assertEqual(caught.exception.feature, "planet_native_type")
+                self.assertIn(str(code), caught.exception.reason)
+                self.assertIn("0..9", caught.exception.reason)
+
+    def test_global_context_without_planet_is_unavailable(self) -> None:
+        provider = FeatureProvider(self.bundle, FeatureContext())
+        with self.assertRaises(FeatureUnavailable) as caught:
+            provider.resolve("planet_native_type")
+        self.assertIn("no object", caught.exception.reason)
+
+    def test_wrong_scope_is_unavailable(self) -> None:
+        ship = Ship(ID=7, pNum=1, hull=105)
+        rst = RstFile()
+        rst.general.player = 1
+        rst.general.turn = 1
+        rst.ships = [ship]
+        world = World.from_rst(rst)
+        provider = FeatureProvider(self.bundle, FeatureContext(world=world))
+        ship_obj = FeatureObject("ship", 7, world.ships[7])
+        with self.assertRaises(FeatureUnavailable) as caught:
+            provider.resolve("planet_native_type", ship_obj)
+        self.assertIn("planet feature", caught.exception.reason)
+
+    def test_determinism(self) -> None:
+        provider, obj = self._planet_provider(6, natives=5000)
+        first = provider.snapshot(obj)
+        second = FeatureProvider(
+            self.bundle,
+            FeatureContext(world=provider._world_or_none()),
+        ).snapshot(FeatureObject("planet", 42, provider._world_or_none().planets[42]))
+        self.assertEqual(first["values"]["planet_native_type"], "insectoid")
+        self.assertEqual(
+            first["values"]["planet_native_type"],
+            second["values"]["planet_native_type"],
+        )
+
+    def test_real_g1_native_types_are_known(self) -> None:
+        rst = parse_rst(G1 / "player1.rst")
+        world = World.from_rst(rst)
+        provider = FeatureProvider(self.bundle, FeatureContext(world=world))
+        known = {
+            "none",
+            "humanoid",
+            "bovinoid",
+            "reptilian",
+            "avian",
+            "amorphous",
+            "insectoid",
+            "amphibian",
+            "ghipsoldal",
+            "silicoid",
+        }
+        seen: set[str] = set()
+        for planet in world.planets.values():
+            obj = FeatureObject("planet", planet.id, planet)
+            value = provider.resolve("planet_native_type", obj)
+            self.assertIn(value, known)
+            seen.add(value)
+            if planet.natives <= 0:
+                # species 0 is the common no-natives case; but don't
+                # over-constrain exotic data: only assert "known string".
+                pass
+        # Sanity: we saw at least one known type from real data.
+        self.assertTrue(seen)
 
 
 class FeatureProviderRoleTest(unittest.TestCase):

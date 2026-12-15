@@ -101,6 +101,7 @@
       "planet_population": {"type": "int", "source": "rst", "availability": "planet", "status": "planned", "description": "население планеты (кланы)"},
       "planet_has_natives": {"type": "bool", "source": "rst", "availability": "planet", "status": "planned", "description": "на планете есть аборигены"},
       "planet_natives_population": {"type": "int", "source": "rst", "availability": "planet", "status": "planned", "description": "число аборигенов"},
+      "planet_native_type": {"type": "string", "source": "rst", "availability": "planet", "status": "implemented", "description": "тип аборигенов по Planet.nrace: none/humanoid/bovinoid/reptilian/avian/amorphous/insectoid/amphibian/ghipsoldal/silicoid; неизвестный код -> unavailable"},
       "planet_happiness": {"type": "int", "source": "rst", "availability": "planet", "status": "planned", "description": "счастье (0..100)"},
       "planet_climate": {"type": "int", "source": "rst", "availability": "planet", "status": "planned", "description": "климат 0..100"},
       "planet_defense": {"type": "int", "source": "rst", "availability": "planet", "status": "planned", "description": "defense posts"},

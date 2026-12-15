@@ -547,3 +547,34 @@ tests.test_playbook_shadow` 112 OK; golden дважды OK; fuzz 500 на
 **Ограничения.** Потребителя object targets (планировщик/enforce) нет:
 нужен слой настроек на корабль/планету. Fuzz не моделирует объекты.
 Подробности: `PLAYBOOK-OBJECT-TARGETS.md`.
+
+### 9.9 Stage 4F: `planet_native_type` (2026-12-15)
+
+Добавлена planet-scope фича `planet_native_type` в
+`vgap_bot/playbook_features.py`, чтобы разблокировать корпусные кандидаты
+`PB-GEN-NAT-102..105` (налог/приоритет по типу аборигенов).
+
+**Маппинг (`Planet.nrace` / `WorldPlanet.species`):** `0 -> "none"`,
+`1 -> "humanoid"`, `2 -> "bovinoid"`, `3 -> "reptilian"`, `4 -> "avian"`,
+`5 -> "amorphous"`, `6 -> "insectoid"`, `7 -> "amphibian"`,
+`8 -> "ghipsoldal"`, `9 -> "silicoid"`. Неизвестный код (`<0` или `>9`) →
+`FeatureUnavailable("planet_native_type", "unknown native species code ... (expected 0..9)")`
+(не угадываем).
+
+**Availability:** planet (object-scoped). Планета без natives (`species==0`)
+возвращает точное значение `"none"` (не unavailable). Глобальный/чужой scope
+даёт понятный `FeatureUnavailable` (`no object` / `planet feature on a ...`).
+
+**Словарь:** `playbooks-v0.json` → `feature_vocabulary.extended.planet_native_type`
+(`type=string`, `source=rst`, `availability=planet`, `status=implemented`).
+Сами NAT-102..105 в `playbooks-v0.json` не добавлялись; в `CORPUS-RULES-v1.md`
+помечены как "feature ready, rule candidate".
+
+**Тесты:** synthetic коды 0..9 + неизвестные (-1/10/99), planet без natives,
+нет объекта, чужой scope, детерминизм, мягкая проверка реального G1 RST.
+Targeted: `tests.test_playbook_features tests.test_playbook tests.test_rule_engine`
+123 OK; `ruff check` изменённых файлов чист.
+
+**Ограничения.** Нет probe/агрегации по типам аборигенов в империи; нет
+правил v0/targeting на native_type; `test_playbook.py` счётчик словаря
+обновлён 65→66. PHost/JEV не запускались.

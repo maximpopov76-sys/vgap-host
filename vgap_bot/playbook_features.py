@@ -99,6 +99,22 @@ CARGO_COLONISTS = "colonists"
 CARGO_SUPPLIES = "supplies"
 CARGO_FUEL = "fuel"
 
+#: Planet native species code (``Planet.nrace`` / ``WorldPlanet.species``).
+#: 0 means no natives.  Codes 1..9 follow PHost's native races; unknown codes
+#: are reported as unavailable (never guessed).
+NATIVE_TYPE_BY_CODE: dict[int, str] = {
+    0: "none",
+    1: "humanoid",
+    2: "bovinoid",
+    3: "reptilian",
+    4: "avian",
+    5: "amorphous",
+    6: "insectoid",
+    7: "amphibian",
+    8: "ghipsoldal",
+    9: "silicoid",
+}
+
 #: Task roles/owners that name a colonisation or supply run.
 COLONY_ROLE_WORDS = ("colon",)
 SUPPLY_ROLE_WORDS = ("supply",)
@@ -967,6 +983,15 @@ class FeatureProvider:
             return planet.has_base
         if name == "planet_mineral_total":
             return planet.mineral_wealth
+        if name == "planet_native_type":
+            code = int(planet.species)
+            native_type = NATIVE_TYPE_BY_CODE.get(code)
+            if native_type is None:
+                raise FeatureUnavailable(
+                    name,
+                    f"unknown native species code {code} (expected 0..9)",
+                )
+            return native_type
         raise FeatureUnavailable(
             name, STATIC_MISSING.get(name, "not a planet feature")
         )

@@ -1,0 +1,208 @@
+# PLAYBOOK-CODE-AUDIT: соответствие StrategyPlaybook коду `vgap_bot`
+
+Дата: 2026-12-15. Автор: субагент Stage 3A. Статус: **краткий аудит**
+перед реализацией RuleEngine.
+
+Что проверялось: `arena/analysis/strategy-sources/playbooks-v0.json`
+(2 плейбука, 40 правил, 65 features, 33 policy targets, 24 actions,
+39 probes) против реальных понятий `vgap_bot` (`World`/`RstFile`/`Ship`/
+`Planet`/`Base`, `StrategyProfile`, `EconomySettings`, `MilitarySettings`,
+`hull_roles`, `task_ledger`, `bots/tools/pattern_probes.py`). Чужой код не
+менялся.
+
+## 1. Итог
+
+- Загрузчик/валидатор: **0 ошибок**, 8 предупреждений; fuzz (seed
+  20261215, 500 samples): сработали все 40 правил, конфликтов нет.
+- **65 features**: 14 ядра уже есть в `strategy.world_metrics`; ещё ~40
+  берутся из `World`/`RstFile`/`ShipTask`/`StrategyState` небольшим
+  FeatureProvider-адаптером; **10 отсутствуют** (см. §2).
+- **33 policy targets**: 7 реально потребляются планировщиками; 7
+  сохраняются в профиле, но никем не читаются; **19 полей не существует**
+  (см. §3).
+- **24 actions**: 9 имеют реальный символ бота, 4 частично (логика есть,
+  но без настраиваемого поля), 11 абстрактные/planned (см. §4).
+- **39 probes**: 29 уже реализованы в `pattern_probes.PROBES`, **10 нет**;
+  в коде есть лишняя `base_defence_100_count`, не заявленная в реестре
+  плейбука.
+- Компиляция в `StrategyProfile` работает: `fed-torp-refit-v0` → 5
+  скомпилированных правил/counters (8 counters в профиле с базовыми),
+  `gen-early-econ-v0` (race 11) → 1 counter; остальное честно помечено
+  `planned`.
+
+## 2. Features (65 = 14 core + 51 extended)
+
+### 2.1. Уже доступны напрямую
+
+| Группа | Features | Источник |
+|---|---|---|
+| Ядро (14) | `turn`, `bases`, `planets_owned`, `population`, `ship_count`, `firepower`, `score`, `enemy_fleet_ratio`, `neighbor_race`, `threat_level`, `has_base`, `tech_avg`, `money`, `minerals_ratio` | `strategy.world_metrics(World)` |
+
+### 2.2. Доступны через адаптер FeatureProvider (данные в боте есть)
+
+| Группа | Features | Откуда |
+|---|---|---|
+| фаза/раса | `in_early`, `in_mid`, `in_late`, `race` | `StrategyEngine.select_phase()`, `World.player` |
+| лимит флота | `ship_limit_pct` | `World.ship_limit`, `World.owned_ships` |
+| счётчики флота | `fleet_scout_count`, `fleet_escort_count`, `fleet_cruiser_count`, `fleet_capital_count`, `fleet_carrier_count`, `fleet_minelayer_count`, `fleet_sweeper_count`, `fleet_alchemy_count`, `fleet_refinery_count`, `fleet_terraform_count` | `military.classify_fleet()`: `ShipRole.role`, `can_sweep`, `is_alchemy`, `is_refinery`, `terraforms` |
+| топливо | `fleet_dry_count`, `fleet_fuel_ratio` | `Ship.eleN` (топливо), `HullSpec.fuel` |
+| цели/двигатели | `fleet_free_colony_targets`, `fleet_low_warp_count`, `ship_max_warp` | `World.planets` (owner 0), `Ship.eng` + таблица двигателей |
+| роли/корпус | `role_scout`, `role_freighter`, `role_terraform`, `ship_cargo_capacity` | `classify_ship()`, `ShipRole.terraforms`, `HullSpec.cargo` |
+| планета (object scope) | `planet_owned`, `planet_population`, `planet_has_natives`, `planet_natives_population`, `planet_happiness`, `planet_climate`, `planet_defense`, `planet_factories`, `planet_mines`, `planet_has_base`, `planet_mineral_total` | `WorldPlanet`: owner, population, natives, Chappy, temperature, defposts, factories, mines, has_base, mineral_wealth |
+| цель | `target_is_planet`, `target_has_fuel` | `RstFile.targets` (hull 0), `World.planet_has_fuel()` |
+| империя | `empire_factories_ratio`, `empire_mines_ratio` | `WorldPlanet.factory_cap/mine_cap` |
+| доктрина | `doctrine_is_offensive` | `StrategyState.doctrine` |
+
+### 2.3. Частично доступны
+
+- `enemy_carrier_detected` — `Target.hull` + `military.is_carrier()` дают
+  признак в принципе, но для вражеских контактов hull не всегда известен;
+  нужен явный классификатор цели.
+- `role_colony_freighter`, `role_supply_freighter` — `classify_ship()`
+  различает только `freighter`/`transport`; колонизатор/снабженец
+  определяются по `HullSpec`/HULLFUNC, отдельной роли нет.
+
+### 2.4. Чего нет (10)
+
+| Feature | Почему нет | Где взять |
+|---|---|---|
+| `host_is_phost` | в `vgap_bot` нет конфига типа хоста | конфиг матча (`batch`/`cli`) или RST-версия |
+| `esb` | Engine Shield Bonus нигде не читается | настройки матча/конфиг |
+| `fleet_colony_freighter_count` | нет роли colony_freighter в `classify_ship` | классификатор по HULLFUNC/корпусу |
+| `fleet_supply_freighter_count` | то же для supply | то же |
+| `fleet_tanker_count` | «танкер» — не роль классификатора | HULLFUNC/способность передавать топливо |
+| `role_colony_freighter` | нет роли | то же |
+| `role_supply_freighter` | нет роли | то же |
+| `role_tanker` | нет роли | то же |
+| `base_idle_turns` | в `World` нет истории базы | decision-лог + state book |
+| `own_minefield_near_path` | своих минных полей нет в RST | состояние бота из TRN/решений |
+
+## 3. Policy targets (33)
+
+### 3.1. Реально потребляются планировщиками (7)
+
+| Target | Реальный концепт |
+|---|---|
+| `economy.tax_policy` | `EconomySettings.tax_policy` → `plan_economy` |
+| `economy.build_priority` | `EconomyPolicy.build_priority` → `StrategyState.economy_settings` меняет резервы/пороги |
+| `economy.credit_reserve` | `EconomySettings.credit_reserve` |
+| `economy.base_priority` | `EconomySettings.base_reserve` (косвенно) |
+| `fleet.doctrine` | `MilitarySettings.doctrine` → `plan_military` |
+| `fleet.roles.*` | `MilitarySettings.role_bias`, но только боевые роли (`escort`, `cruiser`, `capital`, `carrier`, `minelayer`, `sweeper`, `scout`) — `StrategyState.military_settings` отбрасывает support-роли |
+| `logistics.dry_streak_limit` | `MilitarySettings.fuel_wait_limit` |
+
+### 3.2. Сохраняются в `StrategyProfile`, но не читаются (7)
+
+`economy.colonize` и `expansion.mode` → `EconomyPolicy.colonize`:
+парсится и сливается, но expansion-планировщик режим не читает.
+`diplomacy.stance` → `DiplomacyPolicy.stance`: планировщика дипломатии нет.
+`tech.bias` → `Counter.tech_bias` → `StrategyState.tech_bias`: дальше не
+используется. `fleet.engine_small_ship`, `fleet.engine_large_freighter` →
+`hull_roles.recommended_engine()` — это функция, а не поле настроек.
+`economy.alchemy_priority` → `military.alchemy_goal()` — вычисляемая
+императива, а не настраиваемый приоритет.
+
+### 3.3. Поля не существует (19)
+
+`economy.happy_target`, `economy.native_tax_target`,
+`economy.colonist_tax_target`, `economy.colony_kit_supplies`,
+`economy.colony_kit_money`, `economy.colony_kit_clans`,
+`economy.factory_target`, `economy.mine_target`,
+`economy.merlin_reserve_mode`, `fleet.preferred_warship`,
+`expansion.target_bias`, `expansion.terraform_target_climate`,
+`defense.mine_policy`, `defense.dp_mode`, `defense.base_fighter_target`,
+`defense.base_fc_policy`, `logistics.fuel_margin_pct`,
+`logistics.round_trip_when_no_refuel`, `planet.garrison_min_clans`.
+
+Часть поведения уже есть в коде, но без настройки: налоги считаются из
+`tax_policy`/`max_tax_step`, терраформ нормализует климат к 50, топливный
+бюджет считается формулами PHost, императива alchemy/refinery строится из
+состава флота. Для остального нужны новые поля `EconomySettings`/
+`MilitarySettings` или отдельные структуры.
+
+## 4. Actions (24)
+
+| Action | Вердикт |
+|---|---|
+| `build.ship_role` | **есть**: `MilitarySettings.role_bias` (только боевые роли) |
+| `build.base` | **есть**: `plan_economy` строит базы по резерву |
+| `build.cheapest_useful` | **нет**: поля `build_queue` не существует; «база не простаивает» — поведение, не настройка |
+| `build.engine_for_role` | **есть**: `hull_roles.recommended_engine()` |
+| `build.alchemy_ship` | **есть частично**: `military.alchemy_goal()` — императива, не поле |
+| `build.refinery_ship` | **есть частично**: refinery выбирается внутри `alchemy_goal`, отдельного поля нет |
+| `mission.cycle.scout_colonize` | **нет**: цикл из нескольких миссий не выражен |
+| `mission.deliver.colony_kit` | **нет**: доставка 20/20/60 не формализована |
+| `mission.lay_mines` | **есть**: `MISSION_LAY_MINES = 3` |
+| `mission.mine_sweep` | **есть**: `MISSION_MINE_SWEEP = 2` |
+| `mission.fuel_recovery` | **есть**: `MISSION_GATHER_FUEL = 11` |
+| `mission.tow.low_engine_ship` | **есть**: `MISSION_TOW = 7` |
+| `mission.super_refit` | **частично**: `MISSION_SPECIAL = 9` существует, но логики Super Refit в `vgap_bot` нет (grep `refit` пуст) |
+| `mission.patrol.loki` | **нет**: отдельной patrol-миссии нет; Loki — устройство |
+| `terraform.assign` | **есть частично**: терраформерная императива в `military`, без настраиваемой цели |
+| `base.dump_parts` | **нет**: у `Base` нет fcode; `dmp` нигде не используется |
+| `base.stock_fighters` | **нет**: `Base.fighters` читается из RST, но не строится |
+| `base.no_force_surrender` | **нет**: base mission 4 — unload, force surrender не моделируется |
+| `defense.build_to_breakpoint` | **нет**: DP строится планировщиком экономики без брейкпоинтов |
+| `planet.set_garrison` | **нет**: гарнизон как поле отсутствует |
+| `diplomacy.offer.refit` | **нет**: дипломатии-планировщика нет |
+| `movement.via_own_mines` | **нет**: маршрутизация по своим полям не моделируется |
+| `expansion.colonize.best_utility` | **частично**: policy target сохраняется, но не потребляется |
+| `economy.tax.growth` | **есть**: `tax_policy = growth` |
+
+## 5. Probes
+
+Реализованы (29 из 39 реестра): все записи `status: implemented`
+существуют в `bots/tools/pattern_probes.py::PROBES`. Отсутствуют 10
+planned:
+
+`colony_kit_shortfall`, `tax_happiness_margin`, `dp_breakpoint_waste`,
+`minefield_coverage_pct`, `terraform_climate_avg`, `ship_limit_refit_queue`,
+`fuel_margin_violations`, `loki_escort_pct`, `base_idle_turns`,
+`planet_factories_avg`.
+
+Дополнительно: `base_defence_100_count` есть в коде, но не в реестре
+плейбука. Новые пробы добавлять в `bots/tools/pattern_probes.py` (`PROBES`
++ `_spec`) и `arena/analysis/MEASUREMENT.md`.
+
+## 6. Что нужно для RuleEngine
+
+1. **FeatureProvider** (`World` + `RstFile` + `ShipTask`/decision-лог +
+   `StrategyState` → `dict[str, Any]`): глобальные features, object-scope
+   итераторы (`planet_*`, `ship_*`, `target_*`) и реестр типов/источников.
+   Готовые данные уже есть для большей части §2.2.
+2. **RuleEngine** поверх `vgap_bot.playbook.parse_feature_expression`
+   (переиспользует грамматику `strategy._Parser`):
+   - state book на файл расы (как `PhaseBook`) для `for_turns`/`cooldown`;
+   - сортировка `(priority, scope_rank, specificity, id)`;
+   - слияние `set/add/append/remove`, counters/overrides по `applies_to`;
+   - `emitted_by` и проигравшие правила с причиной в `Decision.rule_ref`/
+     `inputs` (у `Decision` уже есть `rule_ref`, `inputs`, `alternatives`).
+3. **Кросс-плейбучный слой**: общий + расовый плейбук; `conflicts_with`
+   проверять глобально (сейчас это предупреждение `PB-FED-ECO-003 <->
+   PB-GEN-ECO-001`).
+4. **Новые features/probes** из §2.4/§5 и недостающие поля из §3.3.
+5. **Golden-фикстуры**: early-Fed RST + general mid, ожидаемые
+   срабатывания и политики, затем прогон в арене.
+
+## 7. Минимальный порядок реализации
+
+1. FeatureProvider v0 на уже доступных данных (§2.1–2.2) + object-scope.
+2. RuleEngine: when/unless, порядок правил, merge, state book
+   (`for_turns`/`cooldown`), трассировка `emitted_by`.
+3. Подключение компилятора к профилям + кросс-плейбучный слой.
+4. Недостающие features/probes и поля настроек (§2.4, §3.3, §5).
+5. Golden-фикстуры и арена-прогон; только после этого менять поведение
+   бота.
+
+## 8. Ограничения текущего `vgap_bot/playbook.py`
+
+- Слой **не подключён** к runtime: матчи играются как раньше.
+- Валидатор проверяет L0–L3 статически и L4 структурным fuzz; L5
+  (сценарные тесты на RST) не реализован.
+- Fuzz генерирует один object-scope объект на scope, а не полный мир
+  планшетов; это проверка структуры/ссылок, не симуляция партии.
+- Компилятор сливает `extends_profile` с плейбуком, но компилирует только
+  эффекты, выразимые текущим `StrategyProfile`; `counters` с адресными
+  `applies_to`/`mode` и все `overrides` остаются `planned`.
+- Неизвестные ключи сохраняются в `extra` моделей (валидатор о них
+  предупреждает), чтобы новый draft-формат читался без потери данных.

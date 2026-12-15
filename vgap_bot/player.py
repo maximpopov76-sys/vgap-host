@@ -2952,6 +2952,24 @@ class PlayerBot:
         military = plan_military(
             world, economy, military_settings, alchemy, profile=hull_profile
         )
+        # Stage 4E: ship object targets need the real planned tasks; the
+        # post-plan pass evaluates the playbook again with them, applies
+        # the whitelisted ship logistics targets and commits the state book.
+        if enforce is not None:
+            military.tasks, post_decision = (
+                playbook_enforce.run_enforce_post_plan(
+                    world,
+                    military.tasks,
+                    rst=rst,
+                    strategy=state,
+                    mode=playbook_mode,
+                    bundle=self.playbook_bundle,
+                    context=self.playbook_context,
+                    outcome=enforce,
+                )
+            )
+            if post_decision is not None:
+                enforce = replace(enforce, decision=post_decision)
         # Build-order policy (user rule): an alchemy hub that can pay for
         # nothing builds the cheapest useful hull instead of idling, and a
         # light scout gets the fuel-efficient Quantum Drive 7.

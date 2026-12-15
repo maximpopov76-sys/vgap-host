@@ -21,16 +21,28 @@ from vgap_bot.decisions import BOOKKEEPING_KIND, Decision
 from vgap_bot.economy import EconomySettings, plan_economy
 from vgap_bot.military import MilitarySettings
 from vgap_bot.player import PlayerBot
+from vgap_bot.model import Planet, RstFile, Ship
 from vgap_bot.playbook_enforce import (
     OBJECT_WHITELIST,
+    SHIP_WHITELIST,
     ROLE_PREFIX,
     TARGETS_ENV,
     WHITELIST,
     apply_object_policy,
     apply_policy,
+    apply_ship_policy,
     resolve_allowed_targets,
     run_enforce,
+    run_enforce_post_plan,
 )
+from vgap_bot.military import (
+    PLANET_CARGO_N,
+    ShipTask,
+    apply_ship_fuel_policies,
+    fuel_tank,
+    fuel_usage,
+)
+from vgap_bot.world import GameMap, WorldPlanet, WorldShip
 from vgap_bot.playbook_shadow import (
     MODE_ENV,
     MODES,
@@ -87,6 +99,49 @@ def clean_env():
     """Patch out the playbook mode/target variables for one test."""
     return mock.patch.dict(
         "os.environ", {MODE_ENV: "", TARGETS_ENV: ""}, clear=False
+    )
+
+
+def synthetic_ship_world(
+    *, ship_id: int = 10, eleN: int = 0, hull: int = 17, surface: int = 5000
+):
+    planet = WorldPlanet(
+        planet=Planet(Id=5, pNum=1, Nmined=surface, Nground=0)
+    )
+    ship = Ship(
+        ID=ship_id,
+        pNum=1,
+        hull=hull,
+        eng=1,
+        xShip=100,
+        yShip=100,
+        eleN=eleN,
+    )
+    return World(
+        player=1,
+        turn=1,
+        rst=RstFile(),
+        planets={5: planet},
+        ships={ship_id: WorldShip(ship)},
+        map=GameMap(),
+    )
+
+
+def synthetic_fuel_task(
+    *, ship_id: int = 10, float_fuel: int = 60, surface_left: int = 4940
+):
+    return ShipTask(
+        ship_id=ship_id,
+        role="scout",
+        mission=1,
+        waypoint=(150, 100),
+        target_id=5,
+        enemy=0,
+        speed=7,
+        reason="test move",
+        load={0x0B: float_fuel},
+        planet_load={PLANET_CARGO_N: surface_left},
+        load_planet=5,
     )
 
 
@@ -201,11 +256,15 @@ class EnforceOnRealRstTests(unittest.TestCase):
             "skipped",
             "applied_object",
             "skipped_object",
+            "applied_ship",
+            "skipped_ship",
+            "post_plan_error",
             "conflicts",
             "unresolved",
             "counts",
         ):
             self.assertIn(key, payload)
+        self.assertIsNone(payload["post_plan_error"])
 
     def test_applied_targets_are_whitelisted(self):
         payload = self.turn.playbook_enforce
@@ -802,6 +861,220 @@ class EnforceObjectOnRealRstTests(unittest.TestCase):
         # the minimum mode keeps one post, the classic rule keeps zero.
         self.assertEqual(off.economy.planet(459).defposts, 0)
         self.assertEqual(turn.economy.planet(459).defposts, 1)
+
+
+class ShipFuelPolicyTests(unittest.TestCase):
+    """Stage 4E: per-ship logistics policy adjusts paired fuel loads."""
+
+    def test_margin_policy_changes_the_paired_load(self):
+        world = synthetic_ship_world()
+        ship = world.ships[10].ship
+        task = synthetic_fuel_task()
+        original_load = dict(task.load)
+        original_planet = dict(task.planet_load)
+        one_way = fuel_usage(ship, 50, 7)
+        expected = one_way + max(1, -(-one_way * 20 // 100))
+        tasks, outcomes = apply_ship_fuel_policies(
+            world,
+            [task],
+            {10: {"margin_pct": 20, "round_trip": False}},
+        )
+        changed = tasks[0]
+        self.assertTrue(outcomes[10]["changed"])
+        self.assertEqual(changed.load[0x0B], min(fuel_tank(ship), expected))
+        delta = changed.load[0x0B] - 60
+        self.assertEqual(changed.planet_load[PLANET_CARGO_N], 4940 - delta)
+        self.assertEqual(
+            changed.load[0x0B] - 60,
+            4940 - changed.planet_load[PLANET_CARGO_N],
+        )
+        self.assertIn("ship logistics policy", changed.reason)
+        self.assertEqual(task.load, original_load)
+        self.assertEqual(task.planet_load, original_planet)
+
+    def test_round_trip_policy_keeps_the_way_back(self):
+        world = synthetic_ship_world()
+        task = synthetic_fuel_task()
+        tasks, outcomes = apply_ship_fuel_policies(
+            world,
+            [task],
+            {10: {"margin_pct": 0, "round_trip": True}},
+        )
+        self.assertTrue(outcomes[10]["changed"])
+        self.assertGreater(tasks[0].load[0x0B], 60)
+        self.assertIn("round_trip=True", tasks[0].reason)
+
+    def test_ineligible_tasks_are_skipped(self):
+        world = synthetic_ship_world()
+        stationary = ShipTask(
+            ship_id=10,
+            role="scout",
+            mission=1,
+            waypoint=None,
+            target_id=0,
+            enemy=0,
+            speed=0,
+            reason="hold",
+        )
+        tasks, outcomes = apply_ship_fuel_policies(
+            world, [stationary], {10: {"margin_pct": 20, "round_trip": False}}
+        )
+        self.assertEqual(tasks, [stationary])
+        self.assertEqual(outcomes[10]["status"], "skipped")
+        no_load = ShipTask(
+            ship_id=10,
+            role="scout",
+            mission=1,
+            waypoint=(150, 100),
+            target_id=5,
+            enemy=0,
+            speed=7,
+            reason="move without load",
+        )
+        tasks, outcomes = apply_ship_fuel_policies(
+            world, [no_load], {10: {"margin_pct": 20, "round_trip": False}}
+        )
+        self.assertEqual(tasks, [no_load])
+        self.assertEqual(outcomes[10]["status"], "skipped")
+        self.assertIn("paired planet fuel load", outcomes[10]["reason"])
+
+
+class ApplyShipPolicyTests(unittest.TestCase):
+    """Stage 4E: ship objects go through the ship whitelist and filter."""
+
+    def test_valid_ship_targets_are_applied(self):
+        world = synthetic_ship_world()
+        task = synthetic_fuel_task()
+        tasks, applied, skipped = apply_ship_policy(
+            [task],
+            {
+                "planet:5": {"defense.dp_mode": "max"},
+                "ship:10": {
+                    "logistics.fuel_margin_pct": 20,
+                    "logistics.round_trip_when_no_refuel": False,
+                },
+            },
+            world=world,
+            winners={
+                "ship:10:logistics.fuel_margin_pct": "PB-GEN-LOG-001",
+            },
+            emitted_by={
+                "ship:10:logistics.fuel_margin_pct": ["PB-GEN-LOG-001"],
+            },
+        )
+        self.assertEqual(skipped, {})
+        self.assertEqual(
+            set(applied),
+            {
+                "ship:10:logistics.fuel_margin_pct",
+                "ship:10:logistics.round_trip_when_no_refuel",
+            },
+        )
+        entry = applied["ship:10:logistics.fuel_margin_pct"]
+        self.assertEqual(entry["object"], "ship:10")
+        self.assertEqual(entry["new"], 20)
+        self.assertTrue(entry["changed"])
+        self.assertEqual(entry["winner"], "PB-GEN-LOG-001")
+        self.assertEqual(entry["emitted_by"], ["PB-GEN-LOG-001"])
+        self.assertEqual(tasks[0].load[0x0B], entry["new_fuel"])
+        self.assertIn("logistics.fuel_margin_pct", SHIP_WHITELIST)
+
+    def test_invalid_and_unsupported_ship_targets_are_skipped(self):
+        world = synthetic_ship_world()
+        tasks, applied, skipped = apply_ship_policy(
+            [synthetic_fuel_task()],
+            {
+                "ship:10": {
+                    "logistics.fuel_margin_pct": 101,
+                    "logistics.round_trip_when_no_refuel": "yes",
+                    "logistics.dry_streak_limit": 3,
+                },
+                "ship:0": {"logistics.fuel_margin_pct": 20},
+                "ship:x": {"logistics.fuel_margin_pct": 20},
+                "ship:999": {"logistics.fuel_margin_pct": 20},
+                "base:5": {"logistics.fuel_margin_pct": 20},
+            },
+            world=world,
+        )
+        self.assertEqual(applied, {})
+        self.assertIn("invalid", skipped["ship:10:logistics.fuel_margin_pct"])
+        self.assertIn(
+            "invalid", skipped["ship:10:logistics.round_trip_when_no_refuel"]
+        )
+        self.assertIn(
+            "ship whitelist", skipped["ship:10:logistics.dry_streak_limit"]
+        )
+        self.assertIn("ship:0", skipped)
+        self.assertIn("ship:x", skipped)
+        self.assertIn("no planned task", skipped["ship:999:logistics.fuel_margin_pct"])
+        self.assertNotIn("base:5", skipped)
+        self.assertEqual(tasks[0].load[0x0B], 60)
+
+    def test_shipping_target_filter_and_skipped_task(self):
+        world = synthetic_ship_world()
+        tasks, applied, skipped = apply_ship_policy(
+            [synthetic_fuel_task()],
+            {"ship:10": {"logistics.fuel_margin_pct": 20}},
+            world=world,
+            allowed_targets="economy.tax_policy",
+        )
+        self.assertEqual(applied, {})
+        self.assertIn("target filter", skipped["ship:10:logistics.fuel_margin_pct"])
+        self.assertEqual(tasks[0].load[0x0B], 60)
+        stationary = ShipTask(
+            ship_id=10,
+            role="scout",
+            mission=1,
+            waypoint=None,
+            target_id=0,
+            enemy=0,
+            speed=0,
+            reason="hold",
+        )
+        tasks, applied, skipped = apply_ship_policy(
+            [stationary],
+            {"ship:10": {"logistics.fuel_margin_pct": 20}},
+            world=world,
+        )
+        self.assertEqual(applied, {})
+        self.assertEqual(tasks[0], stationary)
+        self.assertIn("does not move", skipped["ship:10:logistics.fuel_margin_pct"])
+
+
+class PostPlanErrorTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+        self.world = World.from_rst(self.rst)
+
+    def test_broken_post_plan_bundle_is_logged_and_state_saved(self):
+        outcome = run_enforce(
+            self.world,
+            rst=self.rst,
+            settings=EconomySettings(),
+            military_settings=MilitarySettings(),
+            mode="enforce",
+        )
+        self.assertIsNotNone(outcome)
+        task = synthetic_fuel_task()
+        tasks, decision = run_enforce_post_plan(
+            self.world,
+            [task],
+            rst=self.rst,
+            mode="enforce",
+            bundle=self.directory / "missing.json",
+            outcome=outcome,
+        )
+        self.assertEqual(tasks, [task])
+        self.assertTrue(outcome.payload["post_plan_error"])
+        self.assertEqual(outcome.payload["applied_ship"], {})
+        decision.validate()
+        self.assertTrue(
+            state_files(self.directory),
+            "fallback must save the pre-plan state book",
+        )
 
 
 # ---------------------------------------------------------------------------

@@ -12017,6 +12017,130 @@ def _task_fuel_budget(
     )
 
 
+def apply_ship_fuel_policies(
+    world: World,
+    tasks,
+    policies: dict[int, dict],
+) -> tuple[list[ShipTask], dict[int, dict]]:
+    """Apply per-ship playbook logistics policy to planned tasks (Stage 4E).
+
+    *policies* maps ``ship_id`` to ``{"margin_pct": int, "round_trip": bool}``.
+    Only a moving task with a paired planet fuel load is changed: the load is
+    recalculated from the real one-way burn and the task warp, keeping the
+    matching ``0x19`` planet value balanced (the planet gives what the ship
+    takes).  A task without a paired fuel load or of a ship-to-ship transfer
+    is left untouched and reported as skipped.  Returns ``(tasks, outcomes)``
+    with one outcome per ship (``status`` ``applied`` or ``skipped``).
+    """
+    result = list(tasks)
+    outcomes: dict[int, dict] = {}
+    for index, task in enumerate(result):
+        policy = policies.get(task.ship_id)
+        if policy is None:
+            continue
+        entry = world.ships.get(task.ship_id)
+        if entry is None:
+            outcomes[task.ship_id] = {
+                "status": "skipped",
+                "reason": f"ship {task.ship_id} is not in the world",
+            }
+            continue
+        ship = entry.ship
+        if (
+            getattr(task, "fuel_target", None) is not None
+            or getattr(task, "fuel_give", None) is not None
+        ):
+            outcomes[task.ship_id] = {
+                "status": "skipped",
+                "reason": "task is a ship-to-ship fuel transfer",
+            }
+            continue
+        destination = getattr(task, "waypoint", None)
+        if destination is None:
+            destination = _target_point(world, int(task.target_id or 0))
+        if destination is None:
+            destination = entry.position
+        distance = (
+            world.map.distance(entry.position, destination)
+            if destination != entry.position
+            else 0.0
+        )
+        warp = int(getattr(task, "speed", 0) or 0)
+        if warp <= 0 or distance <= 1 or getattr(task, "waypoint", None) is None:
+            outcomes[task.ship_id] = {
+                "status": "skipped",
+                "reason": "task does not move this turn",
+            }
+            continue
+        load = dict(getattr(task, "load", None) or {})
+        planet_load = dict(getattr(task, "planet_load", None) or {})
+        source_id = int(getattr(task, "load_planet", 0) or 0)
+        planned_fuel = load.get(expansion_rules.SHIP_CARGO_FUEL)
+        if (
+            planned_fuel is None
+            or source_id <= 0
+            or PLANET_CARGO_N not in planet_load
+        ):
+            outcomes[task.ship_id] = {
+                "status": "skipped",
+                "reason": "task has no paired planet fuel load",
+            }
+            continue
+        margin_pct = max(0, min(100, int(policy.get("margin_pct", 0))))
+        round_trip = bool(policy.get("round_trip", False))
+        one_way = fuel_usage(ship, distance, warp)
+        back = one_way
+        margin_fuel = (
+            max(1, int(math.ceil(one_way * margin_pct / 100.0)))
+            if margin_pct > 0 and one_way > 0
+            else 0
+        )
+        desired = one_way + margin_fuel + (back if round_trip else 0)
+        desired = min(fuel_tank(ship), max(int(ship.eleN), desired))
+        old_fuel = int(planned_fuel)
+        old_granted = max(0, old_fuel - int(ship.eleN))
+        old_planet_left = max(0, int(planet_load[PLANET_CARGO_N]))
+        reserve = 0 if int(ship.eleN) < 1 else FUEL_PLANET_RESERVE
+        headroom = max(0, old_planet_left - reserve)
+        max_granted = old_granted + headroom
+        max_granted = min(
+            max_granted, max(0, fuel_tank(ship) - int(ship.eleN))
+        )
+        new_granted = min(max(0, desired - int(ship.eleN)), max_granted)
+        new_fuel = int(ship.eleN) + new_granted
+        delta = new_fuel - old_fuel
+        if new_granted > 0:
+            load[expansion_rules.SHIP_CARGO_FUEL] = new_fuel
+            planet_load[PLANET_CARGO_N] = old_planet_left - delta
+        else:
+            load.pop(expansion_rules.SHIP_CARGO_FUEL, None)
+            planet_load.pop(PLANET_CARGO_N, None)
+        reason = task.reason
+        if delta:
+            reason = (
+                f"{task.reason}; ship logistics policy (margin {margin_pct} %, "
+                f"round_trip={round_trip}): load {new_granted} kt instead of "
+                f"{old_granted} kt (one-way {one_way} kt, desired {desired} kt)"
+            )
+            result[index] = replace(
+                task, load=load, planet_load=planet_load, reason=reason
+            )
+        outcomes[task.ship_id] = {
+            "status": "applied",
+            "task_id": getattr(task, "task_id", ""),
+            "old_fuel": old_fuel,
+            "new_fuel": new_fuel,
+            "old_granted": old_granted,
+            "new_granted": new_granted,
+            "one_way": one_way,
+            "desired": desired,
+            "margin_pct": margin_pct,
+            "round_trip": round_trip,
+            "changed": delta != 0,
+        }
+    return result, outcomes
+
+
 def _enforce_fuel_budget(
     world: World,
     tasks,
@@ -15516,6 +15640,7 @@ __all__ = [
     "ALCHEMY_DEADLINE_TURN",
     "alchemy_goal",
     "allocate_roles",
+    "apply_ship_fuel_policies",
     "assess_balance",
     "assess_situation",
     "assess_threats",

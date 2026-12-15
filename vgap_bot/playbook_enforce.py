@@ -44,8 +44,19 @@ In enforce mode:
    ``warship_*`` names are mapped through ``strategy.ROLE_TO_PLANNER`` and
    support roles (freighter, tanker, ...) are skipped with a reason.  Role
    counts are added to the existing bias, like the strategy profile does.
-   Ship object targets (``logistics.*`` fuel budget) are skipped: they need
-   a post-plan layer with real ship tasks.
+
+   Stage 4E adds a post-plan pass for ship object targets.  After
+   ``plan_military`` the playbook is evaluated again with the real
+   ``ShipTask`` list; the pre-plan evaluation works on an unsaved copy of
+   the state book and the post-plan pass commits the final state, so there
+   is still one state transition per turn.  Only::
+
+       ship:<id>:logistics.fuel_margin_pct
+       ship:<id>:logistics.round_trip_when_no_refuel
+
+   are consumed; they adjust the paired planet fuel load of that ship's
+   moving task (see :func:`vgap_bot.military.apply_ship_fuel_policies`).
+   Other ship targets are recorded in ``skipped_ship`` with a reason.
 
 Every other policy target is recorded in ``skipped`` with a reason (object
 targets in ``skipped_object``).  The outcome becomes one ``bookkeeping``
@@ -103,6 +114,16 @@ PLANET_PREFIX = PLANET_KIND + ":"
 #: Object-scoped policy targets with a direct lever on the settings.
 OBJECT_WHITELIST = ("defense.dp_mode",)
 
+#: Object kind consumed by the post-plan ship logistics consumer.
+SHIP_KIND = "ship"
+SHIP_PREFIX = SHIP_KIND + ":"
+
+#: Ship-scoped policy targets consumed after planning with real tasks.
+SHIP_WHITELIST = (
+    "logistics.fuel_margin_pct",
+    "logistics.round_trip_when_no_refuel",
+)
+
 
 @dataclass(frozen=True)
 class EnforceOutcome:
@@ -111,12 +132,16 @@ class EnforceOutcome:
     ``payload`` is the JSON-safe trace (also stored in
     ``TurnPlan.playbook_enforce``), ``economy``/``military`` are the working
     copies the planners must use, and ``decision`` is the bookkeeping record.
+    ``state``/``book_path`` are the pre-plan state book kept as a fallback
+    when the post-plan pass fails.
     """
 
     payload: dict
     economy: Any
     military: Any
     decision: Any
+    state: Any = None
+    book_path: Any = None
 
 
 # ---------------------------------------------------------------------------
@@ -397,6 +422,115 @@ def apply_object_policy(
     return economy, applied, skipped
 
 
+def apply_ship_policy(
+    tasks: Any,
+    object_policy: Mapping[str, Mapping[str, Any]] | None,
+    *,
+    world: Any,
+    winners: Mapping[str, Any] | None = None,
+    emitted_by: Mapping[str, Any] | None = None,
+    allowed_targets: Any = None,
+) -> tuple[list, dict, dict]:
+    """Apply ship-scoped logistics targets to planned tasks (Stage 4E).
+
+    Returns ``(tasks, applied, skipped)``.  Only ``ship:<id>`` objects with
+    ``logistics.fuel_margin_pct`` (int 0..100) or
+    ``logistics.round_trip_when_no_refuel`` (bool) are consumed.  The tasks
+    are not mutated; changed tasks come back via ``dataclasses.replace``.
+    Non-ship objects in *object_policy* are ignored (they belong to the
+    pre-plan planet consumer).
+    """
+    from .military import apply_ship_fuel_policies
+
+    allowed = resolve_allowed_targets(allowed_targets)
+    approved: list[tuple[str, str, Any, int]] = []
+    per_ship: dict[int, dict[str, Any]] = {}
+    applied: dict[str, dict] = {}
+    skipped: dict[str, str] = {}
+
+    for object_key in sorted(object_policy or {}):
+        records = object_policy[object_key] or {}
+        kind, _, raw_id = str(object_key).partition(":")
+        if kind != SHIP_KIND:
+            continue
+        try:
+            ship_id = int(raw_id)
+        except (TypeError, ValueError):
+            ship_id = 0
+        if ship_id <= 0:
+            skipped[str(object_key)] = f"invalid ship object id {raw_id!r}"
+            continue
+        for target in sorted(records):
+            value = records[target]
+            key = f"{object_key}:{target}"
+            if not _target_allowed(target, allowed):
+                skipped[key] = (
+                    "target is disabled by the experiment target filter"
+                )
+                continue
+            if target not in SHIP_WHITELIST:
+                skipped[key] = (
+                    "target is not enforced (not in the ship whitelist)"
+                )
+                continue
+            if target == "logistics.fuel_margin_pct":
+                number = _int_value(value)
+                if number is None or number < 0 or number > 100:
+                    skipped[key] = (
+                        f"invalid value {value!r}: expected an integer 0..100"
+                    )
+                    continue
+            else:
+                if not isinstance(value, bool):
+                    skipped[key] = (
+                        f"invalid value {value!r}: expected a bool"
+                    )
+                    continue
+            per_ship.setdefault(ship_id, {})[target] = value
+            approved.append((key, target, value, ship_id))
+
+    policies = {
+        ship_id: {
+            "margin_pct": int(
+                values.get("logistics.fuel_margin_pct", 0)
+            ),
+            "round_trip": bool(
+                values.get("logistics.round_trip_when_no_refuel", False)
+            ),
+        }
+        for ship_id, values in per_ship.items()
+    }
+    new_tasks, outcomes = apply_ship_fuel_policies(
+        world, list(tasks or ()), policies
+    )
+    for key, target, value, ship_id in approved:
+        outcome = outcomes.get(ship_id)
+        if outcome is None:
+            skipped[key] = f"no planned task for ship {ship_id}"
+            continue
+        if outcome.get("status") != "applied":
+            skipped[key] = str(
+                outcome.get("reason", "task is not eligible for fuel policy")
+            )
+            continue
+        entry = {
+            "object": SHIP_PREFIX + str(ship_id),
+            "target": target,
+            "old": None,
+            "new": value,
+            "changed": bool(outcome.get("changed")),
+            "winner": (winners or {}).get(key),
+            "emitted_by": list((emitted_by or {}).get(key) or ()),
+            "ship_id": ship_id,
+            "task_id": outcome.get("task_id", ""),
+            "old_fuel": outcome.get("old_fuel"),
+            "new_fuel": outcome.get("new_fuel"),
+            "desired": outcome.get("desired"),
+        }
+        applied[key] = entry
+    return new_tasks, applied, skipped
+
+
 def _payload(
     *,
     bundle: Any,
@@ -424,6 +558,9 @@ def _payload(
         "skipped": dict(skipped),
         "applied_object": dict(applied_object),
         "skipped_object": dict(skipped_object),
+        "applied_ship": {},
+        "skipped_ship": {},
+        "post_plan_error": None,
         "conflicts": [],
         "unresolved": {},
         "counts": {
@@ -436,12 +573,16 @@ def _payload(
             "planned": 0,
             "actions": 0,
             "targets": 0,
+            "object_targets": 0,
+            "objects": 0,
             "counters": 0,
             "overrides": 0,
             "applied": len(applied),
             "targets_skipped": len(skipped),
             "applied_object": len(applied_object),
             "object_targets_skipped": len(skipped_object),
+            "applied_ship": 0,
+            "ship_targets_skipped": 0,
         },
         "error": error,
     }
@@ -451,10 +592,14 @@ def _payload(
         payload["skipped"] = dict(skipped)
         payload["applied_object"] = dict(applied_object)
         payload["skipped_object"] = dict(skipped_object)
+        payload["applied_ship"] = {}
+        payload["skipped_ship"] = {}
         payload["counts"]["applied"] = len(applied)
         payload["counts"]["targets_skipped"] = len(skipped)
         payload["counts"]["applied_object"] = len(applied_object)
         payload["counts"]["object_targets_skipped"] = len(skipped_object)
+        payload["counts"]["applied_ship"] = 0
+        payload["counts"]["ship_targets_skipped"] = 0
     return payload
 
 
@@ -488,6 +633,13 @@ def _decision(world: Any, payload: dict) -> Any:
             reason += (
                 f", {applied_object} object applied, "
                 f"{skipped_object} object skipped"
+            )
+        applied_ship = int(counts.get("applied_ship", 0))
+        skipped_ship = int(counts.get("ship_targets_skipped", 0))
+        if applied_ship or skipped_ship:
+            reason += (
+                f", {applied_ship} ship applied, "
+                f"{skipped_ship} ship skipped"
             )
     return Decision(
         turn=int(world.turn),
@@ -552,6 +704,7 @@ def run_enforce(
     skipped: dict = {}
     applied_object: dict = {}
     skipped_object: dict = {}
+    book = None
     try:
         from .playbook import load_playbooks, validate_playbooks
         from .rule_engine import RuleEngine, RuleEngineState
@@ -570,8 +723,6 @@ def run_enforce(
         )
         book = RuleEngineState.load(book_path)
         result = RuleEngine(loaded).step(feature_context, book)
-        if book_path is not None:
-            book.save(book_path)
         winners = {
             target: record.get("winner")
             for target, record in result.targets.items()
@@ -588,20 +739,27 @@ def run_enforce(
             emitted_by=emitted,
             allowed_targets=targets,
         )
-        # Stage 4C: object-aware targets.  The composite key matches the
-        # payload: ``<object>:<target>``.
+        # Stage 4C: planet object-aware targets.  Ship objects are deferred
+        # to the post-plan pass (Stage 4E) where real tasks exist.
+        planet_policies = {
+            object_key: records
+            for object_key, records in result.object_policies.items()
+            if str(object_key).startswith(PLANET_PREFIX)
+        }
         object_winners = {
             f"{object_key}:{target}": record.get("winner")
             for object_key, records in result.object_targets.items()
+            if str(object_key).startswith(PLANET_PREFIX)
             for target, record in records.items()
         }
         object_emitted = {
             f"{object_key}:{target}": list(record.get("emitted_by") or ())
             for object_key, records in result.object_targets.items()
+            if str(object_key).startswith(PLANET_PREFIX)
             for target, record in records.items()
         }
         economy, applied_object, skipped_object = apply_object_policy(
-            result.object_policies,
+            planet_policies,
             economy,
             winners=object_winners,
             emitted_by=object_emitted,
@@ -612,6 +770,7 @@ def run_enforce(
         economy, military = base_economy, base_military
         applied, skipped = {}, {}
         applied_object, skipped_object = {}, {}
+        book = None
     payload = _payload(
         bundle=bundle_path,
         state=book_path,
@@ -627,7 +786,130 @@ def run_enforce(
         economy=economy,
         military=military,
         decision=_decision(world, payload),
+        state=book if error is None else None,
+        book_path=book_path,
     )
+
+
+def run_enforce_post_plan(
+    world: Any,
+    tasks: Any,
+    *,
+    rst: Any = None,
+    strategy: Any = None,
+    mode: str | None = None,
+    bundle: str | Any | None = None,
+    context: dict | None = None,
+    outcome: EnforceOutcome | None = None,
+    targets: Any = None,
+) -> tuple[list, Any]:
+    """Post-plan stage of enforce: consume ship logistics object targets.
+
+    Evaluates the playbook with the planned ``ShipTask`` list, applies the
+    ship fuel policy to the tasks and commits the state book (one real state
+    transition per turn; the pre-plan pass only used a working copy).  The
+    payload of *outcome* is updated in place with the final evaluation trace
+    and ``applied_ship``/``skipped_ship``.  Returns ``(tasks, decision)``;
+    errors never escape and keep the planned tasks unchanged.
+    """
+    from .playbook_shadow import (
+        _feature_context,
+        _summarize,
+        resolve_bundle,
+        resolve_context,
+        resolve_mode,
+        state_path,
+    )
+
+    planned = list(tasks or ())
+    if resolve_mode(mode) != "enforce" or outcome is None:
+        return planned, None
+    payload = outcome.payload
+    if payload.get("error"):
+        return planned, None
+    book_path = outcome.book_path
+    if book_path is None:
+        book_path = state_path(world)
+    rst = rst if rst is not None else getattr(world, "rst", None)
+    try:
+        from .playbook import load_playbooks, validate_playbooks
+        from .rule_engine import RuleEngine, RuleEngineState
+
+        bundle_path = resolve_bundle(bundle)
+        loaded = load_playbooks(bundle_path)
+        report = validate_playbooks(loaded)
+        if report.errors:
+            details = "; ".join(str(item) for item in report.errors[:3])
+            raise ValueError(f"validation: {details}")
+        feature_context = _feature_context(
+            world=world,
+            rst=rst,
+            strategy=strategy,
+            tasks=planned,
+            values=resolve_context(world, context),
+        )
+        book = (
+            RuleEngineState.load(book_path)
+            if book_path is not None
+            else RuleEngineState()
+        )
+        result = RuleEngine(loaded).step(feature_context, book)
+        if book_path is not None:
+            book.save(book_path)
+        object_winners = {
+            f"{object_key}:{target}": record.get("winner")
+            for object_key, records in result.object_targets.items()
+            for target, record in records.items()
+        }
+        object_emitted = {
+            f"{object_key}:{target}": list(record.get("emitted_by") or ())
+            for object_key, records in result.object_targets.items()
+            for target, record in records.items()
+        }
+        planned, applied_ship, skipped_ship = apply_ship_policy(
+            planned,
+            result.object_policies,
+            world=world,
+            winners=object_winners,
+            emitted_by=object_emitted,
+            allowed_targets=targets,
+        )
+        summary = _summarize(result)
+        for key in (
+            "fired",
+            "emitted_by",
+            "policy",
+            "targets",
+            "object_targets",
+            "conflicts",
+            "unresolved",
+        ):
+            payload[key] = summary[key]
+        counts = dict(summary["counts"])
+        counts.update(
+            {
+                "applied": len(payload.get("applied") or {}),
+                "targets_skipped": len(payload.get("skipped") or {}),
+                "applied_object": len(payload.get("applied_object") or {}),
+                "object_targets_skipped": len(
+                    payload.get("skipped_object") or {}
+                ),
+                "applied_ship": len(applied_ship),
+                "ship_targets_skipped": len(skipped_ship),
+            }
+        )
+        payload["counts"] = counts
+        payload["applied_ship"] = applied_ship
+        payload["skipped_ship"] = skipped_ship
+        payload["post_plan_error"] = None
+    except Exception as exc:  # noqa: BLE001 - post-plan must never break a turn
+        payload["post_plan_error"] = f"{type(exc).__name__}: {exc}"
+        if outcome.state is not None and book_path is not None:
+            try:
+                outcome.state.save(book_path)
+            except Exception:  # noqa: BLE001
+                pass
+    return planned, _decision(world, payload)
 
 
 __all__ = [
@@ -638,10 +920,15 @@ __all__ = [
     "PLANET_PREFIX",
     "PLANNER_ROLES",
     "ROLE_PREFIX",
+    "SHIP_KIND",
+    "SHIP_PREFIX",
+    "SHIP_WHITELIST",
     "TARGETS_ENV",
     "WHITELIST",
     "apply_object_policy",
     "apply_policy",
+    "apply_ship_policy",
     "resolve_allowed_targets",
     "run_enforce",
+    "run_enforce_post_plan",
 ]

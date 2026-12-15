@@ -92,7 +92,7 @@ fuel_delivered сильно лучше), но формально §7.4 ещё н
 | `arena/analysis/panels/` | baseline + candidate v1–v6 + отчёты |
 | `arena/golden/` | golden-сценарий replay (обновлён под Plan B) |
 | `arena/matches/`, `arena/analysis/panels/*/matches/` | архивы (в git НЕ коммитить) |
-| `arena/analysis/HANDOFF.md`, `GITHUB-RELEASE.md`, `JEV-PLAN.md`, `VERSIONING.md` | контекст, релиз, JEV, версионность |
+| `arena/analysis/HANDOFF.md`, `GITHUB-RELEASE.md`, `JEV-PLAN.md`, `VERSIONING.md`, `WORKFLOW-BENCHMARK.md`, `STRATEGY-KNOWLEDGE-BASE.md`, `jen/`... | контекст, релиз, JEV, версионность, бенчмарк, база знаний |
 | `bots/STRATEGY-EARLY-GAME.md` | экспертные правила пользователя (стратегия) |
 | `specs/phost-docs/` | формулы PHost 4.1h — источник истины |
 | `.opencode/resilience/` | личная телеметрия/сессии OpenCode — в git НЕ коммитить |
@@ -174,3 +174,9 @@ VGAP_INTENT_MODE=enforce PYTHONPATH=. .venv/bin/python -m bots.arena.run_panel \
    `fleet_fuel_scarce` (считать только сухие боевые корпуса? обсудить),
    pair P281-492, handoff_to_hold, churn 26.57, раса 6, `intent_mode` в
    metadata, актуализация `STATUS.md`/`TRACKER.md` под новый цикл.
+
+## 6. Stage 0: бенчмарк и корпус стратегий (2026-12-15)
+
+- Предварительные тайминги: `arena/analysis/WORKFLOW-BENCHMARK.md` (match 125.5с, replay 38.1с, digest 5.3с, Python digest 10с/probes 12.4с/analyze 3.5с; analysis/patches ~19 мин).
+- Решение по векторной базе/праву/структуре знаний: `arena/analysis/STRATEGY-KNOWLEDGE-BASE.md` (канон — markdown/JSON правила; корпус и FTS/векторный индекс — локально в `data/`, не в публичном git).
+- Корпус источников DOS_F: идёт инвентаризация `arena/analysis/strategy-sources/SOURCE-INVENTORY.md` (VGAPHINT, RACE_*, Shaskov, FIDO_ECH, OTC-отчёты).

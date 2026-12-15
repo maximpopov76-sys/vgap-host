@@ -16,11 +16,16 @@ The widget document is::
     {"schema": 1, "id": "vgap-arena", "updatedAt": "ISO", "ttlMs": ...,
      "layout": [{"type": "line", ...}, {"type": "table", ...}, ...]}
 
-The layout is a run line (series name, TURN, optional progress), an ``Avg``
-table over every recorded match and a ``Last`` table for the newest one.
-Only the MP seat (our bot) is reported: the arena no longer has a second
-bot.  ``run.name`` is the series identifier (``MatchConfig.series_name``,
-written as ``series`` in ``match.json``).
+The layout is a run line (series name, TURN, optional progress) and one
+table: an empty header over the value columns, an ``Avg`` row averaged over
+every recorded match and a ``Last`` row for the newest one.  Only the MP
+seat (our bot) is reported: the arena no longer has a second bot.
+``run.name`` is the series identifier (``MatchConfig.series_name``, written
+as ``series`` in ``match.json``).
+
+Table columns: ``PL`` planets, ``BS`` bases, ``SHP`` ships, ``MND`` mined
+resources in Mt (``RaceMetrics.mined`` is in kt, divided by 1000), ``ALC``
+alchemists, ``DRY`` dry ships and ``TimS`` score.
 
 The old ``.opencode/resilience/arena.json`` (format 2) is no longer read by
 the plugin.  ``migrate`` converts it into the new widget without losing the
@@ -92,8 +97,7 @@ FIELDS = (
     "planets",
     "bases",
     "ships",
-    "factories",
-    "mines",
+    "mined",
     "alchemists",
     "dry",
     "score",
@@ -178,13 +182,16 @@ def _meta(match: Path) -> dict:
 
 #: Display field -> attribute of :class:`bots.tools.bot_metrics.RaceMetrics`.
 #: ``dry`` and ``score`` are added in display order by :func:`_seat_row`.
+#: ``factories``/``mines`` stay in the record for old readers but are no
+#: longer shown: the widget reports mined resources instead.
 _SEAT_ATTRS = {
     "planets": "planets",
     "bases": "bases",
     "ships": "ships",
+    "mined": "mined",
+    "alchemists": "alchemy",
     "factories": "factories",
     "mines": "mines",
-    "alchemists": "alchemy",
 }
 
 
@@ -350,16 +357,15 @@ def match_record(match: Path) -> dict:
 # ---------------------------------------------------------------------------
 # Registry -> sidebar widget
 # ---------------------------------------------------------------------------
-#: Table header: label column plus one column per :data:`FIELDS` entry.
-TABLE_HEADER = ("Avg", "PL", "BS", "SHP", "FAC", "MIN", "ALC", "DRY", "TimS")
+#: Table header: an empty label cell plus one column per :data:`FIELDS` entry.
+TABLE_HEADER = ("", "PL", "BS", "SHP", "MND", "ALC", "DRY", "TimS")
 #: Narrowest useful column widths; full values are never cut on purpose.
-TABLE_MIN_WIDTHS = (4, 3, 2, 3, 4, 4, 3, 3, 4)
+TABLE_MIN_WIDTHS = (4, 3, 2, 3, 4, 3, 3, 4)
 #: Role of each value cell.  ``dry`` is coloured from its value.
 TABLE_ROLES = (
     "green",
     "blue",
     "yellow",
-    "purple",
     "purple",
     "orange",
     None,
@@ -453,12 +459,30 @@ def _cell(value) -> str:
         return "0"
 
 
+def _mined_cell(value) -> str:
+    """Mined resources in Mt, at most four characters (the game counts kt)."""
+    try:
+        megatons = float(value) / 1000.0
+    except (TypeError, ValueError):
+        megatons = 0.0
+    if megatons < 100:
+        return f"{megatons:.1f}"
+    return f"{megatons:.0f}"
+
+
+#: Special cell formatters; every other field uses :func:`_cell`.
+_CELL_FORMATTERS = {"mined": _mined_cell}
+
+
 def _dry_role(value) -> str:
     return "red" if _cell(value) != "0" and float(value or 0) > 0 else "green"
 
 
 def _seat_cells(seat: dict) -> list[str]:
-    return [_cell(seat.get(field, 0)) for field in FIELDS]
+    return [
+        _CELL_FORMATTERS.get(field, _cell)(seat.get(field, 0))
+        for field in FIELDS
+    ]
 
 
 def _table_widths(seats: list[dict]) -> list[int]:
@@ -479,15 +503,13 @@ def _table_row(seat: dict, label: str, label_role: str) -> dict:
     return {"cells": cells, "roles": roles}
 
 
-def _table(
-    title: str, seats: list[dict], label_role: str, widths: list[int]
-) -> dict:
+def _table(rows: list[dict], widths: list[int]) -> dict:
     return {
         "type": "table",
-        "header": [title, *TABLE_HEADER[1:]],
+        "header": list(TABLE_HEADER),
         "widths": widths,
-        "align": ["left", *["right"] * (len(TABLE_HEADER) - 1)],
-        "rows": [_table_row(seat, "MP", label_role) for seat in seats],
+        "align": ["left", *["right"] * len(FIELDS)],
+        "rows": rows,
     }
 
 
@@ -519,7 +541,7 @@ def _layout(
     last: list[dict],
     last_match: str | None = None,
 ) -> list[dict]:
-    """A valid layout: run line first, then optional Avg/Last tables."""
+    """A valid layout: run line first, then one optional Avg/Last table."""
     line, matches_shown = _run_line(run, matches)
     layout = [line]
     if matches and not matches_shown:
@@ -532,24 +554,27 @@ def _layout(
             }
         )
     widths = _table_widths([*average, *last])
+    rows = []
     if average:
-        layout.append(_table("Avg", average, "green", widths))
+        rows.append(_table_row(average[0], "Avg", "green"))
     if last:
-        layout.append(_table("Last", last, "blue", widths))
-        if last_match:
-            layout.append(
-                {
-                    "type": "kv",
-                    "kind": "match",
-                    "items": [
-                        {
-                            "label": "match",
-                            "value": str(last_match),
-                            "role": "muted",
-                        }
-                    ],
-                }
-            )
+        rows.append(_table_row(last[0], "Last", "blue"))
+    if rows:
+        layout.append(_table(rows, widths))
+    if last and last_match:
+        layout.append(
+            {
+                "type": "kv",
+                "kind": "match",
+                "items": [
+                    {
+                        "label": "match",
+                        "value": str(last_match),
+                        "role": "muted",
+                    }
+                ],
+            }
+        )
     return layout
 
 

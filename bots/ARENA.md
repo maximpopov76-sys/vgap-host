@@ -161,7 +161,12 @@ python -m bots.tools.arena_stats show                 # напечатать в�
 
 `record` обновляет `bots/bot_metrics/arena_matches.json` (реестр) и
 `.opencode/resilience/widget.json` (документ для TUI-плагина
-`opencode-resilience`, блок под пулами: строка прогона, `Avg` и `Last`).
+`opencode-resilience`, блок под пулами: строка прогона и одна таблица с
+пустой шапкой, строкой `Avg` (среднее по реестру) и строкой `Last`
+(последний матч)). Колонки таблицы: `PL` планеты, `BS` базы, `SHP` корабли,
+`MND` добытые ресурсы в мегатоннах (`RaceMetrics.mined` в игре в kt,
+делится на 1000; до 100 Mt — один знак, дальше целое, влезает в 4 символа),
+`ALC` алхимики, `DRY` сухие корабли (красные, если есть) и `TimS` счёт.
 `bots/arena/run_match.py` вызывает `live` каждый ход и `record` при
 финализации автоматически.
 

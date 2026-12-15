@@ -30,6 +30,7 @@ def seat(**overrides):
         "ships": 12,
         "factories": 634,
         "mines": 556,
+        "mined": 54300,
         "alchemists": 1,
         "dry": 3,
         "score": 767,
@@ -69,10 +70,11 @@ def tables(document):
     return [node for node in document["layout"] if node.get("type") == "table"]
 
 
-def table(document, title):
-    return next(
-        node for node in tables(document) if node["header"][0] == title
-    )
+def table(document):
+    found = tables(document)
+    if len(found) != 1:
+        raise AssertionError(f"expected one table, got {len(found)}")
+    return found[0]
 
 
 class ArenaStatsTests(unittest.TestCase):
@@ -181,9 +183,12 @@ class ArenaStatsTests(unittest.TestCase):
         self.assertNotIn("averages", document)
         self.assertNotIn("last", document)
         self.assertNotIn("current", document)
-        avg = table(document, "Avg")
-        self.assertEqual([row["cells"][0] for row in avg["rows"]], ["MP"])
-        self.assertEqual(table(document, "Last")["rows"][0]["cells"][0], "MP")
+        avg = table(document)
+        self.assertEqual(len(tables(document)), 1)
+        self.assertEqual(avg["header"][0], "")
+        self.assertEqual(
+            [row["cells"][0] for row in avg["rows"]], ["Avg", "Last"]
+        )
 
     def test_run_line_blinks_only_for_an_active_match(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -218,8 +223,7 @@ class ArenaStatsTests(unittest.TestCase):
                         planets=209.916,
                         bases=14.416,
                         ships=412.333,
-                        factories=5056.333,
-                        mines=5371.25,
+                        mined=54321.5,
                         alchemists=11.25,
                         dry=94.333,
                         score=5955.25,
@@ -227,12 +231,12 @@ class ArenaStatsTests(unittest.TestCase):
                 )
             ]
         )
-        avg = table(document, "Avg")
+        avg = table(document)
         self.assertEqual(
             avg["header"],
-            ["Avg", "PL", "BS", "SHP", "FAC", "MIN", "ALC", "DRY", "TimS"],
+            ["", "PL", "BS", "SHP", "MND", "ALC", "DRY", "TimS"],
         )
-        self.assertEqual(avg["widths"], [4, 3, 2, 3, 4, 4, 3, 3, 4])
+        self.assertEqual(avg["widths"], [4, 3, 2, 3, 4, 3, 3, 4])
         self.assertLessEqual(
             sum(avg["widths"]) + len(avg["widths"]) - 1, 40
         )
@@ -241,7 +245,7 @@ class ArenaStatsTests(unittest.TestCase):
         row = avg["rows"][0]
         self.assertEqual(
             row["cells"],
-            ["MP", "210", "14", "412", "5056", "5371", "11", "94", "5955"],
+            ["Avg", "210", "14", "412", "54.3", "11", "94", "5955"],
         )
         self.assertEqual(
             row["roles"],
@@ -250,7 +254,6 @@ class ArenaStatsTests(unittest.TestCase):
                 "green",
                 "blue",
                 "yellow",
-                "purple",
                 "purple",
                 "orange",
                 "red",
@@ -261,8 +264,8 @@ class ArenaStatsTests(unittest.TestCase):
     def test_dry_ships_zero_is_green_and_positive_is_red(self):
         green = build_display([record("a", mp=seat(dry=0))])
         red = build_display([record("a", mp=seat(dry=3))])
-        self.assertEqual(table(green, "Avg")["rows"][0]["roles"][7], "green")
-        self.assertEqual(table(red, "Avg")["rows"][0]["roles"][7], "red")
+        self.assertEqual(table(green)["rows"][0]["roles"][6], "green")
+        self.assertEqual(table(red)["rows"][0]["roles"][6], "red")
 
     def test_last_table_and_match_id(self):
         document = build_display(
@@ -277,14 +280,49 @@ class ArenaStatsTests(unittest.TestCase):
                 ),
             ]
         )
-        last = table(document, "Last")
-        self.assertEqual(last["rows"][0]["cells"][-1], "967")
+        last = table(document)
+        self.assertEqual(
+            [row["cells"][0] for row in last["rows"]], ["Avg", "Last"]
+        )
+        self.assertEqual(last["rows"][1]["cells"][-1], "967")
         match = next(
             node for node in document["layout"] if node.get("kind") == "match"
         )
         self.assertEqual(match["items"][0]["label"], "match")
         self.assertEqual(match["items"][0]["value"], "b")
         self.assertEqual(match["items"][0]["role"], "muted")
+
+    def test_mined_cell_is_megatons_in_four_characters(self):
+        cases = {
+            0: "0.0",
+            None: "0.0",
+            54300: "54.3",
+            99949: "99.9",
+            100000: "100",
+            1234567: "1235",
+        }
+        for kt, text in cases.items():
+            with self.subTest(kt=kt):
+                cell = arena_stats._mined_cell(kt)
+                self.assertEqual(cell, text)
+                self.assertLessEqual(len(cell), 4)
+
+    def test_old_record_without_mined_shows_zero(self):
+        old = seat()
+        del old["mined"]
+        document = build_display([record("a", mp=old)])
+        # label, planets, bases, ships, then MND
+        self.assertEqual(table(document)["rows"][0]["cells"][4], "0.0")
+
+    def test_table_without_last_has_only_the_avg_row(self):
+        document = build_display(
+            [
+                record("a", mp=seat(), started="2026-12-13T10:00:00"),
+                {"matchId": "b", "started": "2026-12-14T10:00:00"},
+            ]
+        )
+        rows = table(document)["rows"]
+        self.assertEqual([row["cells"][0] for row in rows], ["Avg"])
 
     def test_empty_registry_still_has_a_valid_layout(self):
         document = build_display([])
@@ -401,13 +439,14 @@ class ArenaStatsTests(unittest.TestCase):
             "panel-playbook-enforce-nodry-3",
         )
         self.assertIn("matches: 12", json.dumps(document["layout"]))
+        rows = table(document)["rows"]
         self.assertEqual(
-            table(document, "Avg")["rows"][0]["cells"],
-            ["MP", "210", "14", "412", "5056", "5371", "11", "94", "5955"],
+            rows[0]["cells"],
+            ["Avg", "210", "14", "412", "0.0", "11", "94", "5955"],
         )
         self.assertEqual(
-            table(document, "Last")["rows"][0]["cells"],
-            ["MP", "205", "12", "390", "4613", "5125", "11", "77", "5068"],
+            rows[1]["cells"],
+            ["Last", "205", "12", "390", "0.0", "11", "77", "5068"],
         )
         match = next(
             node for node in document["layout"] if node.get("kind") == "match"
@@ -484,6 +523,7 @@ class ArenaStatsTests(unittest.TestCase):
                     ships=4,
                     factories=10,
                     mines=20,
+                    mined=54300,
                     alchemy=1,
                     score=100,
                 )
@@ -494,7 +534,9 @@ class ArenaStatsTests(unittest.TestCase):
             self.assertEqual(result["mp"]["dry"], 5)
             self.assertEqual(result["mp"]["planets"], 5)
             self.assertEqual(result["mp"]["score"], 100)
-            self.assertEqual(list(result["mp"]), list(FIELDS))
+            self.assertEqual(result["mp"]["mined"], 54300)
+            self.assertEqual(result["mp"]["factories"], 10)
+            self.assertTrue(set(FIELDS) <= set(result["mp"]))
 
     def test_match_record_uses_state_series_name_and_metrics_dry(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -267,6 +267,114 @@ class TaxPolicyTests(unittest.TestCase):
             choose_colonist_tax(strained, settings),
         )
 
+    def test_colonist_tax_target_caps_but_never_raises(self):
+        planet = make_planet(colonists=20000, Ctax=0, Chappy=100)
+        base = choose_colonist_tax(planet, EconomySettings())
+        self.assertGreater(base, 0)
+        # Default None keeps the policy's own choice.
+        self.assertEqual(
+            choose_colonist_tax(
+                planet, EconomySettings(colonist_tax_target=None)
+            ),
+            base,
+        )
+        # A cap below the choice lowers it; a cap above it changes nothing.
+        self.assertEqual(
+            choose_colonist_tax(
+                planet, EconomySettings(colonist_tax_target=0)
+            ),
+            0,
+        )
+        self.assertEqual(
+            choose_colonist_tax(
+                planet, EconomySettings(colonist_tax_target=1)
+            ),
+            min(base, 1),
+        )
+        self.assertEqual(
+            choose_colonist_tax(
+                planet, EconomySettings(colonist_tax_target=100)
+            ),
+            base,
+        )
+
+    def test_native_tax_target_caps_but_never_raises(self):
+        planet = make_planet(natives=5000, nrace=2, Ntax=0, Nhappy=100)
+        base = choose_native_tax(planet, EconomySettings())
+        self.assertGreater(base, 0)
+        self.assertEqual(
+            choose_native_tax(
+                planet, EconomySettings(native_tax_target=None)
+            ),
+            base,
+        )
+        self.assertEqual(
+            choose_native_tax(
+                planet, EconomySettings(native_tax_target=0)
+            ),
+            0,
+        )
+        self.assertEqual(
+            choose_native_tax(
+                planet, EconomySettings(native_tax_target=1)
+            ),
+            min(base, 1),
+        )
+        self.assertEqual(
+            choose_native_tax(
+                planet, EconomySettings(native_tax_target=100)
+            ),
+            base,
+        )
+
+    def test_tax_target_boundary_is_inclusive(self):
+        planet = make_planet(colonists=20000, Ctax=0, Chappy=100)
+        base = choose_colonist_tax(planet, EconomySettings())
+        self.assertGreater(base, 1)
+        self.assertEqual(
+            choose_colonist_tax(
+                planet, EconomySettings(colonist_tax_target=base)
+            ),
+            base,
+        )
+        self.assertEqual(
+            choose_colonist_tax(
+                planet, EconomySettings(colonist_tax_target=base - 1)
+            ),
+            base - 1,
+        )
+
+    def test_tax_target_does_not_bypass_the_population_threshold(self):
+        tiny = make_planet(colonists=10, Ctax=20)
+        self.assertEqual(
+            choose_colonist_tax(
+                tiny, EconomySettings(colonist_tax_target=100)
+            ),
+            0,
+        )
+
+    def test_plan_economy_uses_tax_target_caps(self):
+        planet = make_planet(
+            Id=5,
+            colonists=20000,
+            Ctax=0,
+            Chappy=100,
+            natives=5000,
+            nrace=2,
+            Ntax=0,
+            Nhappy=100,
+        )
+        world = make_world([planet])
+        capped = plan_economy(
+            world,
+            EconomySettings(colonist_tax_target=0, native_tax_target=1),
+        ).planet(5)
+        self.assertEqual(capped.colonist_tax, 0)
+        self.assertLessEqual(capped.native_tax, 1)
+        default = plan_economy(world).planet(5)
+        self.assertGreater(default.colonist_tax, 0)
+        self.assertGreater(default.native_tax, 0)
+
 
 class TaxReasonTests(unittest.TestCase):
     def test_positive_delta_is_not_reported_as_negative(self):

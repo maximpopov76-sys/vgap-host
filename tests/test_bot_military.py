@@ -6214,6 +6214,99 @@ class FleetBalanceTests(unittest.TestCase):
         self.assertEqual(task.fuel, 0)
 
 
+class PreferredWarshipTests(unittest.TestCase):
+    """``fleet.preferred_warship`` puts a named armed hull first."""
+
+    def _world(self) -> World:
+        home = make_planet(
+            Id=5,
+            owner=1,
+            colonists=20000,
+            supplies=5000,
+            credits=50000,
+            Nmined=5000,
+            Tmined=5000,
+            Dmined=5000,
+            Mmined=5000,
+            temp=50,
+        )
+        home.position = (100, 100)
+        home.base = make_base(5, Etech=10, Htech=10, Wtech=10, Ttech=10)
+        home.base.Hstore = [0] * 20
+        # An owned alchemy hull keeps the support imperative quiet, so the
+        # test isolates the preferred-warship order.
+        world = make_world(
+            [home],
+            [make_ship(2, hull=105, xShip=100, yShip=100, eleN=100)],
+            player=1,
+        )
+        world.planets[5].position = (100, 100)
+        world.map.planet_positions = {5: (100, 100)}
+        return world
+
+    def test_empty_preference_keeps_the_classic_choice(self):
+        world = self._world()
+        plain = plan_builds(world, None, FleetComposition(), max_builds=1)
+        empty = plan_builds(
+            world,
+            None,
+            FleetComposition(),
+            max_builds=1,
+            preferred_warship="",
+        )
+        self.assertTrue(plain)
+        self.assertEqual(
+            [build.hull for build in plain], [build.hull for build in empty]
+        )
+
+    def test_preferred_hull_wins_when_buildable(self):
+        world = self._world()
+        plain = plan_builds(world, None, FleetComposition(), max_builds=1)
+        self.assertNotEqual(plain[0].hull, 12)
+        preferred = plan_builds(
+            world,
+            None,
+            FleetComposition(),
+            max_builds=1,
+            preferred_warship="diplomacy",
+        )
+        self.assertEqual(preferred[0].hull, 12)
+        # Case-insensitive substring of the hull name.
+        again = plan_builds(
+            world,
+            None,
+            FleetComposition(),
+            max_builds=1,
+            preferred_warship="DIPLOMACY CLASS",
+        )
+        self.assertEqual(again[0].hull, 12)
+
+    def test_unknown_preference_changes_nothing(self):
+        world = self._world()
+        plain = plan_builds(world, None, FleetComposition(), max_builds=1)
+        unknown = plan_builds(
+            world,
+            None,
+            FleetComposition(),
+            max_builds=1,
+            preferred_warship="no such hull",
+        )
+        self.assertEqual(
+            [build.hull for build in plain],
+            [build.hull for build in unknown],
+        )
+
+    def test_plan_military_passes_the_preference(self):
+        world = self._world()
+        plan = plan_military(
+            world,
+            None,
+            MilitarySettings(max_builds=1, preferred_warship="diplomacy"),
+        )
+        self.assertTrue(plan.builds)
+        self.assertEqual(plan.builds[0].hull, 12)
+
+
 class BuildTests(unittest.TestCase):
 
     def _rich_world(self) -> World:

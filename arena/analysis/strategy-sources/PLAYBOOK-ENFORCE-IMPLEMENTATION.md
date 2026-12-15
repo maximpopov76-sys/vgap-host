@@ -53,8 +53,11 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
 | `economy.factory_target` | `EconomySettings.factory_target` | `"max"` -> `None`, `"none"` -> `0`, int >= 0 |
 | `economy.mine_target` | `EconomySettings.mine_target` | `"max"` -> `None`, `"none"` -> `0`, int >= 0 |
 | `economy.happy_target` | `EconomySettings.happy_target` | int 0..100 |
+| `economy.colonist_tax_target` | `EconomySettings.colonist_tax_target` | int 0..100 (cap, не floor) |
+| `economy.native_tax_target` | `EconomySettings.native_tax_target` | int 0..100 (cap, не floor) |
 | `fleet.doctrine` | `MilitarySettings.doctrine` | `DOCTRINES` |
 | `fleet.roles.<role>` | `MilitarySettings.role_bias[role]` | только роли planner'а, int >= 0 |
+| `fleet.preferred_warship` | `MilitarySettings.preferred_warship` | непустая строка (имя корпуса) |
 | `logistics.dry_streak_limit` | `MilitarySettings.fuel_wait_limit` | int >= 0 |
 
 Роли: `escort`, `cruiser`, `capital`, `carrier`, `minelayer`, `sweeper`,
@@ -141,11 +144,14 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
   конфликты.
 - Whitelist — по target: любое (прошедшее rule allowlist, см. R3 выше)
   правило, задающее эти targets, применяется.
-- Поля `fleet.preferred_warship`, `expansion.*` и прочие из §3.3 аудита не
-  существуют в настройках и пропускаются.  `defense.dp_mode` применяется
+- `expansion.*`, `defense.mine_policy`, `planet.garrison_min_clans`,
+  `economy.base_priority` и прочие из §3.3 аудита пока не имеют отдельной
+  логики планировщика и пропускаются.  `defense.dp_mode` применяется
   только как object target (`planet:*`, Stage 4C), не как глобальный target.
-  `economy.factory_target`/`mine_target`/`happy_target` реализованы (Stage
-  4D, см. `PLAYBOOK-POLICY-FIELDS.md`).
+  `economy.factory_target`/`mine_target`/`happy_target`,
+  `economy.colonist_tax_target`/`native_tax_target` и
+  `fleet.preferred_warship` реализованы (Stage 4D/R4, см.
+  `PLAYBOOK-POLICY-FIELDS.md`).
 - Enforce и shadow взаимоисключающие в один ход; сравнение с shadow-трассой
   делается отдельными прогонами.
 
@@ -186,16 +192,29 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
   `tests.test_playbook_enforce` один — **58 OK**.
 - `ruff check` изменённых py-файлов: чисто (полный набор — у оркестратора).
 
+## Проверки (R4, 2026-12-16)
+
+- Whitelist вырос на `economy.colonist_tax_target`,
+  `economy.native_tax_target` (int 0..100, cap поверх happiness/income
+  политики) и `fleet.preferred_warship` (непустая строка).
+- На G1 `PB-GEN-ECO-004` теперь даёт applied `native_tax_target: None -> 6`
+  вместо skipped; остальные applied targets не изменились.
+- `tests.test_bot_economy tests.test_bot_military tests.test_playbook_enforce
+  tests.test_playbook_v1_draft`: **568 OK**; `ruff` изменённых py-файлов
+  чисто.
+
 ## Следующий шаг: A/B
 
 1. Панель PHost: `off` vs `enforce` на одинаковых seed/расах; сравнить MP,
    пробы, RED/Yellow-предупреждения хоста, расход топлива, постройки и
    суммарный score.
 2. Отдельно проверить вклад каждого whitelisted target (tax_policy,
-   credit_reserve, doctrine, roles, dry_streak_limit) и нового object-target
-   `defense.dp_mode`, чтобы принять или отклонить правило по эффекту.
+   credit_reserve, doctrine, roles, dry_streak_limit, colonist/native tax
+   target, preferred_warship) и нового object-target `defense.dp_mode`,
+   чтобы принять или отклонить правило по эффекту.
 3. Post-plan consumer для ship logistics object targets — готов (Stage 4E,
-   `PLAYBOOK-SHIP-CONSUMER.md`); остались недостающие поля (`mine_policy`,
-   ...).
+   `PLAYBOOK-SHIP-CONSUMER.md`); остались поля без отдельной логики
+   планировщика (`defense.mine_policy`, `planet.garrison_min_clans`,
+   `economy.base_priority`, ...).
 4. Rule-level allowlist реализован (R3, см. выше); осталось решить, как
    хранить A/B-версии state book.

@@ -31,6 +31,9 @@ In enforce mode:
        economy.factory_target         -> EconomySettings.factory_target
        economy.mine_target            -> EconomySettings.mine_target
        economy.happy_target           -> EconomySettings.happy_target
+       economy.colonist_tax_target    -> EconomySettings.colonist_tax_target
+       economy.native_tax_target      -> EconomySettings.native_tax_target
+       fleet.preferred_warship        -> MilitarySettings.preferred_warship
 
    and, from the object-aware targets (``target_scope: object``) only::
 
@@ -39,6 +42,10 @@ In enforce mode:
    ``factory_target`` maps ``"max"`` to ``None`` (population cap) and
    ``"none"`` to ``0``; ``mine_target`` accepts a non-negative integer.
    ``happy_target`` is an integer 0..100 (the ``max`` tax margin threshold).
+   ``colonist_tax_target``/``native_tax_target`` are integers 0..100 that cap
+   the rate the happiness/income policy chose (they never raise it).
+   ``preferred_warship`` is a non-empty hull name (matched case-insensitively
+   against the hull names of the standard list).
    ``fleet.roles.*`` accepts the roles ``plan_military`` really consumes
    (the ones :meth:`StrategyState.military_settings` keeps); the conceptual
    ``warship_*`` names are mapped through ``strategy.ROLE_TO_PLANNER`` and
@@ -111,9 +118,12 @@ WHITELIST = (
     "economy.factory_target",
     "economy.mine_target",
     "economy.happy_target",
+    "economy.colonist_tax_target",
+    "economy.native_tax_target",
     "fleet.doctrine",
     ROLE_PREFIX + "<role>",
     "logistics.dry_streak_limit",
+    "fleet.preferred_warship",
 )
 
 #: Roles ``plan_military`` really consumes: the ones
@@ -411,6 +421,29 @@ def apply_policy(
             old = economy.happy_target
             economy = replace(economy, happy_target=number)
             record(target, old, number)
+        elif target in (
+            "economy.colonist_tax_target",
+            "economy.native_tax_target",
+        ):
+            number = _int_value(value)
+            if number is None or number < 0 or number > 100:
+                skipped[target] = (
+                    f"invalid value {value!r}: expected an integer 0..100"
+                )
+                continue
+            field = target.rsplit(".", 1)[1]
+            old = getattr(economy, field)
+            economy = replace(economy, **{field: number})
+            record(target, old, number)
+        elif target == "fleet.preferred_warship":
+            if not isinstance(value, str) or not value.strip():
+                skipped[target] = (
+                    f"invalid value {value!r}: expected a non-empty hull name"
+                )
+                continue
+            old = military.preferred_warship
+            military = replace(military, preferred_warship=value)
+            record(target, old, value)
         elif target == "fleet.doctrine":
             if not isinstance(value, str) or value not in DOCTRINES:
                 skipped[target] = (

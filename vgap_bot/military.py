@@ -3710,6 +3710,7 @@ def _choose_build(
     alchemy: AlchemyGoal | None = None,
     expansion_short: bool = False,
     profile: hull_roles.HullProfile | None = None,
+    preferred_warship: str = "",
 ) -> HullBuild | None:
     """Best affordable hull at *planet*, with a cheapest-valid fallback.
 
@@ -3760,8 +3761,12 @@ def _choose_build(
         )
         if hull.weapon or hull.torp or hull.bays:
             preferred.append((_hull_score(hull, composition), hull, slot))
+    preferred_hull = preferred_warship.strip().lower()
     preferred.sort(
         key=lambda item: (
+            0
+            if preferred_hull and preferred_hull in item[1].name.lower()
+            else 1,
             war_rank.get(item[1].id, len(war_rank) + 1),
             -item[0],
             item[1].id,
@@ -4424,6 +4429,7 @@ def plan_builds(
     expansion_short: bool = False,
     first_wave_need: int = 0,
     profile: hull_roles.HullProfile | None = None,
+    preferred_warship: str = "",
 ) -> list[HullBuild]:
     """Order ships at owned starbases while ship slots remain.
 
@@ -4436,6 +4442,9 @@ def plan_builds(
     (PHost buys tech before it builds, FIX-108).  ``first_wave_need`` is
     how many tiny scout-colonizers the early strategy still wants: while
     it is positive one base per turn builds the cheapest such hull.
+    ``preferred_warship`` (playbook ``fleet.preferred_warship``) puts a hull
+    whose name contains it first among the armed candidates; empty keeps the
+    classic order.
     """
     if max_builds <= 0:
         return []
@@ -4472,6 +4481,7 @@ def plan_builds(
             techs=techs,
             alchemy=alchemy,
             profile=profile,
+            preferred_warship=preferred_warship,
         )
         if wave_left > 0 and (
             build is None
@@ -5631,6 +5641,11 @@ class MilitarySettings:
     intent_hold_grace: int = 3
     #: Deadline (turns) given to a split tanker/tow pair.
     intent_pair_grace: int = 2
+    #: Hull-name preference from playbook policy (``fleet.preferred_warship``),
+    #: e.g. ``"diplomacy"`` or ``"missouri"``.  Matched case-insensitively as
+    #: a substring of ``HullSpec.name``; a hull the race cannot build simply
+    #: has no effect.  Empty keeps the classic hull scoring.
+    preferred_warship: str = ""
 
 
 
@@ -15322,6 +15337,7 @@ def plan_military(
             ),
             first_wave_need=first_wave_need(world),
             profile=profile,
+            preferred_warship=settings.preferred_warship,
         )
         if settings.build_ships
         else []

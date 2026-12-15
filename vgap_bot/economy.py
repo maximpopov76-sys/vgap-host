@@ -162,6 +162,16 @@ class EconomySettings:
     #: only when happiness is strictly above this value; at or below it the
     #: margin is neutral (0.0).  Default 60 preserves the classic behavior.
     happy_target: int = TAX_MARGIN_MAX_HAPPINESS
+    #: Upper bound for the colonist tax rate from playbook policy
+    #: (``economy.colonist_tax_target``).  ``None`` keeps the happiness/income
+    #: policy unchanged; an integer 0..100 caps the chosen rate and never
+    #: raises it (a target above the policy's own choice changes nothing).
+    colonist_tax_target: int | None = None
+    #: Upper bound for the native tax rate (``economy.native_tax_target``).
+    #: Same cap semantics as :attr:`colonist_tax_target`; ``None`` preserves
+    #: the happiness/income policy.  The one-million colonist threshold and
+    #: the amorphous-natives exemption are unaffected.
+    native_tax_target: int | None = None
 
 
 @dataclass(frozen=True)
@@ -608,6 +618,20 @@ def _income_cap_tax(tax: int, income_at, limit: int | None) -> int:
     return best
 
 
+def _target_cap(tax: int, target: int | None) -> int:
+    """Cap a chosen tax rate at a playbook *target*, never raising it.
+
+    ``None`` keeps the rate unchanged (the default).  A target is an upper
+    bound only: the happiness and ``MaxPlanetaryIncome`` policies may still
+    choose a lower rate, and a target above their choice changes nothing.
+    Values outside 0..100 are clamped defensively; enforce already validates
+    the policy value.
+    """
+    if target is None:
+        return tax
+    return min(tax, max(0, min(100, target)))
+
+
 def _happiness_saturated(planet: WorldPlanet) -> bool:
     """True when a hisser's +5 happiness would be wasted.
 
@@ -795,7 +819,7 @@ def choose_colonist_tax(
         base_delta=base_delta,
         slope=0.8,
     )
-    return _income_cap_tax(
+    target = _income_cap_tax(
         target,
         lambda tax: planet_tax_income(
             planet,
@@ -805,6 +829,7 @@ def choose_colonist_tax(
         ),
         limit,
     )
+    return _target_cap(target, settings.colonist_tax_target)
 
 
 def choose_native_tax(
@@ -844,7 +869,7 @@ def choose_native_tax(
         base_delta=base_delta,
         slope=0.85,
     )
-    return _income_cap_tax(
+    target = _income_cap_tax(
         target,
         lambda tax: planet_tax_income(
             planet,
@@ -854,6 +879,7 @@ def choose_native_tax(
         ),
         limit,
     )
+    return _target_cap(target, settings.native_tax_target)
 
 
 # ---------------------------------------------------------------------------

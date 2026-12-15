@@ -311,9 +311,13 @@ class EnforceOnRealRstTests(unittest.TestCase):
         self.assertIn("fleet.doctrine", payload["applied"])
         self.assertIn("logistics.dry_streak_limit", payload["applied"])
         self.assertIn("fleet.roles.minelayer", payload["applied"])
+        # PB-GEN-ECO-004 sets the native tax cap on G1.
+        self.assertIn("economy.native_tax_target", payload["applied"])
+        self.assertEqual(
+            payload["applied"]["economy.native_tax_target"]["new"], 6
+        )
         # Targets without a settings field are recorded with a reason.
         self.assertIn("defense.dp_mode", payload["skipped"])
-        self.assertIn("economy.native_tax_target", payload["skipped"])
         for reason in payload["skipped"].values():
             self.assertTrue(reason)
 
@@ -576,7 +580,7 @@ class ApplyPolicyTests(unittest.TestCase):
     def test_unsupported_and_invalid_targets_are_skipped(self):
         economy, military, applied, skipped = apply_policy(
             {
-                "economy.native_tax_target": 62,
+                "economy.colony_kit_clans": 20,
                 "economy.tax_policy": "banana",
                 "economy.credit_reserve": -1,
                 "fleet.doctrine": "banana",
@@ -591,7 +595,7 @@ class ApplyPolicyTests(unittest.TestCase):
         self.assertEqual(
             set(skipped),
             {
-                "economy.native_tax_target",
+                "economy.colony_kit_clans",
                 "economy.tax_policy",
                 "economy.credit_reserve",
                 "fleet.doctrine",
@@ -600,7 +604,7 @@ class ApplyPolicyTests(unittest.TestCase):
                 "fleet.roles.freighter",
             },
         )
-        self.assertIn("not enforced", skipped["economy.native_tax_target"])
+        self.assertIn("not enforced", skipped["economy.colony_kit_clans"])
         self.assertIn("invalid", skipped["economy.tax_policy"])
         self.assertIn("invalid", skipped["economy.credit_reserve"])
         self.assertIn("invalid", skipped["fleet.doctrine"])
@@ -633,6 +637,63 @@ class ApplyPolicyTests(unittest.TestCase):
         self.assertEqual(applied["economy.mine_target"]["new"], 50)
         self.assertTrue(applied["economy.mine_target"]["changed"])
         self.assertEqual(applied["economy.happy_target"]["new"], 62)
+
+    def test_tax_targets_are_applied_as_caps(self):
+        economy, _military, applied, skipped = apply_policy(
+            {
+                "economy.colonist_tax_target": 0,
+                "economy.native_tax_target": 6,
+            },
+            EconomySettings(),
+            MilitarySettings(),
+        )
+        self.assertEqual(skipped, {})
+        self.assertEqual(economy.colonist_tax_target, 0)
+        self.assertEqual(economy.native_tax_target, 6)
+        self.assertEqual(applied["economy.colonist_tax_target"]["old"], None)
+        self.assertEqual(applied["economy.colonist_tax_target"]["new"], 0)
+        self.assertTrue(applied["economy.colonist_tax_target"]["changed"])
+        self.assertTrue(applied["economy.native_tax_target"]["changed"])
+
+    def test_tax_targets_reject_invalid_values(self):
+        before = EconomySettings(
+            colonist_tax_target=5, native_tax_target=5
+        )
+        economy, _military, applied, skipped = apply_policy(
+            {
+                "economy.colonist_tax_target": 101,
+                "economy.native_tax_target": -1,
+            },
+            before,
+            MilitarySettings(),
+        )
+        self.assertEqual(applied, {})
+        self.assertIn("invalid", skipped["economy.colonist_tax_target"])
+        self.assertIn("invalid", skipped["economy.native_tax_target"])
+        self.assertEqual(economy, before)
+
+    def test_preferred_warship_is_applied(self):
+        _economy, military, applied, skipped = apply_policy(
+            {"fleet.preferred_warship": "diplomacy"},
+            EconomySettings(),
+            MilitarySettings(),
+        )
+        self.assertEqual(skipped, {})
+        self.assertEqual(military.preferred_warship, "diplomacy")
+        self.assertEqual(applied["fleet.preferred_warship"]["old"], "")
+        self.assertEqual(applied["fleet.preferred_warship"]["new"], "diplomacy")
+        self.assertTrue(applied["fleet.preferred_warship"]["changed"])
+
+    def test_preferred_warship_rejects_empty_and_non_string(self):
+        for value in ("", "   ", 12):
+            _economy, military, applied, skipped = apply_policy(
+                {"fleet.preferred_warship": value},
+                EconomySettings(),
+                MilitarySettings(),
+            )
+            self.assertEqual(applied, {}, value)
+            self.assertIn("invalid", skipped["fleet.preferred_warship"])
+            self.assertEqual(military.preferred_warship, "")
 
     def test_factory_target_none_and_invalid_values(self):
         economy, _military, applied, skipped = apply_policy(
@@ -720,15 +781,29 @@ class ApplyPolicyTests(unittest.TestCase):
             self.assertIn("target filter", skipped[target])
 
     def test_input_settings_are_not_mutated(self):
-        settings = EconomySettings()
-        military = MilitarySettings(role_bias={"escort": 1})
+        settings = EconomySettings(
+            colonist_tax_target=5, native_tax_target=7
+        )
+        military = MilitarySettings(
+            role_bias={"escort": 1}, preferred_warship="thor"
+        )
         apply_policy(
-            {"economy.credit_reserve": 1, "fleet.roles.escort": 2},
+            {
+                "economy.credit_reserve": 1,
+                "economy.colonist_tax_target": 0,
+                "economy.native_tax_target": 6,
+                "fleet.roles.escort": 2,
+                "fleet.preferred_warship": "diplomacy",
+            },
             settings,
             military,
         )
-        self.assertEqual(settings, EconomySettings())
+        self.assertEqual(
+            settings,
+            EconomySettings(colonist_tax_target=5, native_tax_target=7),
+        )
         self.assertEqual(military.role_bias, {"escort": 1})
+        self.assertEqual(military.preferred_warship, "thor")
         self.assertEqual(military.doctrine, "")
 
     def test_applied_tax_policy_reaches_plan_economy(self):

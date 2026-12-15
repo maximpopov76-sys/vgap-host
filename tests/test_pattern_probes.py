@@ -17,19 +17,34 @@ from pathlib import Path
 
 from bots.tools import pattern_probes as probes
 from vgap_bot.model import TrnCommand, TrnFile, TrnHeader
+from vgap_host.formats import Base as HostBase
+from vgap_host.formats import Planet as HostPlanet
 from vgap_host.formats import Ship as HostShip
 
 GENERAL = struct.Struct("<18s44HH20s3iHH")
 STAMP = b"01-02-200012:34:56"
 
 
-def rst_bytes(ships: list[HostShip], *, turn: int = 1, player: int = 1) -> bytes:
-    """A minimal parseable RST: ships section (1) plus general data (7)."""
-    ship_blob = struct.pack("<H", len(ships)) + b"".join(
-        ship.pack() for ship in ships
-    )
-    ships_offset = 32 + 1  # 1-based, right after the header
-    general_offset = ships_offset + len(ship_blob)
+def rst_bytes(
+    ships: list[HostShip],
+    *,
+    planets: list[HostPlanet] | None = None,
+    bases: list[HostBase] | None = None,
+    turn: int = 1,
+    player: int = 1,
+) -> bytes:
+    """A minimal parseable RST: ships, optional planets/bases, general data."""
+    sections: dict[int, bytes] = {
+        1: struct.pack("<H", len(ships)) + b"".join(ship.pack() for ship in ships)
+    }
+    if planets:
+        sections[3] = struct.pack("<H", len(planets)) + b"".join(
+            planet.pack() for planet in planets
+        )
+    if bases:
+        sections[4] = struct.pack("<H", len(bases)) + b"".join(
+            base.pack() for base in bases
+        )
     general = GENERAL.pack(
         STAMP,
         *([0] * 44),
@@ -41,8 +56,19 @@ def rst_bytes(ships: list[HostShip], *, turn: int = 1, player: int = 1) -> bytes
         turn,
         0,
     )
-    header = struct.pack("<8I", ships_offset, 0, 0, 0, 0, 0, general_offset, 0)
-    return header + ship_blob + general
+    pointers = [0] * 8
+    payload = b""
+    offset = 32  # header
+    for section in range(1, 9):
+        if section == 7:
+            pointers[6] = offset + 1
+            payload += general
+            offset += len(general)
+        elif section in sections:
+            pointers[section - 1] = offset + 1
+            payload += sections[section]
+            offset += len(sections[section])
+    return struct.pack("<8I", *pointers) + payload
 
 
 def decision(**values) -> dict:
@@ -68,11 +94,25 @@ class MatchFixture:
         (self.match / "turns").mkdir(parents=True)
         (self.match / "logs").mkdir(parents=True)
 
-    def turn(self, number: int, ships: list[HostShip], *, race: int = 1) -> None:
+    def turn(
+        self,
+        number: int,
+        ships: list[HostShip],
+        *,
+        race: int = 1,
+        planets: list[HostPlanet] | None = None,
+        bases: list[HostBase] | None = None,
+    ) -> None:
         directory = self.match / "turns" / f"t{number:03d}" / "rst"
         directory.mkdir(parents=True, exist_ok=True)
         (directory / f"player{race}.rst").write_bytes(
-            rst_bytes(ships, turn=number, player=race)
+            rst_bytes(
+                ships,
+                planets=planets,
+                bases=bases,
+                turn=number,
+                player=race,
+            )
         )
 
     def trn(self, number: int, commands: list[TrnCommand], *, race: int = 1) -> None:
@@ -1603,6 +1643,348 @@ class TaskLifecycleProbeTest(ProbeDataTest):
         for name in names:
             self.assertIn(name, got)
             self.assertIn("source", got[name])
+
+
+class PlaybookProbeTest(ProbeDataTest):
+    """The ten planned playbook probes: value, boundary and n/a."""
+
+    # -- planet_factories_avg -------------------------------------------
+    def test_planet_factories_avg_only_counts_own_planets(self) -> None:
+        self.fixture.turn(
+            1,
+            [],
+            planets=[
+                HostPlanet(Id=1, pNum=1, factories=10),
+                HostPlanet(Id=2, pNum=1, factories=20),
+                HostPlanet(Id=3, pNum=2, factories=99),
+            ],
+        )
+        got = self._probes(["planet_factories_avg"])["planet_factories_avg"]
+        self.assertEqual(got["value"], 15.0)
+        self.assertEqual(got["details"]["planets"], 2)
+        self.assertEqual(got["details"]["max"]["planet"], 2)
+
+    def test_planet_factories_avg_without_planets_is_missing(self) -> None:
+        self.fixture.turn(1, [HostShip(ID=1, pNum=1)])
+        got = self._probes(["planet_factories_avg"])["planet_factories_avg"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+
+    # -- tax_happiness_margin -------------------------------------------
+    def test_tax_happiness_margin_reports_the_worst_planet(self) -> None:
+        self.fixture.turn(
+            1,
+            [],
+            planets=[
+                HostPlanet(Id=1, pNum=1, eleC=1000, happinessC=80, taxC=10),
+                HostPlanet(Id=2, pNum=1, eleC=1000, happinessC=25, taxC=20),
+                HostPlanet(Id=3, pNum=1, eleC=0, happinessC=0),
+            ],
+        )
+        got = self._probes(["tax_happiness_margin"])["tax_happiness_margin"]
+        self.assertEqual(got["value"], -5)
+        self.assertEqual(got["details"]["worst"]["planet"], 2)
+        self.assertEqual(got["details"]["populated_planets"], 2)
+        self.assertEqual(got["details"]["below_tax_cutoff"], 1)
+        self.assertEqual(got["details"]["below_growth_threshold"], 1)
+
+    def test_tax_happiness_margin_counts_natives(self) -> None:
+        self.fixture.turn(
+            1,
+            [],
+            planets=[
+                HostPlanet(Id=1, pNum=1, native=100, happinessN=60, taxN=5)
+            ],
+        )
+        got = self._probes(["tax_happiness_margin"])["tax_happiness_margin"]
+        self.assertEqual(got["value"], 30)
+        self.assertEqual(got["details"]["worst"]["kind"], "natives")
+
+    def test_tax_happiness_margin_without_population_is_missing(self) -> None:
+        self.fixture.turn(1, [], planets=[HostPlanet(Id=1, pNum=1)])
+        got = self._probes(["tax_happiness_margin"])["tax_happiness_margin"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+
+    # -- dp_breakpoint_waste --------------------------------------------
+    def test_dp_breakpoint_waste(self) -> None:
+        self.fixture.turn(
+            1,
+            [],
+            planets=[
+                HostPlanet(Id=1, pNum=1, SDI=2),  # breakpoints 1, 3 ...: 2 wastes 1
+                HostPlanet(Id=2, pNum=1, SDI=3),  # exactly on a breakpoint
+                HostPlanet(Id=3, pNum=1, SDI=0),
+            ],
+        )
+        got = self._probes(["dp_breakpoint_waste"])["dp_breakpoint_waste"]
+        self.assertEqual(got["value"], 1)
+        self.assertEqual(got["details"]["max_waste"], 1)
+        self.assertEqual(got["details"]["top"][0]["planet"], 1)
+        self.assertEqual(got["details"]["top"][0]["last_breakpoint"], 1)
+
+    def test_dp_over_the_population_cap_is_reported(self) -> None:
+        self.fixture.turn(
+            1, [], planets=[HostPlanet(Id=1, pNum=1, eleC=10, SDI=20)]
+        )
+        got = self._probes(["dp_breakpoint_waste"])["dp_breakpoint_waste"]
+        self.assertEqual(got["details"]["over_cap"], 10)
+        self.assertEqual(got["details"]["top"][0]["population_cap"], 10)
+
+    def test_dp_breakpoint_waste_without_rst_is_missing(self) -> None:
+        got = self._probes(["dp_breakpoint_waste"])["dp_breakpoint_waste"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+
+    # -- minefield_coverage_pct -----------------------------------------
+    def test_minefield_coverage_needs_minefield_data(self) -> None:
+        self.fixture.turn(
+            1,
+            [HostShip(ID=1, pNum=1, tube=2, torp=5, mission=3)],
+            planets=[HostPlanet(Id=1, pNum=1, eleC=100)],
+        )
+        got = self._probes(["minefield_coverage_pct"])["minefield_coverage_pct"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+        self.assertEqual(got["details"]["minelayer_ships"], 1)
+        self.assertEqual(got["details"]["key_planets"], 1)
+        self.assertIn("minefields", got["details"]["reason"])
+
+    # -- terraform_climate_avg ------------------------------------------
+    def test_terraform_climate_avg(self) -> None:
+        self.fixture.turn(
+            1,
+            [],
+            planets=[
+                HostPlanet(Id=1, pNum=1, climate=50),
+                HostPlanet(Id=2, pNum=1, climate=30),
+            ],
+        )
+        got = self._probes(["terraform_climate_avg"])["terraform_climate_avg"]
+        self.assertEqual(got["value"], 10.0)
+        self.assertEqual(got["details"]["target"], 50)
+        self.assertEqual(got["details"]["worst"]["planet"], 2)
+
+    def test_terraform_climate_without_planets_is_missing(self) -> None:
+        self.fixture.turn(1, [HostShip(ID=1, pNum=1)])
+        got = self._probes(["terraform_climate_avg"])["terraform_climate_avg"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+
+    # -- ship_limit_refit_queue -----------------------------------------
+    def test_ship_limit_refit_queue_from_dock_and_decisions(self) -> None:
+        self.fixture.turn(
+            1,
+            [
+                HostShip(ID=5, pNum=1),
+                HostShip(ID=6, pNum=1, mission=9),
+            ],
+            planets=[HostPlanet(Id=1, pNum=1, bStarbase=1)],
+            bases=[HostBase(ID=1, pNum=1, workonshipID=5, workonshipAction=1)],
+        )
+        self.fixture.decisions(
+            [
+                decision(
+                    actor={"kind": "ship", "id": 7},
+                    reason="super refit: upgrade the torpedoes at the base",
+                )
+            ]
+        )
+        got = self._probes(["ship_limit_refit_queue"])["ship_limit_refit_queue"]
+        self.assertEqual(got["value"], 2)
+        self.assertEqual(got["details"]["docked_fix"], 1)
+        self.assertEqual(got["details"]["refit_decisions"], 1)
+        self.assertEqual(got["details"]["special_mission_candidates"], 1)
+        self.assertEqual(got["details"]["ship_limit"], {"1": 500})
+
+    def test_ship_limit_refit_queue_without_data_is_missing(self) -> None:
+        got = self._probes(["ship_limit_refit_queue"])["ship_limit_refit_queue"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+
+    # -- fuel_margin_violations -----------------------------------------
+    def test_fuel_margin_violations_from_budget(self) -> None:
+        self.fixture.decisions(
+            [
+                decision(
+                    actor={"kind": "ship", "id": 1},
+                    command={"code": 2, "name": "speed", "value": 5},
+                    task=task_record(
+                        fuel_budget={"on_board": 40, "load": 10, "required": 100}
+                    ),
+                ),
+                decision(
+                    actor={"kind": "ship", "id": 2},
+                    command={"code": 2, "name": "speed", "value": 5},
+                    task=task_record(
+                        fuel_budget={"on_board": 70, "load": 30, "required": 100}
+                    ),
+                ),
+                decision(
+                    actor={"kind": "ship", "id": 3},
+                    command={"code": 2, "name": "speed", "value": 0},
+                    task=task_record(
+                        fuel_budget={"on_board": 1, "load": 0, "required": 100}
+                    ),
+                ),
+            ]
+        )
+        got = self._probes(["fuel_margin_violations"])["fuel_margin_violations"]
+        self.assertEqual(got["value"], 1)
+        self.assertEqual(got["details"]["checked"], 2)
+        self.assertEqual(got["details"]["min_margin"], -50)
+
+    def test_fuel_margin_falls_back_to_a_moving_dry_ship(self) -> None:
+        self.fixture.turn(
+            1,
+            [
+                HostShip(ID=1, pNum=1, warp=5, eleN=0),
+                HostShip(ID=2, pNum=1, warp=0, eleN=0),
+            ],
+        )
+        got = self._probes(["fuel_margin_violations"])["fuel_margin_violations"]
+        self.assertEqual(got["value"], 1)
+        self.assertEqual(got["source"], "rst")
+        self.assertIn("fallback", got["details"])
+
+    # -- loki_escort_pct ------------------------------------------------
+    def test_loki_escort_needs_planet_coordinates(self) -> None:
+        self.fixture.turn(
+            1,
+            [HostShip(ID=1, pNum=1, hull=7, eleN=20)],
+            planets=[HostPlanet(Id=1, pNum=1, eleC=100)],
+        )
+        got = self._probes(["loki_escort_pct"])["loki_escort_pct"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+        self.assertEqual(got["details"]["loki_hulls"], 1)
+        self.assertEqual(got["details"]["operational"], 1)
+        self.assertEqual(got["details"]["key_planets"], 1)
+
+    # -- base_idle_turns ------------------------------------------------
+    def test_base_idle_turns_counts_the_longest_run(self) -> None:
+        for turn in (1, 2, 3):
+            self.fixture.turn(
+                turn, [], bases=[HostBase(ID=1, pNum=1)]
+            )
+        self.fixture.turn(4, [], bases=[HostBase(ID=1, pNum=1, makeshipH=1)])
+        got = self._probes(["base_idle_turns"])["base_idle_turns"]
+        # Turns 1-2 idle; the turn-3 build only shows in the turn-4 RST.
+        self.assertEqual(got["value"], 2)
+        self.assertEqual(got["details"]["max_streak"], 2)
+        self.assertEqual(got["details"]["top"][0]["first_turn"], 1)
+
+    def test_base_decision_clears_idle(self) -> None:
+        for turn in (1, 2):
+            self.fixture.turn(turn, [], bases=[HostBase(ID=1, pNum=1)])
+        self.fixture.decisions(
+            [
+                decision(
+                    turn=1,
+                    actor={"kind": "base", "id": 1},
+                    command={"code": 0x17, "name": "factories", "value": 3},
+                )
+            ]
+        )
+        got = self._probes(["base_idle_turns"])["base_idle_turns"]
+        self.assertEqual(got["value"], 1)
+
+    def test_base_idle_without_bases_is_missing(self) -> None:
+        self.fixture.turn(1, [HostShip(ID=1, pNum=1)])
+        got = self._probes(["base_idle_turns"])["base_idle_turns"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+
+    # -- colony_kit_shortfall -------------------------------------------
+    def test_colony_kit_shortfall(self) -> None:
+        self.fixture.turn(5, [], planets=[HostPlanet(Id=10, pNum=0)])
+        self.fixture.trn(
+            5,
+            [
+                TrnCommand.words(0x08, 1, 0, 0, 0, 0, 20, 10, 10),
+                TrnCommand.long(0x1F, 10, 60),
+            ],
+        )
+        got = self._probes(["colony_kit_shortfall"])["colony_kit_shortfall"]
+        self.assertEqual(got["value"], 10)
+        self.assertEqual(got["details"]["deliveries"], 1)
+        self.assertEqual(got["details"]["worst"]["money"], 60)
+        self.assertEqual(got["details"]["worst"]["supplies_short"], 10)
+
+    def test_colony_kit_complete_is_zero(self) -> None:
+        self.fixture.turn(5, [], planets=[HostPlanet(Id=10, pNum=0)])
+        self.fixture.trn(
+            5,
+            [
+                TrnCommand.words(0x08, 1, 0, 0, 0, 0, 20, 20, 10),
+                TrnCommand.long(0x1F, 10, 60),
+            ],
+        )
+        got = self._probes(["colony_kit_shortfall"])["colony_kit_shortfall"]
+        self.assertEqual(got["value"], 0)
+        self.assertEqual(got["details"]["short"], 0)
+
+    def test_colony_kit_money_without_a_credit_order_is_unobserved(self) -> None:
+        self.fixture.turn(5, [], planets=[HostPlanet(Id=10, pNum=0)])
+        self.fixture.trn(
+            5, [TrnCommand.words(0x08, 1, 0, 0, 0, 0, 20, 20, 10)]
+        )
+        got = self._probes(["colony_kit_shortfall"])["colony_kit_shortfall"]
+        self.assertEqual(got["value"], 0)
+        self.assertEqual(got["details"]["money_unobserved"], 1)
+
+    def test_colony_kit_ignores_an_existing_colony(self) -> None:
+        self.fixture.turn(
+            5, [], planets=[HostPlanet(Id=10, pNum=1, eleC=500)]
+        )
+        self.fixture.trn(
+            5, [TrnCommand.words(0x08, 1, 0, 0, 0, 0, 5, 5, 10)]
+        )
+        got = self._probes(["colony_kit_shortfall"])["colony_kit_shortfall"]
+        self.assertEqual(got["value"], 0)
+        self.assertEqual(got["details"]["deliveries"], 0)
+
+    def test_colony_kit_without_trn_is_missing(self) -> None:
+        self.fixture.turn(1, [HostShip(ID=1, pNum=1)])
+        got = self._probes(["colony_kit_shortfall"])["colony_kit_shortfall"]
+        self.assertIsNone(got["value"])
+        self.assertEqual(got["source"], "missing")
+
+
+class PlaybookSpecTest(unittest.TestCase):
+    """Every planned probe is registered with a complete, stable spec."""
+
+    NEW = {
+        "colony_kit_shortfall",
+        "tax_happiness_margin",
+        "dp_breakpoint_waste",
+        "minefield_coverage_pct",
+        "terraform_climate_avg",
+        "ship_limit_refit_queue",
+        "fuel_margin_violations",
+        "loki_escort_pct",
+        "base_idle_turns",
+        "planet_factories_avg",
+    }
+
+    def test_new_probes_are_registered_with_specs(self) -> None:
+        for name in self.NEW:
+            with self.subTest(probe=name):
+                self.assertIn(name, probes.PROBES)
+                spec = probes.PROBE_SPECS[name]
+                self.assertEqual(spec.probe, name)
+                self.assertTrue(spec.unit)
+                self.assertTrue(spec.source)
+                self.assertTrue(spec.description)
+
+    def test_report_is_json_serialisable(self) -> None:
+        data = probes.ProbeData()
+        report = probes.probe_match("unused", sorted(self.NEW), data=data)
+        json.dumps(report)
+        self.assertEqual(
+            [item["probe"] for item in report["probes"]], sorted(self.NEW)
+        )
+        self.assertTrue(all(item["source"] == "missing" for item in report["probes"]))
 
 
 class PatternRegistryTest(unittest.TestCase):

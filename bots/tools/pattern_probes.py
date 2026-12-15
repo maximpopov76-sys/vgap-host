@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 import tarfile
@@ -277,6 +278,72 @@ _SPEC_BLOCKED = _spec(
     "blocked_without_deadline_count", "groups", "decisions",
     "blocked ship-turn intents without deadline_turn",
 )
+
+# Playbook registry probes: the planned entries of playbooks-v0.json.  Each
+# one measures what the archive really carries; where the data is absent the
+# probe returns ``None``/``missing`` with the reason instead of a made-up 0.
+_SPEC_COLONY_KIT = _spec(
+    "colony_kit_shortfall", "kt/MC", "trn+rst",
+    "missing clan/supply/money stock of a colony-kit delivery (20/20/60)",
+)
+_SPEC_HAPPINESS = _spec(
+    "tax_happiness_margin", "points", "rst",
+    "lowest happiness margin above the tax cutoff (30) on a populated own planet",
+)
+_SPEC_DP_WASTE = _spec(
+    "dp_breakpoint_waste", "posts", "rst",
+    "defence posts beyond the last PHost combat breakpoint",
+)
+_SPEC_MINEFIELD = _spec(
+    "minefield_coverage_pct", "%", "rst",
+    "share of key planets covered by own minefields (needs minefield data)",
+)
+_SPEC_TERRAFORM = _spec(
+    "terraform_climate_avg", "degrees", "rst",
+    "mean climate deviation of own planets from the ideal temperature",
+)
+_SPEC_REFIT = _spec(
+    "ship_limit_refit_queue", "ships", "rst+decisions",
+    "ships waiting for Super Refit (base dock work or an explicit refit record)",
+)
+_SPEC_FUEL_MARGIN = _spec(
+    "fuel_margin_violations", "missions", "decisions+rst",
+    "moving missions whose on_board+load is below the planned fuel requirement",
+)
+_SPEC_LOKI = _spec(
+    "loki_escort_pct", "%", "rst",
+    "share of key planets with a Loki escort (needs planet coordinates)",
+)
+_SPEC_BASE_IDLE = _spec(
+    "base_idle_turns", "turns", "rst+decisions",
+    "longest run of turns without construction at one base",
+)
+_SPEC_FACTORIES = _spec(
+    "planet_factories_avg", "factories", "rst",
+    "mean factories per own planet in the last RST",
+)
+
+#: Colony-kit recipe from the playbook action ``mission.deliver.colony_kit``.
+COLONY_KIT_CLANS = 20
+COLONY_KIT_SUPPLIES = 20
+COLONY_KIT_MONEY = 60
+
+#: PHost happiness thresholds (formulas.html "Happiness"): below 30 no taxes
+#: are collected, at 70 colonists are "calm" and the population grows.
+HAPPINESS_TAX_CUTOFF = 30
+HAPPINESS_GROWTH = 70
+
+#: PHost target temperature for a race's happiness (50; Crystals may prefer
+#: 100 when CrystalsPreferDeserts is on, a match setting not in the archive).
+IDEAL_TEMPERATURE = 50
+
+#: Standard shiplist hull with the AntiCloak (Loki) device and its radius.
+LOKI_HULL = 7
+LOKI_RADIUS_LY = 10
+
+#: PHost combat caps used for the defence-post breakpoints.
+MAX_COMBAT_BEAMS = 10
+MAX_COMBAT_TUBES = 20
 
 #: A hold with fuel on board is justified when the reason names a concrete
 #: blocker, an in-place job or a next step.  Used for the old log and as a
@@ -2659,6 +2726,848 @@ def probe_tow_without_rendezvous(data: ProbeData) -> ProbeResult:
 
 
 # ---------------------------------------------------------------------------
+# Playbook registry probes (planned entries of playbooks-v0.json)
+# ---------------------------------------------------------------------------
+def _rst_owner(rst: RstFile, race: int) -> int:
+    return int(rst.general.player) or int(race)
+
+
+def _owned_planets(rst: RstFile, race: int) -> list:
+    """Planets of the RST's own player (scanned foreign worlds excluded)."""
+    owner = _rst_owner(rst, race)
+    if owner <= 0:
+        return []
+    return [planet for planet in rst.planets if int(planet.pNum) == owner]
+
+
+def _last_owned_planets(
+    data: ProbeData,
+) -> tuple[int | None, list[tuple[int, object]]]:
+    """(turn, [(race, planet)]) of every own planet in the last saved RST."""
+    turn = data.last_turn
+    if turn is None:
+        return None, []
+    rows: list[tuple[int, object]] = []
+    for race in sorted(data.rst[turn]):
+        rst = data.rst[turn][race]
+        owner = _rst_owner(rst, race)
+        rows.extend((owner, planet) for planet in _owned_planets(rst, race))
+    return turn, rows
+
+
+def _own_bases(rst: RstFile, race: int) -> list:
+    owner = _rst_owner(rst, race)
+    if owner <= 0:
+        return []
+    return [base for base in rst.bases if int(base.pNum) == owner]
+
+
+def _rst_planet(data: ProbeData, turn: int, race: int, planet_id: int):
+    """One planet record of that turn, preferred race file first."""
+    races = data.rst.get(turn)
+    if not races:
+        return None
+    preferred = races.get(race)
+    ordered = ([preferred] if preferred is not None else []) + [
+        rst for number, rst in sorted(races.items()) if number != race
+    ]
+    for rst in ordered:
+        for planet in rst.planets:
+            if int(planet.Id) == int(planet_id):
+                return planet
+    return None
+
+
+def probe_planet_factories_avg(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_FACTORIES
+    turn, rows = _last_owned_planets(data)
+    if turn is None:
+        return _missing(spec, "no RST")
+    if not rows:
+        return _missing(spec, "no own planet in the last RST")
+    total = sum(int(planet.factories) for _owner, planet in rows)
+    per_race: dict[int, list[int]] = defaultdict(list)
+    for owner, planet in rows:
+        per_race[owner].append(int(planet.factories))
+    best_owner, best_planet = max(rows, key=lambda item: int(item[1].factories))
+    return ProbeResult(
+        spec.probe,
+        round(total / len(rows), 1),
+        spec.unit,
+        spec.source,
+        {
+            "turn": turn,
+            "planets": len(rows),
+            "factories": total,
+            "per_race": {
+                str(race): round(sum(values) / len(values), 1)
+                for race, values in sorted(per_race.items())
+            },
+            "max": {
+                "race": best_owner,
+                "planet": int(best_planet.Id),
+                "factories": int(best_planet.factories),
+            },
+        },
+    )
+
+
+def probe_tax_happiness_margin(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_HAPPINESS
+    turn, rows = _last_owned_planets(data)
+    if turn is None:
+        return _missing(spec, "no RST")
+    margins: list[tuple[str, int, int, int, int]] = []
+    populated = 0
+    colonist_taxes: list[int] = []
+    native_taxes: list[int] = []
+    for owner, planet in rows:
+        clans = int(planet.colonists)
+        natives = int(planet.natives)
+        if clans <= 0 and natives <= 0:
+            continue
+        populated += 1
+        if clans > 0:
+            happiness = int(planet.Chappy)
+            margins.append(
+                ("colonists", owner, int(planet.Id),
+                 happiness - HAPPINESS_TAX_CUTOFF, happiness)
+            )
+            colonist_taxes.append(int(planet.Ctax))
+        if natives > 0:
+            happiness = int(planet.Nhappy)
+            margins.append(
+                ("natives", owner, int(planet.Id),
+                 happiness - HAPPINESS_TAX_CUTOFF, happiness)
+            )
+            native_taxes.append(int(planet.Ntax))
+    if not margins:
+        return _missing(spec, "no populated own planet in the last RST")
+    worst = min(margins, key=lambda item: (item[3], item[1], item[2], item[0]))
+    per_race: dict[int, int] = {}
+    for _kind, owner, _planet_id, margin, _happiness in margins:
+        per_race[owner] = min(per_race.get(owner, margin), margin)
+    return ProbeResult(
+        spec.probe,
+        worst[3],
+        spec.unit,
+        spec.source,
+        {
+            "turn": turn,
+            "populated_planets": populated,
+            "checked": len(margins),
+            "worst": {
+                "kind": worst[0],
+                "race": worst[1],
+                "planet": worst[2],
+                "happiness": worst[4],
+                "margin": worst[3],
+            },
+            "per_race_min": {
+                str(race): value for race, value in sorted(per_race.items())
+            },
+            "below_tax_cutoff": sum(1 for item in margins if item[3] < 0),
+            "below_growth_threshold": sum(
+                1 for item in margins if item[4] < HAPPINESS_GROWTH
+            ),
+            "colonist_tax_avg": (
+                round(sum(colonist_taxes) / len(colonist_taxes), 1)
+                if colonist_taxes
+                else None
+            ),
+            "native_tax_avg": (
+                round(sum(native_taxes) / len(native_taxes), 1)
+                if native_taxes
+                else None
+            ),
+            "thresholds": {
+                "tax_cutoff": HAPPINESS_TAX_CUTOFF,
+                "growth": HAPPINESS_GROWTH,
+            },
+            "note": (
+                "margin = happiness - 30 (the tax cutoff); the 70 growth "
+                "threshold is counted in below_growth_threshold"
+            ),
+        },
+    )
+
+
+def probe_terraform_climate_avg(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_TERRAFORM
+    turn, rows = _last_owned_planets(data)
+    if turn is None:
+        return _missing(spec, "no RST")
+    if not rows:
+        return _missing(spec, "no own planet in the last RST")
+    deviations = [
+        abs(int(planet.temp) - IDEAL_TEMPERATURE) for _owner, planet in rows
+    ]
+    per_race: dict[int, list[int]] = defaultdict(list)
+    crystal: list[int] = []
+    for owner, planet in rows:
+        deviation = abs(int(planet.temp) - IDEAL_TEMPERATURE)
+        per_race[owner].append(deviation)
+        if owner == 7:  # Crystals may prefer deserts (CrystalsPreferDeserts)
+            crystal.append(abs(int(planet.temp) - 100))
+    worst_owner, worst_planet = max(
+        rows,
+        key=lambda item: abs(int(item[1].temp) - IDEAL_TEMPERATURE),
+    )
+    temperatures = [int(planet.temp) for _owner, planet in rows]
+    details: dict = {
+        "turn": turn,
+        "planets": len(rows),
+        "target": IDEAL_TEMPERATURE,
+        "avg": round(sum(deviations) / len(deviations), 1),
+        "per_race": {
+            str(race): round(sum(values) / len(values), 1)
+            for race, values in sorted(per_race.items())
+        },
+        "worst": {
+            "race": worst_owner,
+            "planet": int(worst_planet.Id),
+            "temp": int(worst_planet.temp),
+            "deviation": abs(int(worst_planet.temp) - IDEAL_TEMPERATURE),
+        },
+        "temperature_range": {"min": min(temperatures), "max": max(temperatures)},
+    }
+    if crystal:
+        details["crystal_desert_target"] = {
+            "target": 100,
+            "avg": round(sum(crystal) / len(crystal), 1),
+            "note": (
+                "Crystals may prefer 100 with CrystalsPreferDeserts; that "
+                "match setting is not in the archive"
+            ),
+        }
+    return ProbeResult(
+        spec.probe,
+        round(sum(deviations) / len(deviations), 1),
+        spec.unit,
+        spec.source,
+        details,
+    )
+
+
+def _max_defense_posts(clans: int) -> int:
+    """PHost population cap on defence posts (formulas.html, Round)."""
+    clans = max(0, int(clans))
+    if clans <= 50:
+        return clans
+    return int(math.floor(50 + math.sqrt(clans - 50) + 0.5))
+
+
+def _increment_points(
+    factor: float,
+    offset: int = 0,
+    max_value: int | None = None,
+    max_dp: int | None = None,
+) -> list[int]:
+    """DP values where ``Round(Sqrt((DP+offset)/factor))`` increases.
+
+    ``Round`` is half-up; ``max_value`` is the PHost combat cap (the value
+    stops growing there) and ``max_dp`` bounds the search.  The value already
+    reached at DP=0 with a base defence *offset* is skipped.
+    """
+    points: list[int] = []
+    value = int(math.floor(math.sqrt(max(0, offset) / factor) + 0.5))
+    while max_value is None or value < max_value:
+        point = math.ceil(factor * (value + 0.5) ** 2 - offset)
+        if point > 0:
+            if max_dp is not None and point > max_dp:
+                break
+            points.append(point)
+        value += 1
+    return points
+
+
+def _dp_breakpoints(max_dp: int, base_defense: int = 0) -> list[int]:
+    """Defence-post values where a PHost combat value increases."""
+    points: set[int] = set()
+    for source in (
+        _increment_points(2.0, max_dp=max_dp),  # beam/torp type (planet defence)
+        _increment_points(1.0, max_dp=max_dp),  # bays and fighters
+        _increment_points(
+            3.0, base_defense, MAX_COMBAT_BEAMS, max_dp
+        ),  # beam count
+        _increment_points(
+            4.0, base_defense, MAX_COMBAT_TUBES, max_dp
+        ),  # tube count
+    ):
+        points.update(source)
+    return sorted(points)
+
+
+def probe_dp_breakpoint_waste(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_DP_WASTE
+    turn, rows = _last_owned_planets(data)
+    if turn is None:
+        return _missing(spec, "no RST")
+    if not rows:
+        return _missing(spec, "no own planet in the last RST")
+    base_defense: dict[int, int] = {}
+    for race in sorted(data.rst[turn]):
+        rst = data.rst[turn][race]
+        owner = _rst_owner(rst, race)
+        for base in rst.bases:
+            if int(base.pNum) == owner:
+                # PHost Eff_Base_Defense: Trunc(Defense * (100-Damage)/100).
+                base_defense[int(base.baseID)] = (
+                    int(base.defense) * (100 - int(base.damage)) // 100
+                )
+    entries: list[dict] = []
+    total_waste = 0
+    over_cap_total = 0
+    for owner, planet in rows:
+        posts = int(planet.defposts)
+        defense = base_defense.get(int(planet.Id), 0)
+        points = _dp_breakpoints(posts, defense)
+        last = max(points, default=0)
+        waste = posts - last
+        cap = _max_defense_posts(int(planet.colonists))
+        over_cap = max(0, posts - cap)
+        total_waste += waste
+        over_cap_total += over_cap
+        if posts > 0:
+            entries.append(
+                {
+                    "race": owner,
+                    "planet": int(planet.Id),
+                    "defposts": posts,
+                    "base_defense": defense,
+                    "last_breakpoint": last,
+                    "waste": waste,
+                    "population_cap": cap,
+                    "over_cap": over_cap,
+                }
+            )
+    entries.sort(key=lambda item: (-item["waste"], item["race"], item["planet"]))
+    return ProbeResult(
+        spec.probe,
+        total_waste,
+        spec.unit,
+        spec.source,
+        {
+            "turn": turn,
+            "planets": len(rows),
+            "waste": total_waste,
+            "max_waste": entries[0]["waste"] if entries else 0,
+            "over_cap": over_cap_total,
+            "top": entries[:20],
+            "breakpoint_source": (
+                "PHost formulas: Round(Sqrt(DP/2)), Round(Sqrt(Total/3)) "
+                "cap 10, Round(Sqrt(Total/4)) cap 20, Round(Sqrt(DP))"
+            ),
+            "note": (
+                "half-up rounding; HOST's Round at an exact .5 boundary can "
+                "shift one breakpoint by one post"
+            ),
+        },
+    )
+
+
+def probe_minefield_coverage_pct(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_MINEFIELD
+    turn, rows = _last_owned_planets(data)
+    key_planets = [
+        planet
+        for _owner, planet in rows
+        if int(planet.buildbase) or int(planet.colonists) > 0
+    ]
+    minelayers: list[dict] = []
+    if turn is not None:
+        for race in sorted(data.rst[turn]):
+            rst = data.rst[turn][race]
+            owner = _rst_owner(rst, race)
+            for ship in rst.ships:
+                if int(ship.pNum) != owner:
+                    continue
+                if int(ship.mission) == 3 or (
+                    int(ship.tube) > 0 and int(ship.fish) > 0
+                ):
+                    minelayers.append(
+                        {
+                            "race": owner,
+                            "ship": int(ship.ID),
+                            "mission": int(ship.mission),
+                            "torps": int(ship.fish),
+                            "position": [int(ship.xShip), int(ship.yShip)],
+                        }
+                    )
+    details = {
+        "reason": (
+            "own minefields are not in the RST and the archive has no "
+            "minefield records; planet coordinates are not in the RST either"
+        ),
+        "key_planets": len(key_planets),
+        "minelayer_ships": len(minelayers),
+        "samples": minelayers[:10],
+        "note": (
+            "FeatureProvider.own_minefield_near_path is supplied by the "
+            "caller; ProbeData does not carry it"
+        ),
+    }
+    return ProbeResult(spec.probe, None, spec.unit, "missing", details)
+
+
+def probe_loki_escort_pct(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_LOKI
+    turn, rows = _last_owned_planets(data)
+    loki: list[dict] = []
+    if turn is not None:
+        for race in sorted(data.rst[turn]):
+            rst = data.rst[turn][race]
+            owner = _rst_owner(rst, race)
+            for ship in rst.ships:
+                if int(ship.pNum) != owner or int(ship.hull) != LOKI_HULL:
+                    continue
+                loki.append(
+                    {
+                        "race": owner,
+                        "ship": int(ship.ID),
+                        "mission": int(ship.mission),
+                        "fuel": int(ship.eleN),
+                        "damage": int(ship.damage),
+                        "position": [int(ship.xShip), int(ship.yShip)],
+                    }
+                )
+    key_planets = [
+        planet
+        for _owner, planet in rows
+        if int(planet.buildbase) or int(planet.colonists) > 0
+    ]
+    details = {
+        "reason": (
+            "the RST has no Loki device field and no planet coordinates; an "
+            "escort cannot be matched to a key planet"
+        ),
+        "standard_loki_hull": LOKI_HULL,
+        "loki_radius_ly": LOKI_RADIUS_LY,
+        "loki_hulls": len(loki),
+        "operational": sum(
+            1 for item in loki if item["fuel"] >= 1 and item["damage"] < 80
+        ),
+        "key_planets": len(key_planets),
+        "samples": loki[:10],
+        "note": (
+            "a Loki needs fuel>=1 and damage<80%; the standard shiplist hull "
+            "is assumed, a custom shiplist is not in the archive"
+        ),
+    }
+    return ProbeResult(spec.probe, None, spec.unit, "missing", details)
+
+
+def probe_ship_limit_refit_queue(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_REFIT
+    if not data.rst and not data.has_decisions:
+        return _missing(spec, "no RST and no decision records")
+    special: set[tuple[int, int]] = set()
+    docked: set[tuple[int, int]] = set()
+    dock_actions: Counter = Counter()
+    limits: dict[int, tuple[int, int]] = {}
+    turn = data.last_turn
+    if turn is not None:
+        for race in sorted(data.rst[turn]):
+            rst = data.rst[turn][race]
+            owner = _rst_owner(rst, race)
+            owned = [ship for ship in rst.ships if int(ship.pNum) == owner]
+            limits[owner] = (int(rst.general.ship_limit) or 500, len(owned))
+            for ship in owned:
+                if int(ship.mission) == 9:
+                    special.add((owner, int(ship.ID)))
+            for base in _own_bases(rst, race):
+                if not int(base.opID):
+                    continue
+                dock_actions[int(base.op)] += 1
+                if int(base.op) == 1:  # 1 = fix, 2 = scrap
+                    docked.add((owner, int(base.opID)))
+    refit: set[tuple[int, int]] = set()
+    for _turn, race, kind, actor_id, record in _decision_rows(data):
+        if kind != "ship":
+            continue
+        text = f"{_reason(record)} {record.get('summary') or ''}".lower()
+        if "refit" in text:
+            refit.add((race, actor_id))
+    waiting = docked | refit
+    details = {
+        "turn": turn,
+        "ships_waiting": len(waiting),
+        "docked_fix": len(docked),
+        "refit_decisions": len(refit),
+        "special_mission_candidates": len(special),
+        "docked_actions": dict(sorted(dock_actions.items())),
+        "ship_limit": {
+            str(race): limit for race, (limit, _count) in sorted(limits.items())
+        },
+        "ships": {
+            str(race): count for race, (_limit, count) in sorted(limits.items())
+        },
+        "ship_limit_pct": {
+            str(race): _pct(count, limit)
+            for race, (limit, count) in sorted(limits.items())
+        },
+        "note": (
+            "base.opID/op is workonshipID/action (1=fix, 2=scrap); special "
+            "mission 9 is only a candidate, not counted without refit wording"
+        ),
+    }
+    return ProbeResult(
+        spec.probe, len(waiting), spec.unit, spec.source, details
+    )
+
+
+def probe_fuel_margin_violations(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_FUEL_MARGIN
+    if not data.has_decisions and not data.rst:
+        return _missing(spec, "no decisions and no RST")
+    groups = _ship_groups(_ship_decisions(data))
+    checked = 0
+    margins: list[int] = []
+    samples: list[dict] = []
+    for (turn, race, ship_id), records in sorted(groups.items()):
+        speeds = [
+            speed for speed in (_record_speed(record) for record in records)
+            if speed is not None
+        ]
+        if not speeds or max(speeds) <= 0:
+            continue
+        budget = next(
+            (
+                _task(record).get("fuel_budget")
+                for record in records
+                if isinstance(_task(record).get("fuel_budget"), dict)
+            ),
+            None,
+        )
+        if not isinstance(budget, dict):
+            continue
+        required = _int_value(budget.get("required"))
+        on_board = _int_value(budget.get("on_board"))
+        load = _int_value(budget.get("load"))
+        if required is None or on_board is None or load is None:
+            continue
+        checked += 1
+        margin = on_board + load - required
+        margins.append(margin)
+        if margin < 0:
+            samples.append(
+                {
+                    "turn": turn,
+                    "race": race,
+                    "ship": ship_id,
+                    "on_board": on_board,
+                    "load": load,
+                    "required": required,
+                    "margin": margin,
+                }
+            )
+    if checked:
+        return ProbeResult(
+            spec.probe,
+            len(samples),
+            spec.unit,
+            spec.source,
+            {
+                "checked": checked,
+                "violations": len(samples),
+                "min_margin": min(margins),
+                "samples": samples[:10],
+                "note": "required is the planned one-way burn plus reserve",
+            },
+        )
+    ships = _final_ships(data)
+    if ships:
+        moving = [
+            (race, ship) for race, ship in ships if int(ship.warp) > 0
+        ]
+        moving_dry = [
+            {"race": race, "ship": ship.ID, "warp": int(ship.warp)}
+            for race, ship in moving
+            if int(ship.eleN) <= 0
+        ]
+        return ProbeResult(
+            spec.probe,
+            len(moving_dry),
+            spec.unit,
+            "rst",
+            {
+                "checked": len(moving),
+                "violations": len(moving_dry),
+                "samples": moving_dry[:10],
+                "fallback": (
+                    "moving ship with fuel=0 in the final RST; the exact "
+                    "one-way burn needs the hull mass/engine table"
+                ),
+            },
+        )
+    return _missing(spec, "no fuel budget and no final RST")
+
+
+def _base_building(base) -> bool:
+    """True when the base record shows construction or dock work."""
+    return any(
+        int(value)
+        for value in (
+            base.buildhull,
+            base.Etype,
+            base.Btype,
+            base.Bcount,
+            base.Ttype,
+            base.Tcount,
+            base.zero,
+            base.opID,
+        )
+    )
+
+
+def _base_active_next(data: ProbeData, turn: int, race: int, base) -> bool:
+    """True when the base's next RST shows work ordered this turn.
+
+    The RST of turn+1 is the result of turn's orders: a ship under
+    construction or a higher tech/defence/fighter store there means the base
+    was busy this turn even when the decision log is absent.
+    """
+    races = data.rst.get(turn + 1)
+    if not races:
+        return False
+    rst = races.get(race)
+    if rst is None:
+        return False
+    nxt = next(
+        (
+            item
+            for item in rst.bases
+            if int(item.baseID) == int(base.baseID)
+            and int(item.pNum) == int(base.pNum)
+        ),
+        None,
+    )
+    if nxt is None:
+        return False
+    if _base_building(nxt):
+        return True
+    return (
+        int(nxt.Etech) > int(base.Etech)
+        or int(nxt.Htech) > int(base.Htech)
+        or int(nxt.Wtech) > int(base.Wtech)
+        or int(nxt.Ttech) > int(base.Ttech)
+        or int(nxt.defense) > int(base.defense)
+        or int(nxt.fighters) > int(base.fighters)
+    )
+
+
+def probe_base_idle_turns(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_BASE_IDLE
+    if not data.rst:
+        return _missing(spec, "no RST")
+    base_decisions = {
+        (turn, race, actor_id)
+        for turn, race, kind, actor_id, _record in _decision_rows(data)
+        if kind == "base"
+    }
+    summary_builds: dict[tuple[int, int], int] = defaultdict(int)
+    for turn, race, _kind, _actor, record in _decision_rows(data):
+        if record.get("kind") != "turn-summary":
+            continue
+        inputs = record.get("inputs") or {}
+        value = inputs.get("base_builds")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            summary_builds[(turn, race)] += int(value)
+    idle: dict[tuple[int, int], dict[int, bool]] = defaultdict(dict)
+    for turn in sorted(data.rst):
+        for race in sorted(data.rst[turn]):
+            rst = data.rst[turn][race]
+            owner = _rst_owner(rst, race)
+            for base in _own_bases(rst, race):
+                key = (owner, int(base.baseID))
+                active = (
+                    _base_building(base)
+                    or (turn, owner, int(base.baseID)) in base_decisions
+                    or summary_builds.get((turn, owner), 0) > 0
+                    or _base_active_next(data, turn, race, base)
+                )
+                idle[key][turn] = not active
+    if not idle:
+        return _missing(spec, "no own base in the saved RSTs")
+    streaks: list[dict] = []
+    for (race, base_id), flags in sorted(idle.items()):
+        length, first, last = _longest_run(flags)
+        streaks.append(
+            {
+                "race": race,
+                "base": base_id,
+                "streak": length,
+                "first_turn": first,
+                "last_turn": last,
+                "observed_turns": len(flags),
+            }
+        )
+    streaks.sort(key=lambda item: (-item["streak"], item["race"], item["base"]))
+    return ProbeResult(
+        spec.probe,
+        streaks[0]["streak"],
+        spec.unit,
+        spec.source,
+        {
+            "bases": len(streaks),
+            "max_streak": streaks[0]["streak"],
+            "top": streaks[:10],
+            "note": (
+                "a build ordered this turn shows in the next RST when the "
+                "decision log is absent"
+            ),
+        },
+    )
+
+
+def probe_colony_kit_shortfall(data: ProbeData) -> ProbeResult:
+    spec = _SPEC_COLONY_KIT
+    if not data.trn:
+        return _missing(spec, "no TRN")
+
+    events: dict[tuple[int, int], dict] = {}
+
+    def entry(turn: int, planet_id: int, race: int) -> dict:
+        event = events.get((turn, planet_id))
+        if event is None:
+            event = events[(turn, planet_id)] = {
+                "turn": turn,
+                "planet": planet_id,
+                "races": set(),
+                "clans": 0,
+                "supplies": 0,
+                "money": 0,
+                "clans_observed": False,
+                "supplies_observed": False,
+                "money_observed": False,
+                "sources": set(),
+            }
+        event["races"].add(race)
+        return event
+
+    for turn in sorted(data.trn):
+        for race in sorted(data.trn[turn]):
+            for command in data.trn[turn][race].commands:
+                if command.code == 0x08:
+                    params = command.params
+                    if len(params) < 7 or params[4] <= 0:
+                        continue
+                    planet_id = params[6]
+                    previous = _rst_planet(data, turn, race, planet_id)
+                    if previous is not None and int(previous.pNum) == race:
+                        continue  # already ours: not a new colony
+                    event = entry(turn, planet_id, race)
+                    event["clans"] += params[4]
+                    event["supplies"] += params[5]
+                    event["clans_observed"] = True
+                    event["supplies_observed"] = True
+                    event["sources"].add("0x08")
+                    continue
+                if command.code not in (0x1D, 0x1E, 0x1F):
+                    continue
+                value = command.long_param
+                if value is None:
+                    continue
+                previous = _rst_planet(data, turn, race, command.target_id)
+                if previous is None:
+                    continue
+                if int(previous.pNum) == race:
+                    continue  # an existing colony, not a kit delivery
+                event = entry(turn, command.target_id, race)
+                if command.code == 0x1D:
+                    delta = value - int(previous.colonists)
+                    if delta > 0:
+                        event["clans"] += delta
+                        event["clans_observed"] = True
+                        event["sources"].add("0x1D")
+                elif command.code == 0x1E:
+                    delta = value - int(previous.supplies)
+                    if delta > 0:
+                        event["supplies"] += delta
+                        event["supplies_observed"] = True
+                        event["sources"].add("0x1E")
+                else:
+                    event["money_observed"] = True
+                    event["money"] += max(0, value - int(previous.credits))
+                    event["sources"].add("0x1F")
+
+    deliveries: list[dict] = []
+    for event in events.values():
+        if not event["clans_observed"] or event["clans"] <= 0:
+            continue
+        clans_short = max(0, COLONY_KIT_CLANS - event["clans"])
+        supplies_short = max(0, COLONY_KIT_SUPPLIES - event["supplies"])
+        money_short = (
+            max(0, COLONY_KIT_MONEY - event["money"])
+            if event["money_observed"]
+            else None
+        )
+        shortfall = clans_short + supplies_short + (money_short or 0)
+        deliveries.append(
+            {
+                "turn": event["turn"],
+                "planet": event["planet"],
+                "races": sorted(event["races"]),
+                "sources": sorted(event["sources"]),
+                "clans": event["clans"],
+                "supplies": event["supplies"],
+                "money": event["money"] if event["money_observed"] else None,
+                "clans_short": clans_short,
+                "supplies_short": supplies_short,
+                "money_short": money_short,
+                "shortfall": shortfall,
+            }
+        )
+    if not deliveries:
+        return ProbeResult(
+            spec.probe,
+            0,
+            spec.unit,
+            spec.source,
+            {
+                "deliveries": 0,
+                "note": (
+                    "no colony-kit delivery to a planet that was not already "
+                    "ours in the saved TRNs"
+                ),
+            },
+        )
+    worst = max(deliveries, key=lambda item: item["shortfall"])
+    return ProbeResult(
+        spec.probe,
+        worst["shortfall"],
+        spec.unit,
+        spec.source,
+        {
+            "deliveries": len(deliveries),
+            "short": sum(1 for item in deliveries if item["shortfall"] > 0),
+            "max_shortfall": worst["shortfall"],
+            "worst": worst,
+            "short_clans_kt": sum(item["clans_short"] for item in deliveries),
+            "short_supplies_kt": sum(
+                item["supplies_short"] for item in deliveries
+            ),
+            "short_money_mc": sum(
+                item["money_short"] or 0 for item in deliveries
+            ),
+            "money_unobserved": sum(
+                1 for item in deliveries if item["money_short"] is None
+            ),
+            "kit": {
+                "clans": COLONY_KIT_CLANS,
+                "supplies": COLONY_KIT_SUPPLIES,
+                "money": COLONY_KIT_MONEY,
+            },
+            "samples": deliveries[:10],
+            "note": (
+                "clans and supplies are kt, money is MC; one value only "
+                "because the registry unit is kt/MC, details split it"
+            ),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
 PROBES: dict[str, Callable[[ProbeData], ProbeResult]] = {
@@ -2692,6 +3601,16 @@ PROBES: dict[str, Callable[[ProbeData], ProbeResult]] = {
     "tanker_pair_split_count": probe_tanker_pair_split_count,
     "fuel_budget_short_pct": probe_fuel_budget_short_pct,
     "blocked_without_deadline_count": probe_blocked_without_deadline_count,
+    "colony_kit_shortfall": probe_colony_kit_shortfall,
+    "tax_happiness_margin": probe_tax_happiness_margin,
+    "dp_breakpoint_waste": probe_dp_breakpoint_waste,
+    "minefield_coverage_pct": probe_minefield_coverage_pct,
+    "terraform_climate_avg": probe_terraform_climate_avg,
+    "ship_limit_refit_queue": probe_ship_limit_refit_queue,
+    "fuel_margin_violations": probe_fuel_margin_violations,
+    "loki_escort_pct": probe_loki_escort_pct,
+    "base_idle_turns": probe_base_idle_turns,
+    "planet_factories_avg": probe_planet_factories_avg,
 }
 PROBE_SPECS = SPECS
 

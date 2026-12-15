@@ -190,6 +190,34 @@ owner `tanker` сам по себе не считается, только вме
   tow, intercept, race mission, cloak, beam fuel). Миссии 0/1 при
   `warp=0` считаются hold-ом.
 
+### Пробы плейбука (`arena/analysis/strategy-sources/playbooks-v0.json`)
+
+Все 10 planned-проб стратегического реестра реализованы в `PROBES` (в
+самом `playbooks-v0.json` статус пока `planned`: реестр обновляется
+отдельно). Пробы читают только то, что реально несёт архив; где данных
+нет -- `null`/`source="missing"` с причиной в `details`, а не выдуманный 0.
+
+| Проба | Ед. | Source | Определение |
+|---|---|---|---|
+| `planet_factories_avg` | фабрики | rst | среднее число фабрик на своей планете последнего RST (сканированные чужие миры не считаются) |
+| `tax_happiness_margin` | points | rst | минимум `happiness - 30` по населённым своим планетам (колонисты и аборигены). 30 -- порог сбора налогов, 70 -- порог роста: число планет ниже него в `below_growth_threshold` |
+| `terraform_climate_avg` | degrees | rst | среднее `abs(temp - 50)` по своим планетам последнего RST; для Кристаллов дополнительно отклонение от 100 (`crystal_desert_target`, CrystalsPreferDeserts не в архиве) |
+| `dp_breakpoint_waste` | posts | rst | сумма defense posts сверх последнего брейкпоинта боевых формул PHost; вложения сверх лимита населения -- отдельно в `over_cap` |
+| `minefield_coverage_pct` | % | rst | **n/a**: минных полей нет в RST, координат планет тоже; в details -- сколько есть минзагов и ключевых планет |
+| `loki_escort_pct` | % | rst | **n/a**: в RST нет ни поля Loki, ни координат планет; в details -- Loki-корпуса, их готовность (fuel>=1, damage<80) и число ключевых планет |
+| `ship_limit_refit_queue` | ships | rst+decisions | корабли с явным признаком рефита: base `opID/op` (1=fix) или запись решения со словом refit; mission 9 -- только кандидат в details; ship limit и его доля -- в details |
+| `fuel_margin_violations` | missions | decisions+rst | число движущихся задач с `on_board+load < required` из `task.fuel_budget`; без бюджета -- fallback: движущийся корабль с fuel=0 в последнем RST |
+| `base_idle_turns` | turns | rst+decisions | максимальная серия ходов без строительства на одной базе (RST-поля базы, решения базы, turn-summary `base_builds`, следующий RST) |
+| `colony_kit_shortfall` | kt/MC | trn+rst | недостача набора 20 кланов/20 supplies/60 MC при доставке на планету, которая ещё не своя: 0x08 unload и приросты 0x1D/0x1E/0x1F; деньги считаются только при наличии 0x1F-приказа (иначе `money_unobserved`) |
+
+`dp_breakpoint_waste` считает брейкпоинты по формулам PHost
+(`Round(Sqrt(DP/2))`, `Round(Sqrt(Total/3))` cap 10,
+`Round(Sqrt(Total/4))` cap 20, `Round(Sqrt(DP))`) с half-up округлением;
+на точной границе .5 HOST может сдвинуть брейкпоинт на один post.
+`colony_kit_shortfall` складывает kt и MC в одно число только потому, что
+unit в реестре -- `kt/MC`; в `details` компоненты разделены
+(`short_clans_kt`, `short_supplies_kt`, `short_money_mc`).
+
 ## Панель
 
 По умолчанию панель измеряет текущую конфигурацию series cycle-10x50:
@@ -311,6 +339,12 @@ baseline и candidate.
   отсутствие разрыва пары или пересечения ролей.
 - RST не содержит всех внутренних счётчиков бота; host-логи есть только
   в архивах, где их сохранили.
+- `minefield_coverage_pct` и `loki_escort_pct` возвращают `null`/`missing`:
+  в RST нет минных полей и координат планет, а Loki -- устройство корпуса,
+  а не поле записи корабля. Доступное (минзаги, Loki-корпуса и их
+  готовность, число ключевых планет) лежит в `details`; для честного
+  значения нужен `XYPLAN.DAT`/shiplist или внешний
+  `own_minefield_near_path`.
 - Панель -- реальные матчи, поэтому в unit-тестах она не запускается:
   тестами покрыты разбор архивов, схемы и парные дельты на синтетике.
 - Панель не решает, принять ли патч: она даёт цифры, решение остаётся за

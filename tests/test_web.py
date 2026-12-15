@@ -1132,3 +1132,82 @@ class ClientRacesApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertFalse(victim.exists())
+
+
+@unittest.skipIf(TestClient is None, "web dependencies are not installed")
+class ViewerDatabasesApiTests(unittest.TestCase):
+    """The Tests tab: one flat list of every VPA database under a root."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="vgap_dbs_")
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name) / "archive"
+        self.root.mkdir()
+        (self.root / "REPORT.md").write_text("# round\n", encoding="utf-8")
+        first = self.root / "clientA"
+        first.mkdir()
+        (first / "VPA1.DB").write_bytes(b"db-1")
+        (first / "VPA12.DB").write_bytes(b"db-12")
+        nested = first / "nested"
+        nested.mkdir()
+        (nested / "vpa3.db").write_bytes(b"db-3")
+        second = self.root / "clientB"
+        second.mkdir()
+        (second / "VPA5.DB").write_bytes(b"db-5")
+        (second / "notes.txt").write_text("not a db", encoding="utf-8")
+        self.outside = Path(self._tmp.name) / "outside"
+        self.outside.mkdir()
+        (self.outside / "VPA9.DB").write_bytes(b"outside")
+        try:
+            (second / "VPA9.DB").symlink_to(self.outside / "VPA9.DB")
+            self.has_symlink = True
+        except OSError:  # pragma: no cover - filesystem without symlinks
+            self.has_symlink = False
+        self.client = TestClient(web_app.app)
+
+    def scan(self, **params):
+        response = self.client.get("/api/viewer/databases", params=params)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_flat_scan_parses_races_and_reports(self) -> None:
+        body = self.scan(path=str(self.root))
+        self.assertTrue(body["exists"])
+        self.assertEqual(body["path"], str(self.root.resolve()))
+        names = sorted(item["name"] for item in body["databases"])
+        expected = ["VPA1.DB", "VPA12.DB", "VPA5.DB", "vpa3.db"]
+        if self.has_symlink:
+            # A symlink leading outside the archive root is skipped.
+            self.assertNotIn("VPA9.DB", names)
+        self.assertEqual(names, expected)
+        self.assertEqual(body["count"], len(expected))
+        races = {
+            item["name"]: item["race"] for item in body["databases"]
+        }
+        self.assertEqual(races["VPA1.DB"], 1)
+        self.assertEqual(races["vpa3.db"], 3)
+        self.assertEqual(races["VPA5.DB"], 5)
+        # VPA12 is not a race of this game: 0 means "unknown".
+        self.assertEqual(races["VPA12.DB"], 0)
+        for item in body["databases"]:
+            self.assertEqual(item["report"], str(self.root / "REPORT.md"))
+            self.assertTrue(Path(item["directory"]).is_dir())
+            self.assertGreater(item["size"], 0)
+
+    def test_depth_prunes_nested_directories(self) -> None:
+        body = self.scan(path=str(self.root), max_depth=1)
+        names = {item["name"] for item in body["databases"]}
+        self.assertIn("VPA1.DB", names)
+        self.assertNotIn("vpa3.db", names)
+
+    def test_missing_root_is_an_empty_list(self) -> None:
+        body = self.scan(path=str(self.root / "nope"))
+        self.assertFalse(body["exists"])
+        self.assertEqual(body["databases"], [])
+        self.assertEqual(body["count"], 0)
+
+    def test_a_file_is_not_a_directory(self) -> None:
+        response = self.client.get(
+            "/api/viewer/databases", params={"path": str(self.root / "REPORT.md")}
+        )
+        self.assertEqual(response.status_code, 400)

@@ -96,6 +96,13 @@ export const api = {
   // Viewer
   viewerDirs: (path) =>
     request('/api/viewer/dirs' + (path ? `?path=${encodeURIComponent(path)}` : '')),
+  viewerDatabases: (path, maxDepth) => {
+    const params = new URLSearchParams();
+    if (path) params.set('path', path);
+    if (maxDepth) params.set('max_depth', String(maxDepth));
+    const query = params.toString();
+    return request('/api/viewer/databases' + (query ? `?${query}` : ''));
+  },
   viewerReport: (path, root) =>
     request(
       `/api/viewer/report?path=${encodeURIComponent(path)}` +

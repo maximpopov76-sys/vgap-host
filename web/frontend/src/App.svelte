@@ -4,6 +4,7 @@
   import HostTab from './lib/tabs/HostTab.svelte';
   import ClientTab from './lib/tabs/ClientTab.svelte';
   import ViewerTab from './lib/tabs/ViewerTab.svelte';
+  import TestsTab from './lib/tabs/TestsTab.svelte';
   import MasterTab from './lib/tabs/MasterTab.svelte';
   import MapTab from './lib/tabs/MapTab.svelte';
   import SettingsTab from './lib/tabs/SettingsTab.svelte';
@@ -12,6 +13,7 @@
     { id: 'host', label: 'Host', component: HostTab },
     { id: 'client', label: 'Client', component: ClientTab },
     { id: 'viewer', label: 'Viewer', component: ViewerTab },
+    { id: 'tests', label: 'Тесты', component: TestsTab },
     { id: 'master', label: 'New Universe Master', component: MasterTab },
     { id: 'map', label: 'Map Generator', component: MapTab },
     { id: 'settings', label: 'Settings', component: SettingsTab },
@@ -73,6 +75,8 @@
       <ClientTab />
     {:else if active === 'viewer'}
       <ViewerTab />
+    {:else if active === 'tests'}
+      <TestsTab />
     {:else if active === 'master'}
       <MasterTab />
     {:else if active === 'map'}

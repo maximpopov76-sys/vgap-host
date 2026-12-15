@@ -1649,6 +1649,96 @@ def _nested_dbs(directory: Path, root: Path, *, prefix: str) -> list[dict[str, A
     return found
 
 
+#: Default depth of the Tests tab scan (the root itself is depth 0).
+DB_SCAN_DEPTH = 4
+
+#: ``VPA<N>.DB`` -- the race is the number in the name.
+_VPA_DB_RE = re.compile(r"^VPA(\d{1,3})\.DB$", re.IGNORECASE)
+
+
+def _race_from_db_name(name: str) -> int:
+    """Race encoded in a ``VPA<N>.DB`` name (0 when unknown/out of range)."""
+    match = _VPA_DB_RE.match(name)
+    if not match:
+        return 0
+    race = int(match.group(1))
+    return race if 1 <= race <= F.MAX_RACE_NUMBER else 0
+
+
+def _scan_databases(root: Path, max_depth: int) -> list[dict[str, Any]]:
+    """Every ``VPA*.DB`` under *root* as one flat, sorted list.
+
+    Symlinks that lead outside *root* are skipped (the archive is read-only
+    viewing) and a directory that cannot be read is simply skipped.  Each
+    entry carries the race parsed from the name, the size/mtime and the
+    nearest ``REPORT.md`` up to *root*.
+    """
+    found: list[dict[str, Any]] = []
+    base_depth = len(root.parts)
+    try:
+        walker = os.walk(root, followlinks=False)
+        for dirpath, dirnames, filenames in walker:
+            current = Path(dirpath)
+            depth = len(current.parts) - base_depth
+            if depth >= max_depth:
+                dirnames[:] = []
+            dirnames.sort(key=str.lower)
+            for name in sorted(filenames, key=str.lower):
+                if not _VPA_DB_RE.match(name):
+                    continue
+                try:
+                    resolved = (current / name).resolve()
+                    if not _within(resolved, root) or not resolved.is_file():
+                        continue
+                    stat = resolved.stat()
+                except OSError:
+                    continue
+                report = _find_report(resolved, root)
+                found.append(
+                    {
+                        "name": name,
+                        "path": str(resolved),
+                        "directory": str(current.resolve()),
+                        "size": stat.st_size,
+                        "mtime": int(stat.st_mtime),
+                        "race": _race_from_db_name(name),
+                        "report": str(report) if report else None,
+                    }
+                )
+    except OSError:  # pragma: no cover - unreadable root
+        pass
+    found.sort(key=lambda item: (item["path"].lower(), item["name"].lower()))
+    return found
+
+
+@app.get("/api/viewer/databases")
+def viewer_databases(
+    path: str | None = Query(None),
+    max_depth: int = Query(DB_SCAN_DEPTH, ge=1, le=12),
+) -> dict[str, Any]:
+    """Flat list of every VPA database under an archive root.
+
+    The Tests tab uses this to show all available ``VPA*.DB`` at once with
+    the race parsed from the name and the buttons that open the report or
+    launch VPA.  A missing directory is an empty list, not an error.
+    """
+    root = _viewer_path(path) if path else _viewer_default_root()
+    payload: dict[str, Any] = {
+        "path": str(root),
+        "exists": root.is_dir(),
+        "max_depth": max_depth,
+        "databases": [],
+        "count": 0,
+    }
+    if not root.exists():
+        return payload
+    if not root.is_dir():
+        raise HTTPException(status_code=400, detail=f"Это не каталог: {root}")
+    databases = _scan_databases(root, max_depth)
+    payload["databases"] = databases
+    payload["count"] = len(databases)
+    return payload
+
 
 @app.get("/api/viewer/report")
 def viewer_report(

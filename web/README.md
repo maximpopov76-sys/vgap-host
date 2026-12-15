@@ -86,6 +86,7 @@ Production-режим: после `npm run build` FastAPI раздаёт
 | Метод | Путь | Назначение |
 |---|---|---|
 | GET | `/api/viewer/dirs?path=` | один уровень архива: каталоги и `*.db`; без `path` — корень клиентов |
+| GET | `/api/viewer/databases?path=&max_depth=` | плоский список всех `VPA*.DB` под корнем (вкладка «Тесты»): имя, каталог, размер, раса из имени, ближайший `REPORT.md` |
 | GET | `/api/viewer/report?path=&root=` | таблица «Scores by race» из `REPORT.md` рядом с базой или выше до `root` |
 | GET | `/api/viewer/logs?path=&race=` | кандидаты логов оркестратора/бота для игры и расы |
 | GET | `/api/viewer/log?path=` | прочитать выбранный лог (текст, до 512 КиБ) |

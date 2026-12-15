@@ -28,9 +28,11 @@ rules fire and which effects they would emit.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from . import military, strategy
+from . import hull_roles, military, strategy
+from .expansion import SHIP_CARGO_COLONISTS, SHIP_CARGO_SUPPLIES
 from .model import Base, Planet, RstFile, Ship, Target
 from .playbook import PlaybookBundle
 from .strategy import METRICS, StrategyState, expression_metrics
@@ -61,20 +63,6 @@ STATIC_MISSING: dict[str, str] = {
         "Engine Shield Bonus is a match setting, not RST data; pass "
         "FeatureContext.esb"
     ),
-    "fleet_colony_freighter_count": (
-        "military.classify_ship has no colony-freighter role; it needs a "
-        "HULLFUNC/hull classifier"
-    ),
-    "fleet_supply_freighter_count": (
-        "military.classify_ship has no supply-freighter role"
-    ),
-    "fleet_tanker_count": (
-        "there is no tanker role in the RST classifier (hull_roles has one "
-        "but needs a loaded HullProfile)"
-    ),
-    "role_colony_freighter": "no colony-freighter role in classify_ship",
-    "role_supply_freighter": "no supply-freighter role in classify_ship",
-    "role_tanker": "no tanker role in classify_ship",
     "base_idle_turns": (
         "the RST has no base history; pass FeatureContext.base_idle_turns "
         "from the decision log or the state book"
@@ -84,6 +72,37 @@ STATIC_MISSING: dict[str, str] = {
         "FeatureContext.own_minefield_near_path from TRN/decision state"
     ),
 }
+
+#: Cargo codes used by the planners for colonists and supplies.  A task may
+#: carry ship-cargo codes in ``load`` (0x0B..0x12), planet-cargo codes in
+#: ``planet_load`` (0x19..0x1F), or the short names of ``unload``
+#: (``"T"``/``"D"``/``"M"``/``"Col"``/``"S"``).
+PLANET_CARGO_COLONISTS = military.PLANET_CARGO_COLONISTS
+PLANET_CARGO_SUPPLIES = military.PLANET_CARGO_SUPPLIES
+
+#: ``unload``/``load`` text keys that mean colonists or supplies.
+CARGO_TEXT_KEYS: dict[str, str] = {
+    "col": "colonists",
+    "colonist": "colonists",
+    "colonists": "colonists",
+    "c": "colonists",
+    "s": "supplies",
+    "sup": "supplies",
+    "supply": "supplies",
+    "supplies": "supplies",
+    "f": "fuel",
+    "fuel": "fuel",
+}
+
+#: The cargo types that classify a freighter's current run.
+CARGO_COLONISTS = "colonists"
+CARGO_SUPPLIES = "supplies"
+CARGO_FUEL = "fuel"
+
+#: Task roles/owners that name a colonisation or supply run.
+COLONY_ROLE_WORDS = ("colon",)
+SUPPLY_ROLE_WORDS = ("supply",)
+TANKER_ROLE_WORDS = ("tanker",)
 
 #: Object-scope features grouped by the prefix of their name.
 OBJECT_PREFIXES = ("planet_", "role_", "target_", "ship_")
@@ -163,6 +182,10 @@ class FeatureContext:
     base_idle_turns: Any = None
     #: ``bool``, or a ``ship id -> bool`` mapping.
     own_minefield_near_path: Any = None
+    #: Optional :class:`vgap_bot.hull_roles.HullProfile`.  Without it the
+    #: provider uses the profile already loaded this turn when it belongs to
+    #: the same RST directory, else it loads the game's ship list once.
+    hull_profile: Any = None
 
     def __post_init__(self) -> None:
         if self.world is not None and self.rst is None:
@@ -196,6 +219,8 @@ class FeatureProvider:
         self._metrics: dict[str, Any] | None = None
         self._roles: list[military.ShipRole] | None = None
         self._tasks: dict[int, Any] | None = None
+        self._hull_profile: Any = _UNSET
+        self._role_flags: dict[int, dict[str, bool]] = {}
 
     # -- registries ------------------------------------------------------
     @property
@@ -356,6 +381,53 @@ class FeatureProvider:
 
     def task_for(self, ship_id: int):
         return self._task_map().get(ship_id)
+
+    # -- hull profile ----------------------------------------------------
+    def _profile(self):
+        """The ship-list profile of this context, loaded at most once.
+
+        ``FeatureContext.hull_profile`` wins; otherwise the profile the
+        planners already loaded this turn is reused only when it describes
+        the same RST directory (a stale global from another game must not
+        leak in).  The last resort is :func:`hull_roles.try_load_profile`,
+        which reads the cache next to the RST or analyses the ship list.
+        """
+        if self._hull_profile is _UNSET:
+            self._hull_profile = self._load_profile()
+        return self._hull_profile
+
+    def _load_profile(self):
+        explicit = self.context.hull_profile
+        if explicit is not None:
+            return explicit
+        current = hull_roles.current_profile()
+        rst = self._rst()
+        if (
+            current is not None
+            and rst is not None
+            and getattr(rst, "path", None) is not None
+        ):
+            source = getattr(current, "source", None)
+            try:
+                if source is not None and Path(source).resolve() == (
+                    Path(rst.path).parent.resolve()
+                ):
+                    return current
+            except OSError:
+                pass
+        source = rst if rst is not None else self._world_or_none()
+        if source is None:
+            return None
+        return hull_roles.try_load_profile(source)
+
+    def _hull_roles(self, hull_id: int) -> dict[str, float]:
+        profile = self._profile()
+        if profile is None:
+            return {}
+        try:
+            return profile.roles(hull_id, race=self.race or 0)
+        except (KeyError, TypeError, ValueError):
+            return {}
 
     # -- object iteration ------------------------------------------------
     def objects(self, kind: str) -> tuple[FeatureObject, ...]:
@@ -629,6 +701,26 @@ class FeatureProvider:
     def _feature_fleet_terraform_count(self) -> int:
         return self._fleet_count(lambda role: role.terraforms)
 
+    def _fleet_role_count(self, feature: str) -> int:
+        """Owned ships whose ``role_*`` feature is true (same rule)."""
+        world = self._world_or_none()
+        if world is None:
+            raise FeatureUnavailable(feature, "no World in the context")
+        return sum(
+            1
+            for entry in world.owned_ships
+            if self._role_flags_for(entry.ship)[feature]
+        )
+
+    def _feature_fleet_colony_freighter_count(self) -> int:
+        return self._fleet_role_count("role_colony_freighter")
+
+    def _feature_fleet_supply_freighter_count(self) -> int:
+        return self._fleet_role_count("role_supply_freighter")
+
+    def _feature_fleet_tanker_count(self) -> int:
+        return self._fleet_role_count("role_tanker")
+
     def _feature_fleet_dry_count(self) -> int:
         world = self._world_or_none()
         if world is None:
@@ -879,6 +971,133 @@ class FeatureProvider:
             name, STATIC_MISSING.get(name, "not a planet feature")
         )
 
+    # -- ship roles ------------------------------------------------------
+    def _role_flags_for(self, ship: Ship) -> dict[str, bool]:
+        """Current colony/supply/tanker role of one ship (multi-role).
+
+        The flags are the single source of both the ship-scoped features and
+        the fleet counters, so ``role_X`` is true exactly when the matching
+        ``fleet_X_count`` counts the ship.
+        """
+        cached = self._role_flags.get(ship.ID)
+        if cached is None:
+            cached = self._classify_roles(ship, self.task_for(ship.ID))
+            self._role_flags[ship.ID] = cached
+        return cached
+
+    @staticmethod
+    def _role_text(task) -> str:
+        return " ".join(
+            str(getattr(task, name, "") or "")
+            for name in ("role", "assigned_role", "owner")
+        ).lower()
+
+    @staticmethod
+    def _cargo_types(mapping: Any) -> frozenset[str]:
+        """Cargo kinds a ``load``/``planet_load``/``unload`` mapping names."""
+        if not isinstance(mapping, Mapping):
+            return frozenset()
+        found: set[str] = set()
+        for key, value in mapping.items():
+            try:
+                amount = int(value)
+            except (TypeError, ValueError):
+                amount = 1 if value else 0
+            if amount <= 0:
+                continue
+            if isinstance(key, str):
+                kind = CARGO_TEXT_KEYS.get(key.strip().lower())
+            else:
+                try:
+                    code = int(key)
+                except (TypeError, ValueError):
+                    continue
+                if code in (SHIP_CARGO_COLONISTS, PLANET_CARGO_COLONISTS):
+                    kind = CARGO_COLONISTS
+                elif code in (SHIP_CARGO_SUPPLIES, PLANET_CARGO_SUPPLIES):
+                    kind = CARGO_SUPPLIES
+                elif code == 0x0B:  # expansion.SHIP_CARGO_FUEL
+                    kind = CARGO_FUEL
+                else:
+                    kind = None
+            if kind is not None:
+                found.add(kind)
+        return frozenset(found)
+
+    def _classify_roles(self, ship: Ship, task: Any) -> dict[str, bool]:
+        cargo: set[str] = set()
+        text = ""
+        mission = 0
+        if task is not None:
+            for name in ("load", "planet_load", "unload"):
+                cargo |= self._cargo_types(getattr(task, name, None))
+            text = self._role_text(task)
+            mission = int(getattr(task, "mission", 0) or 0)
+        role = military.classify_ship(ship)
+        cargo_hull = role.role in ("freighter", "transport") or role.cargo > 0
+        # A task's explicit cargo codes are decisive.  Without one, colonists
+        # on board are unambiguous, while supplies only classify a cargo hull
+        # (a warship may carry supplies for its own base).
+        colonists = (
+            CARGO_COLONISTS in cargo
+            or ship.col > 0
+            or mission == military.MISSION_COLONIZE
+            or any(word in text for word in COLONY_ROLE_WORDS)
+        )
+        supplies = (
+            CARGO_SUPPLIES in cargo
+            or (cargo_hull and ship.eleS > 0)
+            or any(word in text for word in SUPPLY_ROLE_WORDS)
+        )
+        return {
+            "role_colony_freighter": colonists,
+            "role_supply_freighter": supplies,
+            "role_tanker": self._is_tanker(ship, task, role),
+        }
+
+    def _is_tanker(
+        self, ship: Ship, task: Any, role: military.ShipRole
+    ) -> bool:
+        """Fuel-transfer duty, or a dedicated fuel-carrier hull.
+
+        Task evidence is authoritative: a giver/tug half of a tanker pair, an
+        explicit ``fuel_give``, or a tanker-owned task that is not the dry
+        receiver.  Without such a task only an unarmed cargo hull whose fuel
+        tank dominates its hold and the profile's transport/colonizer scores
+        counts as a tanker -- the profile's ``tanker`` score alone is a
+        relative rank (nearly every hull passes ``ROLE_MIN_SCORE``), so it is
+        a confirmation, never the whole decision.
+        """
+        tank = military.fuel_tank(ship)
+        if task is not None:
+            pair = str(getattr(task, "pair_role", "") or "").lower()
+            text = self._role_text(task)
+            if pair in ("giver", "tug"):
+                return True
+            if getattr(task, "fuel_give", None) is not None:
+                return True
+            if (
+                any(word in text for word in TANKER_ROLE_WORDS)
+                and pair != "receiver"
+                and tank >= military.TANKER_MIN_TANK
+            ):
+                return True
+        if tank < military.TANKER_MIN_TANK:
+            return False
+        if role.role not in ("freighter", "transport"):
+            return False
+        if role.cargo >= tank:
+            return False
+        scores = self._hull_roles(ship.hull)
+        if not scores:
+            return False
+        tanker = scores.get("tanker", 0.0)
+        return (
+            tanker >= hull_roles.ROLE_MIN_SCORE
+            and tanker >= scores.get("transport", 0.0)
+            and tanker >= scores.get("colonizer", 0.0)
+        )
+
     # -- ship features --------------------------------------------------
     def _ship_feature(
         self, name: str, ship: Ship, obj: FeatureObject
@@ -913,7 +1132,7 @@ class FeatureProvider:
             "role_supply_freighter",
             "role_tanker",
         ):
-            raise FeatureUnavailable(name, STATIC_MISSING[name])
+            return self._role_flags_for(ship)[name]
         raise FeatureUnavailable(
             name, STATIC_MISSING.get(name, "not a ship feature")
         )

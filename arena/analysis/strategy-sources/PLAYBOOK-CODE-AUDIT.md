@@ -236,17 +236,15 @@ API:
 
 Покрытие 51 extended-фичи:
 
-- **41 вычисляется** из `World`/`RstFile`/`StrategyState`/`ShipTask`:
-  фаза/раса, лимит и состав флота, топливо, свободные цели, роли,
+- **47 вычисляется** из `World`/`RstFile`/`StrategyState`/`ShipTask`:
+  фаза/раса, лимит и состав флота, топливо, свободные цели, роли (включая
+  6 ролевых фич Stage 3D-1: colony/supply/tanker — см. §9.6),
   `ship_cargo_capacity`, 11 `planet_*`, 2 `target_*`, 2 `empire_*`,
   `enemy_carrier_detected`, `doctrine_is_offensive`;
 - **4 принимаются явно** из контекста, потому что их нет в RST:
   `host_is_phost`, `esb`, `base_idle_turns`, `own_minefield_near_path`;
-- **6 отсутствуют** и честно помечены missing с причиной:
-  `fleet_colony_freighter_count`, `fleet_supply_freighter_count`,
-  `fleet_tanker_count`, `role_colony_freighter`, `role_supply_freighter`,
-  `role_tanker` (в `classify_ship` нет таких ролей; нужен
-  HULLFUNC/`HullProfile`).
+- статических missing больше нет: §2.4-пункты про роли закрыты в Stage
+  3D-1 (§9.6), остальные 4 внешних значения перечислены выше.
 
 Без внешнего контекста недоступны ровно 10 фич из §2.4. Значения не
 выдумываются: `planet_owned` = владелец совпадает с нашим игроком,
@@ -417,3 +415,70 @@ API:
 прочие внешние значения CLI пока не передаёт (только через
 `PlayerBot(playbook_context=...)`/env). Следующий шаг: golden-фикстуры
 (early-Fed + general mid) и shadow-прогон в арене, затем enforce.
+
+### 9.6 Stage 3D-1: ролевые features (colony/supply/tanker)
+
+Дата: 2026-12-15. Файлы: `vgap_bot/playbook_features.py`,
+`tests/test_playbook_features.py`, этот документ. Матчи не запускались.
+
+**Что сделано.** 6 фич (`fleet_colony_freighter_count`,
+`fleet_supply_freighter_count`, `fleet_tanker_count`,
+`role_colony_freighter`, `role_supply_freighter`, `role_tanker`) больше не
+в `STATIC_MISSING`. Корабельные фичи считает один классификатор
+`_classify_roles`, а `fleet_*_count` суммирует ровно его результат по
+`World.owned_ships`, поэтому `role_X(ship) == true` всегда означает, что
+`fleet_X_count` учитывает этот корабль (проверено тестом).
+
+**Правила классификации** (мультироль: один корабль может быть colony и
+supply одновременно):
+
+- `role_colony_freighter` — истина, если есть любой из признаков:
+  колонисты в грузе задачи (`load[0x10]`, `planet_load[0x1D]`,
+  `unload["Col"]`, целое значение > 0), `Ship.col > 0`, миссия
+  `MISSION_COLONIZE` (6), или `colon` в `task.role`/`assigned_role`/`owner`
+  (например `colonizer`).
+- `role_supply_freighter` — истина, если есть любой из признаков:
+  supplies в грузе задачи (`load[0x0F]`, `planet_load[0x1E]`,
+  `unload["S"]`), `Ship.eleS > 0` у грузового корпуса
+  (`classify_ship().role` freighter/transport), или `supply` в тексте роли.
+- `role_tanker` — истина, если задача говорит о топливной работе:
+  `pair_role` = `giver`/`tug`, задан `fuel_give`, или `tanker` в
+  роли/владельце при `pair_role != receiver` и баке >=
+  `military.TANKER_MIN_TANK`. `receiver` с `fuel_target` танкером **не**
+  считается (он получатель). Без такой задачи остаётся hull-fallback:
+  бак >= `TANKER_MIN_TANK`, грузовой корпус, трюм меньше бака
+  (`cargo < fuel_tank`) и `HullProfile.roles` даёт `tanker >= ROLE_MIN_SCORE`
+  и `tanker >= transport/colonizer`.
+- Корабль без задачи и без груза не находится ни в одной из трёх ролей:
+  это точное `false` для текущей роли, а не догадка. `FeatureUnavailable`
+  остаётся для честно недоступного контекста: нет `World` для счётчиков,
+  нет ship-объекта/записи корабля, фича на чужом scope.
+
+**HullProfile.** Добавлено необязательное `FeatureContext.hull_profile`.
+Провайдер берёт его, иначе переиспользует `hull_roles.current_profile()`
+только если `profile.source` совпадает с каталогом RST (чужой глобальный
+профиль не протекает), иначе один раз вызывает
+`hull_roles.try_load_profile(rst/world)`; результат кэшируется на
+провайдере. Профиль сам по себе не решает роль: его `tanker`-score --
+относительный ранг, и на реальном `G1` почти каждый корпус проходит
+`ROLE_MIN_SCORE` (Hansa 0.855, Merlin 0.889 при `transport` 0.913/0.83),
+поэтому он используется только как подтверждение hull-fallback.
+
+**Что осталось missing (4):** `host_is_phost`, `esb`, `base_idle_turns`,
+`own_minefield_near_path` — это внешние значения матча/decision log,
+передаются через `FeatureContext`.
+
+**Влияние на shadow unresolved** (`s6004-t50-self-r1-11-std`, раса 1,
+ходы 1–5): до изменения 8–12 unresolved-правил на ход, из них 5–6 из-за
+этих фич; после — 4–7 правил и ни одного из-за ролевых фич. Остались
+`esb` (OV-FED-01, PB-FED-MIL-005), `host_is_phost` (OV-GEN-01),
+`base_idle_turns` (PB-GEN-ECO-005), `own_minefield_near_path`
+(PB-FED-MIL-011) и `target_is_planet/target_has_fuel` у
+PB-GEN-LOG-001/002 (контакт-цель без записи в RST). TRN всех 5 ходов
+побайтно совпадают с прогоном до изменения (sha256), shadow остаётся
+shadow.
+
+**Проверки:** `tests.test_playbook_features` 30 OK (было 20),
+`tests.test_playbook_features tests.test_rule_engine
+tests.test_playbook_shadow` = 77 OK, `ruff check` изменённых файлов
+чистый.

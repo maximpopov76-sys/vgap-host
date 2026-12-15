@@ -9,8 +9,9 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from vgap_bot import military
-from vgap_bot.model import RstFile
+from vgap_bot import hull_roles, military
+from vgap_bot.expansion import SHIP_CARGO_COLONISTS, SHIP_CARGO_SUPPLIES
+from vgap_bot.model import RstFile, Ship
 from vgap_bot.playbook import load_playbooks
 from vgap_bot.playbook_features import (
     CORE_FEATURES,
@@ -60,16 +61,19 @@ class FeatureProviderRealRstTest(unittest.TestCase):
 
     def test_static_missing_features_are_reported(self) -> None:
         snapshot = self.provider.snapshot()
+        for name in ("esb", "host_is_phost"):
+            self.assertIn(name, snapshot["missing"])
+        self.assertIn("match setting", snapshot["missing"]["esb"])
+        self.assertIn("host type", snapshot["missing"]["host_is_phost"])
+        # The six role features are no longer static gaps.
         for name in (
-            "esb",
-            "host_is_phost",
             "fleet_colony_freighter_count",
             "fleet_supply_freighter_count",
             "fleet_tanker_count",
         ):
-            self.assertIn(name, snapshot["missing"])
-        self.assertIn("match setting", snapshot["missing"]["esb"])
-        self.assertIn("host type", snapshot["missing"]["host_is_phost"])
+            self.assertIn(name, snapshot["values"])
+            self.assertNotIn(name, snapshot["missing"])
+            self.assertNotIn(name, STATIC_MISSING)
 
     def test_object_scope_missing_features_have_reasons(self) -> None:
         planet = next(
@@ -91,15 +95,16 @@ class FeatureProviderRealRstTest(unittest.TestCase):
             )
         ship = self.provider.objects("ship")[0]
         ship_missing = self.provider.snapshot(ship)["missing"]
+        self.assertIn("own_minefield_near_path", ship_missing)
         for name in (
-            "own_minefield_near_path",
             "role_colony_freighter",
             "role_supply_freighter",
             "role_tanker",
         ):
-            self.assertIn(name, ship_missing)
-        # The ten v0 gaps are exactly the statically documented ones.
-        self.assertEqual(len(STATIC_MISSING), 10)
+            self.assertNotIn(name, ship_missing)
+            self.assertNotIn(name, STATIC_MISSING)
+        # The v0 gaps left are exactly the statically documented ones.
+        self.assertEqual(len(STATIC_MISSING), 4)
 
     def test_planet_object_features(self) -> None:
         planet = self.world.owned_planets[0]
@@ -368,6 +373,190 @@ class FeatureProviderOverridesTest(unittest.TestCase):
                 provider.resolve("target_is_planet", obj),
                 target.hull == 0,
             )
+
+
+class FeatureProviderRoleTest(unittest.TestCase):
+    """Colony/supply/tanker roles from tasks, cargo and the hull profile."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.bundle = load_playbooks(PLAYBOOKS)
+        # Built from the game's own ship list, never written to the cache.
+        cls.profile = hull_roles.load_profile(G1, use_cache=False)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        hull_roles.use_profile(None)
+
+    def _world(self, ships):
+        rst = RstFile()
+        rst.general.player = 1
+        rst.general.turn = 5
+        rst.ships = list(ships)
+        return World.from_rst(rst)
+
+    def _provider(self, ships, tasks=()):
+        return FeatureProvider(
+            self.bundle,
+            FeatureContext(
+                world=self._world(ships),
+                hull_profile=self.profile,
+                tasks=list(tasks),
+            ),
+        )
+
+    @staticmethod
+    def _task(ship_id: int, **values):
+        base = dict(
+            ship_id=ship_id,
+            role="freighter",
+            mission=military.MISSION_EXPLORE,
+            waypoint=None,
+            target_id=0,
+            enemy=0,
+            speed=0,
+            reason="unit test",
+        )
+        base.update(values)
+        return military.ShipTask(**base)
+
+    def test_fuel_carrier_hull_is_a_tanker(self) -> None:
+        # Hull 14 is the Neutronic Fuel Carrier in the standard list: big
+        # tank, tiny hold, no weapons.
+        provider = self._provider([Ship(ID=1, pNum=1, hull=14)])
+        obj = FeatureObject("ship", 1)
+        self.assertTrue(provider.resolve("role_tanker", obj))
+        self.assertEqual(provider.resolve("fleet_tanker_count"), 1)
+
+    def test_tanker_pair_giver_is_a_tanker_but_receiver_is_not(self) -> None:
+        ships = [Ship(ID=1, pNum=1, hull=17), Ship(ID=2, pNum=1, hull=17)]
+        tasks = [
+            self._task(1, pair_role="giver", fuel_give=10),
+            self._task(2, pair_role="receiver", fuel_target=10),
+        ]
+        provider = self._provider(ships, tasks)
+        self.assertTrue(
+            provider.resolve("role_tanker", FeatureObject("ship", 1))
+        )
+        self.assertFalse(
+            provider.resolve("role_tanker", FeatureObject("ship", 2))
+        )
+        self.assertEqual(provider.resolve("fleet_tanker_count"), 1)
+
+    def test_colony_freighter_from_task_cargo(self) -> None:
+        ship = Ship(ID=1, pNum=1, hull=17)
+        provider = self._provider(
+            [ship], [self._task(1, load={SHIP_CARGO_COLONISTS: 10})]
+        )
+        obj = FeatureObject("ship", 1)
+        self.assertTrue(provider.resolve("role_colony_freighter", obj))
+        self.assertFalse(provider.resolve("role_supply_freighter", obj))
+        self.assertEqual(provider.resolve("fleet_colony_freighter_count"), 1)
+        self.assertEqual(provider.resolve("fleet_supply_freighter_count"), 0)
+
+    def test_supply_freighter_from_every_cargo_slot(self) -> None:
+        ship = Ship(ID=1, pNum=1, hull=17)
+        cases = (
+            {"load": {SHIP_CARGO_SUPPLIES: 5}},
+            {"planet_load": {military.PLANET_CARGO_SUPPLIES: 5}},
+            {"unload": {"S": 2}},
+        )
+        for values in cases:
+            provider = self._provider([ship], [self._task(1, **values)])
+            obj = FeatureObject("ship", 1)
+            self.assertTrue(
+                provider.resolve("role_supply_freighter", obj), values
+            )
+            self.assertFalse(
+                provider.resolve("role_colony_freighter", obj), values
+            )
+            self.assertEqual(
+                provider.resolve("fleet_supply_freighter_count"), 1
+            )
+
+    def test_a_run_can_be_both_colony_and_supply(self) -> None:
+        ship = Ship(ID=1, pNum=1, hull=17)
+        provider = self._provider(
+            [ship],
+            [
+                self._task(
+                    1,
+                    load={SHIP_CARGO_COLONISTS: 3, SHIP_CARGO_SUPPLIES: 4},
+                    unload={"Col": 1},
+                )
+            ],
+        )
+        obj = FeatureObject("ship", 1)
+        self.assertTrue(provider.resolve("role_colony_freighter", obj))
+        self.assertTrue(provider.resolve("role_supply_freighter", obj))
+
+    def test_on_board_cargo_classifies_without_a_task(self) -> None:
+        ships = [
+            Ship(ID=1, pNum=1, hull=17, col=100),
+            Ship(ID=2, pNum=1, hull=17, eleS=50),
+            Ship(ID=3, pNum=1, hull=17),
+        ]
+        provider = self._provider(ships)
+        self.assertTrue(
+            provider.resolve("role_colony_freighter", FeatureObject("ship", 1))
+        )
+        self.assertTrue(
+            provider.resolve("role_supply_freighter", FeatureObject("ship", 2))
+        )
+        # An empty freighter is not in either cargo role: exact False.
+        self.assertFalse(
+            provider.resolve("role_colony_freighter", FeatureObject("ship", 3))
+        )
+        self.assertFalse(
+            provider.resolve("role_supply_freighter", FeatureObject("ship", 3))
+        )
+
+    def test_counts_agree_with_ship_features(self) -> None:
+        ships = [
+            Ship(ID=1, pNum=1, hull=14),
+            Ship(ID=2, pNum=1, hull=17),
+            Ship(ID=3, pNum=1, hull=17),
+        ]
+        tasks = [
+            self._task(2, load={SHIP_CARGO_COLONISTS: 1}),
+            self._task(3, load={SHIP_CARGO_SUPPLIES: 1}),
+        ]
+        provider = self._provider(ships, tasks)
+        objects = provider.objects("ship")
+        for feature, count_name in (
+            ("role_colony_freighter", "fleet_colony_freighter_count"),
+            ("role_supply_freighter", "fleet_supply_freighter_count"),
+            ("role_tanker", "fleet_tanker_count"),
+        ):
+            expected = sum(
+                1 for obj in objects if provider.resolve(feature, obj)
+            )
+            self.assertEqual(provider.resolve(count_name), expected, feature)
+
+    def test_counts_need_a_world(self) -> None:
+        provider = FeatureProvider(self.bundle, FeatureContext())
+        with self.assertRaises(FeatureUnavailable) as caught:
+            provider.resolve("fleet_tanker_count")
+        self.assertIn("no World", caught.exception.reason)
+
+    def test_roles_need_a_ship_object(self) -> None:
+        provider = self._provider([Ship(ID=1, pNum=1, hull=17)])
+        with self.assertRaises(FeatureUnavailable):
+            provider.resolve("role_tanker", FeatureObject("planet", 1))
+        with self.assertRaises(FeatureUnavailable):
+            provider.resolve("role_tanker", FeatureObject("ship", 999))
+
+    def test_determinism(self) -> None:
+        ships = [Ship(ID=1, pNum=1, hull=14), Ship(ID=2, pNum=1, hull=17)]
+        tasks = [self._task(2, pair_role="giver", fuel_give=3)]
+        first = self._provider(ships, tasks)
+        second = self._provider(ships, tasks)
+        obj = FeatureObject("ship", 2)
+        self.assertEqual(first.snapshot(obj), second.snapshot(obj))
+        self.assertEqual(
+            first.resolve("fleet_tanker_count"),
+            second.resolve("fleet_tanker_count"),
+        )
 
 
 if __name__ == "__main__":

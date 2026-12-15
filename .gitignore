@@ -50,3 +50,7 @@ KEYS/
 VPA/
 VPAHELP.INI
 VPAHELP.BAK
+
+# Private game archives / ratings / JEV cache (never publish raw VPA DBs)
+data/
+bots/research/jev/cache/

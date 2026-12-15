@@ -105,11 +105,16 @@ def _play(
     allies: frozenset[int] = frozenset(),
     decisions_dir: Path | None = Path("bot-logs"),
     intent_mode: str | None = None,
+    playbook_mode: str | None = None,
+    playbook_bundle: Path | None = None,
 ) -> int:
     _apply_intent_mode(intent_mode)
     settings = MilitarySettings(build_ships=build_ships, allies=allies)
     trn = PlayerBot(
-        military_settings=settings, decisions_dir=decisions_dir
+        military_settings=settings,
+        decisions_dir=decisions_dir,
+        playbook_mode=playbook_mode,
+        playbook_bundle=playbook_bundle,
     ).play_file(rst_path, trn_path, fizz_path=fizz)
     print(
         f"played {rst_path} -> {trn_path}: player {trn.header.player}, "
@@ -173,6 +178,25 @@ def build_parser() -> argparse.ArgumentParser:
             "ledger reconcile the final tasks; the flag wins over the env"
         ),
     )
+    play.add_argument(
+        "--playbook-mode",
+        choices=("off", "shadow"),
+        default=None,
+        help=(
+            "StrategyPlaybook rollout mode (default: $VGAP_PLAYBOOK_MODE "
+            "or off): shadow logs what the rules would do without changing "
+            "any order; the flag wins over the env"
+        ),
+    )
+    play.add_argument(
+        "--playbook-bundle",
+        type=Path,
+        default=None,
+        help=(
+            "playbook corpus for shadow mode (default: $VGAP_PLAYBOOK_BUNDLE "
+            "or the repository playbooks-v0.json)"
+        ),
+    )
     return parser
 
 
@@ -196,6 +220,8 @@ def main(argv: list[str] | None = None) -> int:
             allies=args.allies,
             decisions_dir=args.decisions_dir if args.decisions else None,
             intent_mode=args.intent_mode,
+            playbook_mode=args.playbook_mode,
+            playbook_bundle=args.playbook_bundle,
         )
     raise SystemExit(f"unknown command: {args.command}")
 

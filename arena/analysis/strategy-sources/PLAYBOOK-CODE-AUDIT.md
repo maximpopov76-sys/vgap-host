@@ -355,3 +355,65 @@ python -m vgap_bot.rule_engine --bundle ... --turn 5 --race 1 --phase early \
 5. После сверки shadow-лога с пробами — enforce-гейт: применять
    policy targets к `EconomySettings`/`MilitarySettings` и actions к
    планировщикам.
+
+### 9.5 Stage 3C: shadow-подключение к `PlayerBot`
+
+Дата: 2026-12-15. Файлы: `vgap_bot/playbook_shadow.py` (новый),
+минимальные изменения `vgap_bot/player.py`/`vgap_bot/cli.py`, тесты
+`tests/test_playbook_shadow.py`. Приказы не меняются, `off` — поведение по
+умолчанию без каких-либо побочных эффектов.
+
+API:
+
+- `PlayerBot(..., playbook_mode=None, playbook_bundle=None,
+  playbook_context=None)`;
+- режим: аргумент > `VGAP_PLAYBOOK_MODE` > `off`, неизвестное значение =
+  `off` (как `_intent_mode`), допустимы `off|shadow` (enforce позже);
+- bundle: аргумент > `VGAP_PLAYBOOK_BUNDLE` > repo default
+  `arena/analysis/strategy-sources/playbooks-v0.json`;
+- `playbook_context` передаёт внешние значения `FeatureContext`
+  (`host_is_phost`, `esb`, `base_idle_turns`, `own_minefield_near_path`,
+  `overrides`, ...);
+- CLI: `python -m vgap_bot play ... --playbook-mode off|shadow
+  --playbook-bundle PATH` (флаги по умолчанию `None`, env не перетирают).
+- `playbook_shadow.resolve_mode/resolve_bundle/normalize_mode/state_path`,
+  `run_shadow(turn, ...) -> dict | None` (ленивые импорты; при `off` тяжёлые
+  модули не загружаются).
+
+Что делает shadow:
+
+1. строит `FeatureContext` из реального хода (`World`, `RstFile`,
+   `StrategyState`, `military.tasks`, turn/race) + внешние значения;
+2. загружает и валидирует `PlaybookBundle` (L0–L3), гоняет
+   `RuleEngine.step` с `RuleEngineState` между ходами; state book лежит
+   рядом с RST как `.mp_player-playbook-<race>.json`
+   (`military.race_state_path`), без `rst.path` файл не пишется;
+3. добавляет ровно один `Decision` (`kind=bookkeeping`):
+   - actor `{"kind": "empire", "id": player}`, command
+     `{"code": 0, "name": "playbook-shadow"}`;
+   - `rule_ref`: `bot:playbook:<rule_id>` сработавших правил (уникальные,
+     детерминированный порядок), иначе `bot:playbook-shadow`, при ошибке
+     `bot:playbook-shadow-error`;
+   - `inputs`: mode, bundle/state path, fired ids, emitted_by, policy и
+     targets-победители, конфликты, unresolved rule ids + имена фич,
+     counts, error;
+   - `reason`: `shadow playbook: N fired, M unresolved, K conflict(s)`
+     или `shadow playbook error: ...`;
+4. результат же сохраняется в `TurnPlan.playbook_shadow` (JSON-safe
+   dict); `TurnPlan` получил поле с default `None`, существующие тесты не
+   ломаются.
+
+Ошибки загрузки/валидации/выполнения/записи state book ловятся: shadow
+записывает error-decision и генерирует TRN дальше. Явный CLI
+`rule_engine`/`playbook validate` остаётся строгим. Счётчик `unresolved`
+агрегируется по rule id, поэтому 186 сырых записей G1/player2 дают 7 строк.
+
+Проверки: `tests.test_playbook_shadow` (22 OK, ~0.7с), релевантные
+`test_decisions/test_playbook*/test_rule_engine` (136 OK), полный набор
+**1866 OK (skipped=7)**, `ruff check` новых/изменённых файлов чист.
+
+Ограничения: enforce-гейта нет; policy targets и actions только
+логируются; state book пишется только в shadow; `esb`/`host_is_phost` и
+прочие внешние значения CLI пока не передаёт (только через
+`PlayerBot(playbook_context=...)`/env). Следующий шаг: golden-фикстуры
+(early-Fed + general mid) и shadow-прогон в арене, затем enforce.

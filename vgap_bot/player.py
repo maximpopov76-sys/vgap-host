@@ -22,7 +22,7 @@ from .decisions import (
     decision_for_command,
     repeat_state_path,
 )
-from . import hull_roles
+from . import hull_roles, playbook_shadow
 from .economy import (
     CARGO_CREDITS,
     CARGO_D,
@@ -97,6 +97,9 @@ class TurnPlan:
     decision_log: DecisionLog | None = None
     strategy: StrategyState | None = None
     expansion: ExpansionPlan | None = None
+    #: Result of the opt-in playbook shadow run (``None`` when off): the same
+    #: payload as the ``playbook-shadow`` bookkeeping decision.
+    playbook_shadow: dict | None = None
 
 
 def _record(
@@ -2830,6 +2833,14 @@ class PlayerBot:
     (``bot-logs`` by default, ``None`` disables the log).  The files are
     produced by :meth:`play_file`; :meth:`plan` already returns the
     decisions in :attr:`TurnPlan.decisions`.
+
+    ``playbook_mode`` opts into the StrategyPlaybook shadow layer
+    (``off``/``shadow``; ``None`` reads ``$VGAP_PLAYBOOK_MODE``, unknown
+    values mean ``off``).  ``playbook_bundle`` is the corpus path (``None``
+    reads ``$VGAP_PLAYBOOK_BUNDLE`` or the repository default) and
+    ``playbook_context`` supplies external feature values
+    (``host_is_phost``, ``esb``, ``base_idle_turns``, ...).  Shadow mode only
+    logs what the rules would do: it never changes an order.
     """
 
     def __init__(
@@ -2841,6 +2852,9 @@ class PlayerBot:
         profile: StrategyProfile | None = None,
         profiles_dir: str | Path | None = None,
         decisions_dir: str | Path | None = "bot-logs",
+        playbook_mode: str | None = None,
+        playbook_bundle: str | Path | None = None,
+        playbook_context: dict | None = None,
     ):
         self.settings = settings or EconomySettings()
         self.military_settings = military_settings or MilitarySettings()
@@ -2850,6 +2864,9 @@ class PlayerBot:
         self.decisions_dir = (
             Path(decisions_dir) if decisions_dir is not None else None
         )
+        self.playbook_mode = playbook_mode
+        self.playbook_bundle = playbook_bundle
+        self.playbook_context = playbook_context
 
     def profile_for(self, rst: RstFile) -> StrategyProfile | None:
         """Strategy profile for the race of *rst*, if strategies are on."""
@@ -2948,6 +2965,17 @@ class PlayerBot:
         # the final orders, so metrics never have to be re-derived from the
         # TRN database.
         turn.decisions.append(turn_summary(turn))
+        # Stage 3C: opt-in shadow run of the StrategyPlaybook layer.  It runs
+        # after the final orders and only appends a bookkeeping record, so it
+        # cannot change the commands; ``off`` does nothing at all.
+        turn.playbook_shadow = playbook_shadow.run_shadow(
+            turn,
+            rst=rst,
+            strategy=state,
+            mode=self.playbook_mode,
+            bundle=self.playbook_bundle,
+            context=self.playbook_context,
+        )
         # C0+A1 (spec 3.2): the books are written inside plan_military, before
         # the economy arbitration; the intent ledger is saved here, after the
         # final commands, so it explains what the TRN really contains.

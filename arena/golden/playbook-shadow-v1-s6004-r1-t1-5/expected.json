@@ -1,0 +1,902 @@
+{
+  "format": 1,
+  "kind": "shadow-summary",
+  "name": "playbook-shadow-v1-s6004-r1-t1-5",
+  "note": "Normalized StrategyPlaybook v1-draft shadow payload of s6004 race 1 turns 1-5. Regression baseline, not a reference for correct play.",
+  "turns": [
+    {
+      "conflicts": [
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-001",
+            "PB-GEN-ECO-101"
+          ],
+          "target": null,
+          "winner": "PB-GEN-ECO-101"
+        },
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-004",
+            "PB-GEN-NAT-102"
+          ],
+          "target": null,
+          "winner": "PB-GEN-NAT-102"
+        }
+      ],
+      "counts": {
+        "actions": 11,
+        "conflicts": 2,
+        "counters": 0,
+        "fired": 14,
+        "fired_rules": 14,
+        "object_targets": 1,
+        "objects": 1,
+        "overrides": 2,
+        "planned": 10,
+        "skipped": 7,
+        "targets": 14,
+        "unresolved": 1,
+        "unresolved_rules": 1
+      },
+      "errors": [],
+      "fired": [
+        "PB-FED-DIP-001",
+        "PB-FED-ECO-001",
+        "PB-FED-ECO-002",
+        "PB-FED-ECO-005",
+        "PB-FED-EXP-001",
+        "PB-GEN-DEF-003",
+        "PB-GEN-ECO-001",
+        "PB-GEN-ECO-004",
+        "PB-GEN-ECO-007",
+        "PB-GEN-ECO-101",
+        "PB-GEN-EXP-001",
+        "PB-GEN-EXP-003",
+        "PB-GEN-EXP-101",
+        "PB-GEN-NAT-102"
+      ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
+      "policy": {
+        "defense.base_fighter_target": 60,
+        "diplomacy.stance": "friendly",
+        "economy.alchemy_priority": "early",
+        "economy.base_priority": "high",
+        "economy.colonize": "best_utility",
+        "economy.factory_target": "max",
+        "economy.happy_target": 62,
+        "economy.mine_target": 50,
+        "economy.native_tax_target": 11,
+        "economy.tax_policy": "balanced",
+        "fleet.roles.colony_freighter": 4,
+        "fleet.roles.scout": 3,
+        "fleet.roles.supply_freighter": 1,
+        "tech.bias": "engines"
+      },
+      "race": 1,
+      "targets": {
+        "defense.base_fighter_target": {
+          "value": 60,
+          "winner": "PB-GEN-DEF-003"
+        },
+        "diplomacy.stance": {
+          "value": "friendly",
+          "winner": "PB-FED-DIP-001"
+        },
+        "economy.alchemy_priority": {
+          "value": "early",
+          "winner": "PB-FED-ECO-005"
+        },
+        "economy.base_priority": {
+          "value": "high",
+          "winner": "PB-FED-ECO-002"
+        },
+        "economy.colonize": {
+          "value": "best_utility",
+          "winner": "PB-GEN-EXP-003"
+        },
+        "economy.factory_target": {
+          "value": "max",
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.happy_target": {
+          "value": 62,
+          "winner": "PB-FED-ECO-001"
+        },
+        "economy.mine_target": {
+          "value": 50,
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.native_tax_target": {
+          "value": 11,
+          "winner": "PB-GEN-NAT-102"
+        },
+        "economy.tax_policy": {
+          "value": "balanced",
+          "winner": "PB-FED-ECO-001"
+        },
+        "fleet.roles.colony_freighter": {
+          "value": 4,
+          "winner": "PB-GEN-EXP-001"
+        },
+        "fleet.roles.scout": {
+          "value": 3,
+          "winner": "PB-FED-EXP-001"
+        },
+        "fleet.roles.supply_freighter": {
+          "value": 1,
+          "winner": "PB-GEN-EXP-101"
+        },
+        "tech.bias": {
+          "value": "engines",
+          "winner": "PB-GEN-ECO-007"
+        }
+      },
+      "turn": 1,
+      "unresolved": {
+        "PB-GEN-ECO-005": [
+          "base_idle_turns"
+        ]
+      }
+    },
+    {
+      "conflicts": [
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-001",
+            "PB-GEN-ECO-101"
+          ],
+          "target": null,
+          "winner": "PB-GEN-ECO-101"
+        },
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-004",
+            "PB-GEN-NAT-102"
+          ],
+          "target": null,
+          "winner": "PB-GEN-NAT-102"
+        }
+      ],
+      "counts": {
+        "actions": 15,
+        "conflicts": 2,
+        "counters": 0,
+        "fired": 17,
+        "fired_rules": 17,
+        "object_targets": 1,
+        "objects": 1,
+        "overrides": 2,
+        "planned": 10,
+        "skipped": 2,
+        "targets": 18,
+        "unresolved": 4,
+        "unresolved_rules": 4
+      },
+      "errors": [],
+      "fired": [
+        "PB-FED-DIP-001",
+        "PB-FED-ECO-001",
+        "PB-FED-ECO-002",
+        "PB-FED-ECO-005",
+        "PB-FED-EXP-001",
+        "PB-FED-LOG-001",
+        "PB-GEN-DEF-003",
+        "PB-GEN-ECO-001",
+        "PB-GEN-ECO-004",
+        "PB-GEN-ECO-007",
+        "PB-GEN-ECO-101",
+        "PB-GEN-EXP-001",
+        "PB-GEN-EXP-003",
+        "PB-GEN-EXP-101",
+        "PB-GEN-LOG-003",
+        "PB-GEN-LOG-005",
+        "PB-GEN-NAT-102"
+      ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
+      "policy": {
+        "defense.base_fighter_target": 60,
+        "diplomacy.stance": "friendly",
+        "economy.alchemy_priority": "early",
+        "economy.base_priority": "high",
+        "economy.colonize": "best_utility",
+        "economy.factory_target": "max",
+        "economy.happy_target": 62,
+        "economy.mine_target": 50,
+        "economy.native_tax_target": 11,
+        "economy.tax_policy": "balanced",
+        "fleet.engine_large_freighter": 9,
+        "fleet.engine_small_ship": 7,
+        "fleet.roles.colony_freighter": 4,
+        "fleet.roles.scout": 3,
+        "fleet.roles.supply_freighter": 1,
+        "fleet.roles.tanker": 1,
+        "logistics.dry_streak_limit": 3,
+        "tech.bias": "engines"
+      },
+      "race": 1,
+      "targets": {
+        "defense.base_fighter_target": {
+          "value": 60,
+          "winner": "PB-GEN-DEF-003"
+        },
+        "diplomacy.stance": {
+          "value": "friendly",
+          "winner": "PB-FED-DIP-001"
+        },
+        "economy.alchemy_priority": {
+          "value": "early",
+          "winner": "PB-FED-ECO-005"
+        },
+        "economy.base_priority": {
+          "value": "high",
+          "winner": "PB-FED-ECO-002"
+        },
+        "economy.colonize": {
+          "value": "best_utility",
+          "winner": "PB-GEN-EXP-003"
+        },
+        "economy.factory_target": {
+          "value": "max",
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.happy_target": {
+          "value": 62,
+          "winner": "PB-FED-ECO-001"
+        },
+        "economy.mine_target": {
+          "value": 50,
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.native_tax_target": {
+          "value": 11,
+          "winner": "PB-GEN-NAT-102"
+        },
+        "economy.tax_policy": {
+          "value": "balanced",
+          "winner": "PB-FED-ECO-001"
+        },
+        "fleet.engine_large_freighter": {
+          "value": 9,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.engine_small_ship": {
+          "value": 7,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.roles.colony_freighter": {
+          "value": 4,
+          "winner": "PB-GEN-EXP-001"
+        },
+        "fleet.roles.scout": {
+          "value": 3,
+          "winner": "PB-FED-EXP-001"
+        },
+        "fleet.roles.supply_freighter": {
+          "value": 1,
+          "winner": "PB-GEN-EXP-101"
+        },
+        "fleet.roles.tanker": {
+          "value": 1,
+          "winner": "PB-FED-LOG-001"
+        },
+        "logistics.dry_streak_limit": {
+          "value": 3,
+          "winner": "PB-GEN-LOG-003"
+        },
+        "tech.bias": {
+          "value": "engines",
+          "winner": "PB-GEN-ECO-007"
+        }
+      },
+      "turn": 2,
+      "unresolved": {
+        "PB-FED-MIL-011": [
+          "own_minefield_near_path"
+        ],
+        "PB-GEN-ECO-005": [
+          "base_idle_turns"
+        ],
+        "PB-GEN-LOG-001": [
+          "target_has_fuel",
+          "target_is_planet"
+        ],
+        "PB-GEN-LOG-002": [
+          "target_has_fuel",
+          "target_is_planet"
+        ]
+      }
+    },
+    {
+      "conflicts": [
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-001",
+            "PB-GEN-ECO-101"
+          ],
+          "target": null,
+          "winner": "PB-GEN-ECO-101"
+        },
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-004",
+            "PB-GEN-NAT-102"
+          ],
+          "target": null,
+          "winner": "PB-GEN-NAT-102"
+        }
+      ],
+      "counts": {
+        "actions": 16,
+        "conflicts": 2,
+        "counters": 0,
+        "fired": 18,
+        "fired_rules": 17,
+        "object_targets": 1,
+        "objects": 1,
+        "overrides": 2,
+        "planned": 10,
+        "skipped": 2,
+        "targets": 18,
+        "unresolved": 7,
+        "unresolved_rules": 4
+      },
+      "errors": [],
+      "fired": [
+        "PB-FED-DIP-001",
+        "PB-FED-ECO-001",
+        "PB-FED-ECO-002",
+        "PB-FED-ECO-005",
+        "PB-FED-EXP-001",
+        "PB-FED-LOG-001",
+        "PB-GEN-DEF-003",
+        "PB-GEN-ECO-001",
+        "PB-GEN-ECO-004",
+        "PB-GEN-ECO-007",
+        "PB-GEN-ECO-101",
+        "PB-GEN-EXP-001",
+        "PB-GEN-EXP-003",
+        "PB-GEN-EXP-101",
+        "PB-GEN-LOG-003",
+        "PB-GEN-LOG-005",
+        "PB-GEN-NAT-102"
+      ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
+      "policy": {
+        "defense.base_fighter_target": 60,
+        "diplomacy.stance": "friendly",
+        "economy.alchemy_priority": "early",
+        "economy.base_priority": "high",
+        "economy.colonize": "best_utility",
+        "economy.factory_target": "max",
+        "economy.happy_target": 62,
+        "economy.mine_target": 50,
+        "economy.native_tax_target": 11,
+        "economy.tax_policy": "balanced",
+        "fleet.engine_large_freighter": 9,
+        "fleet.engine_small_ship": 7,
+        "fleet.roles.colony_freighter": 4,
+        "fleet.roles.scout": 3,
+        "fleet.roles.supply_freighter": 1,
+        "fleet.roles.tanker": 1,
+        "logistics.dry_streak_limit": 3,
+        "tech.bias": "engines"
+      },
+      "race": 1,
+      "targets": {
+        "defense.base_fighter_target": {
+          "value": 60,
+          "winner": "PB-GEN-DEF-003"
+        },
+        "diplomacy.stance": {
+          "value": "friendly",
+          "winner": "PB-FED-DIP-001"
+        },
+        "economy.alchemy_priority": {
+          "value": "early",
+          "winner": "PB-FED-ECO-005"
+        },
+        "economy.base_priority": {
+          "value": "high",
+          "winner": "PB-FED-ECO-002"
+        },
+        "economy.colonize": {
+          "value": "best_utility",
+          "winner": "PB-GEN-EXP-003"
+        },
+        "economy.factory_target": {
+          "value": "max",
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.happy_target": {
+          "value": 62,
+          "winner": "PB-FED-ECO-001"
+        },
+        "economy.mine_target": {
+          "value": 50,
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.native_tax_target": {
+          "value": 11,
+          "winner": "PB-GEN-NAT-102"
+        },
+        "economy.tax_policy": {
+          "value": "balanced",
+          "winner": "PB-FED-ECO-001"
+        },
+        "fleet.engine_large_freighter": {
+          "value": 9,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.engine_small_ship": {
+          "value": 7,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.roles.colony_freighter": {
+          "value": 4,
+          "winner": "PB-GEN-EXP-001"
+        },
+        "fleet.roles.scout": {
+          "value": 3,
+          "winner": "PB-FED-EXP-001"
+        },
+        "fleet.roles.supply_freighter": {
+          "value": 1,
+          "winner": "PB-GEN-EXP-101"
+        },
+        "fleet.roles.tanker": {
+          "value": 1,
+          "winner": "PB-FED-LOG-001"
+        },
+        "logistics.dry_streak_limit": {
+          "value": 3,
+          "winner": "PB-GEN-LOG-003"
+        },
+        "tech.bias": {
+          "value": "engines",
+          "winner": "PB-GEN-ECO-007"
+        }
+      },
+      "turn": 3,
+      "unresolved": {
+        "PB-FED-MIL-011": [
+          "own_minefield_near_path"
+        ],
+        "PB-GEN-ECO-005": [
+          "base_idle_turns"
+        ],
+        "PB-GEN-LOG-001": [
+          "target_has_fuel",
+          "target_is_planet"
+        ],
+        "PB-GEN-LOG-002": [
+          "target_has_fuel",
+          "target_is_planet"
+        ]
+      }
+    },
+    {
+      "conflicts": [
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-001",
+            "PB-GEN-ECO-101"
+          ],
+          "target": null,
+          "winner": "PB-GEN-ECO-101"
+        },
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-004",
+            "PB-GEN-NAT-102"
+          ],
+          "target": null,
+          "winner": "PB-GEN-NAT-102"
+        },
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-004",
+            "PB-GEN-NAT-103"
+          ],
+          "target": null,
+          "winner": "PB-GEN-NAT-103"
+        }
+      ],
+      "counts": {
+        "actions": 17,
+        "conflicts": 3,
+        "counters": 0,
+        "fired": 21,
+        "fired_rules": 18,
+        "object_targets": 1,
+        "objects": 1,
+        "overrides": 2,
+        "planned": 10,
+        "skipped": 2,
+        "targets": 18,
+        "unresolved": 10,
+        "unresolved_rules": 4
+      },
+      "errors": [],
+      "fired": [
+        "PB-FED-DIP-001",
+        "PB-FED-ECO-001",
+        "PB-FED-ECO-002",
+        "PB-FED-ECO-005",
+        "PB-FED-EXP-001",
+        "PB-FED-LOG-001",
+        "PB-GEN-DEF-003",
+        "PB-GEN-ECO-001",
+        "PB-GEN-ECO-004",
+        "PB-GEN-ECO-007",
+        "PB-GEN-ECO-101",
+        "PB-GEN-EXP-001",
+        "PB-GEN-EXP-003",
+        "PB-GEN-EXP-101",
+        "PB-GEN-LOG-003",
+        "PB-GEN-LOG-005",
+        "PB-GEN-NAT-102",
+        "PB-GEN-NAT-103"
+      ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        }
+      },
+      "policy": {
+        "defense.base_fighter_target": 60,
+        "diplomacy.stance": "friendly",
+        "economy.alchemy_priority": "early",
+        "economy.base_priority": "high",
+        "economy.colonize": "best_utility",
+        "economy.factory_target": "max",
+        "economy.happy_target": 62,
+        "economy.mine_target": 50,
+        "economy.native_tax_target": 0,
+        "economy.tax_policy": "balanced",
+        "fleet.engine_large_freighter": 9,
+        "fleet.engine_small_ship": 7,
+        "fleet.roles.colony_freighter": 4,
+        "fleet.roles.scout": 3,
+        "fleet.roles.supply_freighter": 1,
+        "fleet.roles.tanker": 1,
+        "logistics.dry_streak_limit": 3,
+        "tech.bias": "engines"
+      },
+      "race": 1,
+      "targets": {
+        "defense.base_fighter_target": {
+          "value": 60,
+          "winner": "PB-GEN-DEF-003"
+        },
+        "diplomacy.stance": {
+          "value": "friendly",
+          "winner": "PB-FED-DIP-001"
+        },
+        "economy.alchemy_priority": {
+          "value": "early",
+          "winner": "PB-FED-ECO-005"
+        },
+        "economy.base_priority": {
+          "value": "high",
+          "winner": "PB-FED-ECO-002"
+        },
+        "economy.colonize": {
+          "value": "best_utility",
+          "winner": "PB-GEN-EXP-003"
+        },
+        "economy.factory_target": {
+          "value": "max",
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.happy_target": {
+          "value": 62,
+          "winner": "PB-FED-ECO-001"
+        },
+        "economy.mine_target": {
+          "value": 50,
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.native_tax_target": {
+          "value": 0,
+          "winner": "PB-GEN-NAT-103"
+        },
+        "economy.tax_policy": {
+          "value": "balanced",
+          "winner": "PB-FED-ECO-001"
+        },
+        "fleet.engine_large_freighter": {
+          "value": 9,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.engine_small_ship": {
+          "value": 7,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.roles.colony_freighter": {
+          "value": 4,
+          "winner": "PB-GEN-EXP-001"
+        },
+        "fleet.roles.scout": {
+          "value": 3,
+          "winner": "PB-FED-EXP-001"
+        },
+        "fleet.roles.supply_freighter": {
+          "value": 1,
+          "winner": "PB-GEN-EXP-101"
+        },
+        "fleet.roles.tanker": {
+          "value": 1,
+          "winner": "PB-FED-LOG-001"
+        },
+        "logistics.dry_streak_limit": {
+          "value": 3,
+          "winner": "PB-GEN-LOG-003"
+        },
+        "tech.bias": {
+          "value": "engines",
+          "winner": "PB-GEN-ECO-007"
+        }
+      },
+      "turn": 4,
+      "unresolved": {
+        "PB-FED-MIL-011": [
+          "own_minefield_near_path"
+        ],
+        "PB-GEN-ECO-005": [
+          "base_idle_turns"
+        ],
+        "PB-GEN-LOG-001": [
+          "target_has_fuel",
+          "target_is_planet"
+        ],
+        "PB-GEN-LOG-002": [
+          "target_has_fuel",
+          "target_is_planet"
+        ]
+      }
+    },
+    {
+      "conflicts": [
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-001",
+            "PB-GEN-ECO-101"
+          ],
+          "target": null,
+          "winner": "PB-GEN-ECO-101"
+        },
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-004",
+            "PB-GEN-NAT-102"
+          ],
+          "target": null,
+          "winner": "PB-GEN-NAT-102"
+        },
+        {
+          "kind": "declared",
+          "resolved_by": "priority",
+          "rules": [
+            "PB-GEN-ECO-004",
+            "PB-GEN-NAT-103"
+          ],
+          "target": null,
+          "winner": "PB-GEN-NAT-103"
+        }
+      ],
+      "counts": {
+        "actions": 18,
+        "conflicts": 3,
+        "counters": 0,
+        "fired": 24,
+        "fired_rules": 19,
+        "object_targets": 3,
+        "objects": 2,
+        "overrides": 2,
+        "planned": 12,
+        "skipped": 2,
+        "targets": 18,
+        "unresolved": 11,
+        "unresolved_rules": 4
+      },
+      "errors": [],
+      "fired": [
+        "PB-FED-DIP-001",
+        "PB-FED-ECO-001",
+        "PB-FED-ECO-002",
+        "PB-FED-ECO-005",
+        "PB-FED-EXP-001",
+        "PB-FED-LOG-001",
+        "PB-GEN-DEF-003",
+        "PB-GEN-ECO-001",
+        "PB-GEN-ECO-004",
+        "PB-GEN-ECO-007",
+        "PB-GEN-ECO-101",
+        "PB-GEN-EXP-001",
+        "PB-GEN-EXP-003",
+        "PB-GEN-EXP-101",
+        "PB-GEN-LOG-001",
+        "PB-GEN-LOG-003",
+        "PB-GEN-LOG-005",
+        "PB-GEN-NAT-102",
+        "PB-GEN-NAT-103"
+      ],
+      "object_targets": {
+        "planet:17": {
+          "defense.dp_mode": {
+            "value": "max",
+            "winner": "OV-GEN-01"
+          }
+        },
+        "ship:108": {
+          "logistics.fuel_margin_pct": {
+            "value": 20,
+            "winner": "PB-GEN-LOG-001"
+          },
+          "logistics.round_trip_when_no_refuel": {
+            "value": false,
+            "winner": "PB-GEN-LOG-001"
+          }
+        }
+      },
+      "policy": {
+        "defense.base_fighter_target": 60,
+        "diplomacy.stance": "friendly",
+        "economy.alchemy_priority": "early",
+        "economy.base_priority": "high",
+        "economy.colonize": "best_utility",
+        "economy.factory_target": "max",
+        "economy.happy_target": 62,
+        "economy.mine_target": 50,
+        "economy.native_tax_target": 0,
+        "economy.tax_policy": "balanced",
+        "fleet.engine_large_freighter": 9,
+        "fleet.engine_small_ship": 7,
+        "fleet.roles.colony_freighter": 4,
+        "fleet.roles.scout": 3,
+        "fleet.roles.supply_freighter": 1,
+        "fleet.roles.tanker": 1,
+        "logistics.dry_streak_limit": 3,
+        "tech.bias": "engines"
+      },
+      "race": 1,
+      "targets": {
+        "defense.base_fighter_target": {
+          "value": 60,
+          "winner": "PB-GEN-DEF-003"
+        },
+        "diplomacy.stance": {
+          "value": "friendly",
+          "winner": "PB-FED-DIP-001"
+        },
+        "economy.alchemy_priority": {
+          "value": "early",
+          "winner": "PB-FED-ECO-005"
+        },
+        "economy.base_priority": {
+          "value": "high",
+          "winner": "PB-FED-ECO-002"
+        },
+        "economy.colonize": {
+          "value": "best_utility",
+          "winner": "PB-GEN-EXP-003"
+        },
+        "economy.factory_target": {
+          "value": "max",
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.happy_target": {
+          "value": 62,
+          "winner": "PB-FED-ECO-001"
+        },
+        "economy.mine_target": {
+          "value": 50,
+          "winner": "PB-GEN-ECO-101"
+        },
+        "economy.native_tax_target": {
+          "value": 0,
+          "winner": "PB-GEN-NAT-103"
+        },
+        "economy.tax_policy": {
+          "value": "balanced",
+          "winner": "PB-FED-ECO-001"
+        },
+        "fleet.engine_large_freighter": {
+          "value": 9,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.engine_small_ship": {
+          "value": 7,
+          "winner": "PB-GEN-LOG-005"
+        },
+        "fleet.roles.colony_freighter": {
+          "value": 4,
+          "winner": "PB-GEN-EXP-001"
+        },
+        "fleet.roles.scout": {
+          "value": 3,
+          "winner": "PB-FED-EXP-001"
+        },
+        "fleet.roles.supply_freighter": {
+          "value": 1,
+          "winner": "PB-GEN-EXP-101"
+        },
+        "fleet.roles.tanker": {
+          "value": 1,
+          "winner": "PB-FED-LOG-001"
+        },
+        "logistics.dry_streak_limit": {
+          "value": 3,
+          "winner": "PB-GEN-LOG-003"
+        },
+        "tech.bias": {
+          "value": "engines",
+          "winner": "PB-GEN-ECO-007"
+        }
+      },
+      "turn": 5,
+      "unresolved": {
+        "PB-FED-MIL-011": [
+          "own_minefield_near_path"
+        ],
+        "PB-GEN-ECO-005": [
+          "base_idle_turns"
+        ],
+        "PB-GEN-LOG-001": [
+          "target_has_fuel",
+          "target_is_planet"
+        ],
+        "PB-GEN-LOG-002": [
+          "target_has_fuel",
+          "target_is_planet"
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # PLAYBOOK-V1-DRAFT (Stage 4G)
 
-Дата: 2026-12-16. Статус: **draft / candidate** (НЕ заменяет `playbooks-v0.json` до shadow на архиве/golden и enforce A/B).
+Дата: 2026-12-16. Статус: **draft / candidate** (НЕ заменяет `playbooks-v0.json` до enforce A/B; широкий shadow на архиве и golden-фикстура v1 готовы — этап R2, см. ниже и `PLAYBOOK-SHADOW-V1.md`).
 
 Артефакт: `arena/analysis/strategy-sources/playbooks-v1-draft.json`
 Основа: копия v0 (`gen-early-econ-v0` + `fed-torp-refit-v0`) + отобранные кандидаты из `corpus-rules-v1.json` / `CORPUS-RULES-v1.md` (§3).
@@ -75,6 +75,31 @@
 - 3 conflicts — объявленные `PB-GEN-ECO-004` vs NAT-102/103/104 на `economy.native_tax_target`, разрешены приоритетом (NAT выше); это следствие того, что правила начали резолвиться.
 - BRG/CRY/ROB/EMP не в trace для G1/Fed (race mismatch) — ожидаемо.
 
+## Широкий shadow на архиве и golden (этап R2)
+
+Полный отчёт: `PLAYBOOK-SHADOW-V1.md`. Коротко:
+
+- Shadow-прогон архива `s6004-t50-self-r1-11-std`, расы 1–11 × ходы 1–10
+  (`VGAP_PLAYBOOK_MODE=shadow`, bundle = v1-draft, остальные playbook-env
+  пустые, `pconfig.src` архива): **110/110 shadow-записей, 39 уникальных
+  правил, 2653 срабатывания, 0 shadow/replay/parse ошибок**, 33.6 c.
+  Команды TRN бит-в-бит совпадают с v0-shadow тем же кодом (5227 команд).
+- Новые правила на реальных данных: `PB-GEN-ECO-101` 110 ходов, `PB-GEN-MIN-101` 55,
+  `PB-GEN-CLK-101` 40, `PB-GEN-EXP-101` 36, NAT-102/103/104/105 — 31/19/31/32
+  (строковые литералы резолвятся, unresolved по `planet_native_type` нет);
+  расовые: `PB-BRG-ECO-101` 10/10 раса 6, `PB-ROB-ECO-101` 10/10 раса 8,
+  `PB-EMP-ECO-101` 7 раса 9, `PB-CRY-DEF-101` 5 раса 7.
+- Не сработали: `PB-BRG-MIL-101`/`PB-ROB-MIL-101` (in_mid вне окна 1–10),
+  `PB-CRY-MIL-101` (`neighbor_race == 7` в собственном playbook — выглядит
+  мёртвым), `PB-GEN-NAT-101` (target-scope unresolved `planet_has_natives`, 55).
+- Конфликты v1: 191 declared, все разрешены приоритетом (ECO-101↔ECO-001 110×,
+  ECO-004↔NAT-102/103/104 31/19/31). Плюс необъявленное перекрытие
+  `PB-GEN-CLK-101` → `PB-FED-MIL-001` по `fleet.roles.escort` (2→1 на Fed).
+  Вердикт: готов к ограниченному enforce A/B по whitelist, не к blanket-enforce.
+- Golden v1: `arena/golden/playbook-shadow-v1-s6004-r1-t1-5/` +
+  `tests/test_playbook_v1_golden.py` (по образцу v0; v0-фикстура не тронута).
+  Отличие от v0 golden — только добавления ECO-101/EXP-101/NAT-102/NAT-103.
+
 ## Тесты / ruff
 
 - `tests/test_playbook_v1_draft.py`: 7 тестов, включая runtime-резолв NAT-102..105 через FeatureProvider на синтетическом мире (и отрицательные кейсы для чужого native type).
@@ -82,6 +107,7 @@
 - `tests/test_playbook_features.py`: `planet_native_type == "avian"` резолвится FeatureProvider'ом.
 - Targeted: `PYTHONPATH=. .venv/bin/python -m unittest tests.test_playbook tests.test_playbook_features tests.test_rule_engine tests.test_playbook_v1_draft` → **130 tests OK**.
 - Shadow/golden: `tests.test_playbook_shadow tests.test_playbook_golden` → **31 tests OK**.
+- R2: `tests.test_playbook_golden tests.test_playbook_v1_golden` → **6 tests OK** (по 3 на фикстуру, включая детерминизм двух replay и неизменность TRN); функции `tests/test_playbook_v1_draft.py` (7 шт., plain pytest-style, unittest их не обнаруживает) вызваны напрямую → **7/7 OK**; `ruff check tests/test_playbook_v1_golden.py` → чисто.
 - Fuzz 500: `validate ... --fuzz --samples 500` → **0 conflicts, 0 unbound actions, 0 out-of-scope**; 4 never-fired (NAT-102..105: fuzzer даёт generic string `"value"`, а не native type).
 - `ruff check` изменённых py-файлов → см. отчёт субагента.
 
@@ -92,10 +118,16 @@
 - `vgap_bot/playbook.py` (identifier-скан не смотрит внутрь строк).
 - `tests/test_playbook.py`, `tests/test_playbook_features.py`, `tests/test_playbook_v1_draft.py`.
 - `arena/analysis/strategy-sources/PLAYBOOK-V1-DRAFT.md` (этот отчёт).
+- R2: `arena/analysis/strategy-sources/PLAYBOOK-SHADOW-V1.md`,
+  `arena/golden/playbook-shadow-v1-s6004-r1-t1-5/` (manifest + expected),
+  `tests/test_playbook_v1_golden.py`, правки `PLAYBOOK-GOLDEN.md`.
 
-Не менялись: `playbooks-v0.json`, `corpus-rules-v1.json`, golden/архивы.
+Не менялись: `playbooks-v0.json`, `corpus-rules-v1.json`, существующий v0 golden/архивы.
 
 ## Следующий шаг
 
-1. Shadow на архиве/golden для v1 draft (не только G1/Fed): проверить trace/unresolved на BRG/CRY/ROB/EMP и на планетах с нативами.
-2. После shadow — enforce A/B (отдельный этап), только потом замена v0.
+1. ~~Shadow на архиве/golden для v1 draft~~ — сделано в R2 (см. `PLAYBOOK-SHADOW-V1.md`).
+2. Enforce A/B (отдельный этап) — только ограниченный whitelist по вердикту
+   `PLAYBOOK-SHADOW-V1.md` (без `PB-CRY-MIL-101`, `PB-BRG-MIL-101`,
+   `PB-ROB-MIL-101`, `PB-GEN-NAT-101`; решить пары ECO-101↔ECO-001 и
+   CLK-101→FED-MIL-001 escort), только потом замена v0.

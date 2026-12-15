@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "playbook-shadow-v1-s6004-r1-t1-5",
+  "description": "StrategyPlaybook v1-draft shadow summary of s6004 race 1 turns 1-5: fired rules, unresolved features, conflicts, policy/targets winners and counts. Commands must not change in shadow mode; the expected file stores the normalized shadow payload only.",
+  "match": "arena/matches/s6004-t50-self-r1-11-std",
+  "race": [1],
+  "from_turn": 1,
+  "to_turn": 5,
+  "warmup": true,
+  "intent_mode": "off",
+  "playbook_mode": "shadow",
+  "playbook_bundle": "arena/analysis/strategy-sources/playbooks-v1-draft.json",
+  "bundle_source": "v1 draft bundle, relative to the repository root (the golden test pins VGAP_PLAYBOOK_BUNDLE to it)",
+  "compare": "turns: fired (unique, sorted), unresolved (rule -> features), conflicts, policy (target -> value), targets (target -> value/winner), object_targets (object -> target -> value/winner), counts, errors",
+  "expected": "expected.json"
+}

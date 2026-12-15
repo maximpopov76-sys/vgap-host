@@ -4,6 +4,12 @@
 Тест: `tests/test_playbook_golden.py`. Инструмент сводки:
 `bots/tools/playbook_shadow_report.py` (`tests/test_playbook_shadow_report.py`).
 
+**v1-фикстура (2026-12-16, этап R2):** `arena/golden/playbook-shadow-v1-s6004-r1-t1-5/`,
+тест `tests/test_playbook_v1_golden.py` — та же нормализованная сводка
+(раса 1, ходы 1–5, warm-up), но bundle `playbooks-v1-draft.json` и отдельный
+update-env `VGAP_PLAYBOOK_V1_GOLDEN_UPDATE=1`. V0-фикстура этим не меняется;
+широкий shadow v1 на всех расах — в `PLAYBOOK-SHADOW-V1.md`.
+
 ## Что закреплено
 
 Golden фиксирует **нормализованный shadow-результат** `StrategyPlaybook` на
@@ -37,6 +43,9 @@ bookkeeping-записи `playbook-shadow`:
 # только golden-тесты (архивный тест скипается, если архива нет)
 PYTHONPATH=. .venv/bin/python -m unittest tests.test_playbook_golden -q
 
+# v1 golden (bundle playbooks-v1-draft.json, отдельная фикстура)
+PYTHONPATH=. .venv/bin/python -m unittest tests.test_playbook_v1_golden -q
+
 # сводка по готовому replay/shadow-каталогу
 PYTHONPATH=. .venv/bin/python -m bots.tools.playbook_shadow_report \
     /tmp/opencode/shadow-replay --md shadow.md --json shadow.json --top 10
@@ -62,6 +71,10 @@ shadow-слоя), предварительно прочитав diff сводк�
 ```bash
 VGAP_PLAYBOOK_GOLDEN_UPDATE=1 PYTHONPATH=. .venv/bin/python \
     -m unittest tests.test_playbook_golden -q
+
+# v1-фикстура обновляется только своим env (v0 не затрагивает):
+VGAP_PLAYBOOK_V1_GOLDEN_UPDATE=1 PYTHONPATH=. .venv/bin/python \
+    -m unittest tests.test_playbook_v1_golden -q
 ```
 
 Тест перезапишет `expected.json` и завершится успешно; дальше обычный прогон
@@ -83,8 +96,9 @@ policy/targets winners и ошибки shadow. Выход детерминиро
 
 ## Ограничения
 
-- Фикстура покрывает один архив, одну расу и 5 ранних ходов; поздняя игра,
-  другие расы и реальные конфликты правил не закреплены.
+- Обе фикстуры (v0 и v1) покрывают один архив, одну расу и 5 ранних ходов;
+  поздняя игра, другие расы и реальные конфликты правил не закреплены
+  (для v1 широкий прогон — `PLAYBOOK-SHADOW-V1.md`, не golden).
 - Сравнивается shadow-сводка, а не поведение приказов: неизменность TRN
   проверяется внутри теста (равенство двух shadow-прогонов), но не против
   `off`-прогона.

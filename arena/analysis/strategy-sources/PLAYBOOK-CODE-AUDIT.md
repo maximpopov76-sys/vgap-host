@@ -206,3 +206,152 @@ planned:
   `applies_to`/`mode` и все `overrides` остаются `planned`.
 - Неизвестные ключи сохраняются в `extra` моделей (валидатор о них
   предупреждает), чтобы новый draft-формат читался без потери данных.
+
+## 9. Stage 3B: FeatureProvider v0 и RuleEngine
+
+Дата: 2026-12-15. Файлы: `vgap_bot/playbook_features.py`,
+`vgap_bot/rule_engine.py`, тесты `tests/test_playbook_features.py`,
+`tests/test_rule_engine.py`. Поведение бота **не менялось**: модули не
+подключены к turn loop и не формируют приказов.
+
+### 9.1 FeatureProvider v0 (`vgap_bot/playbook_features.py`)
+
+API:
+
+- `FeatureContext(world=, rst=, strategy=, turn=, race=, phase=, actor=,
+  tasks=, overrides=, host_is_phost=, esb=, base_idle_turns=,
+  own_minefield_near_path=)` — контекст хода; `world`/`rst` дают
+  `World.from_rst`, `strategy` — `StrategyState`, `actor` — объект по
+  умолчанию для object-scope фич, `tasks` — `ShipTask`
+  (список или `ship_id -> ShipTask`), `overrides` побеждает любое
+  вычисленное значение.
+- `FeatureProvider(bundle, context)`:
+  `resolve(name, obj)`, `resolve_many(names, obj)`,
+  `evaluate(expr, obj)`, `snapshot(obj)`, `objects(kind)`, `task_for(id)`,
+  `known/availability/spec`.
+- `FeatureObject(kind, id, actor)` + `objects("planet"|"ship"|"target"|
+  "base"|"empire")`; порядок всегда по id.
+- Ошибки: `UnknownFeature` (имя не core и не объявлено), `FeatureUnavailable`
+  (объявлено, но контекст не даёт значения; `reason` объясняет почему).
+
+Покрытие 51 extended-фичи:
+
+- **41 вычисляется** из `World`/`RstFile`/`StrategyState`/`ShipTask`:
+  фаза/раса, лимит и состав флота, топливо, свободные цели, роли,
+  `ship_cargo_capacity`, 11 `planet_*`, 2 `target_*`, 2 `empire_*`,
+  `enemy_carrier_detected`, `doctrine_is_offensive`;
+- **4 принимаются явно** из контекста, потому что их нет в RST:
+  `host_is_phost`, `esb`, `base_idle_turns`, `own_minefield_near_path`;
+- **6 отсутствуют** и честно помечены missing с причиной:
+  `fleet_colony_freighter_count`, `fleet_supply_freighter_count`,
+  `fleet_tanker_count`, `role_colony_freighter`, `role_supply_freighter`,
+  `role_tanker` (в `classify_ship` нет таких ролей; нужен
+  HULLFUNC/`HullProfile`).
+
+Без внешнего контекста недоступны ровно 10 фич из §2.4. Значения не
+выдумываются: `planet_owned` = владелец совпадает с нашим игроком,
+`target_has_fuel` = добытый нейтроний, пустой флот даёт
+`fleet_fuel_ratio = 1.0`. `ship_max_warp` — класс двигателя 1..9 (в
+`engspec.dat` нет max warp, PHost принимает warp 9 для любого двигателя),
+`fleet_low_warp_count` считает `eng <= TANKER_TOW_WEAK_ENGINE` (порог
+существующего tow-планировщика). `enemy_carrier_detected` остаётся
+частичным: он видит только контакты с известным hull.
+
+### 9.2 RuleEngine v0 (`vgap_bot/rule_engine.py`)
+
+API:
+
+- `RuleEngine(bundle).step(context_or_provider, state=None)` →
+  `RuleEngineResult`; `state` обновляется на месте.
+- `RuleEngineState.load(path)` / `.save(path)` — JSON state book
+  (`.mp_player-playbook-state.json`, атомарная запись + `.bak`), запись на
+  `rule@object`: `streak`, `active`, `last_active`, `fired_count`.
+- `run_playbooks(bundle, context, state)` — одноразовый вызов.
+
+Семантика:
+
+- плейбуки: general + расовый, если `race` совпал с `World.player`/
+  `StrategyState.race`; неизвестная раса → только general (note в
+  результате);
+- фаза: `StrategyState.phase` → `context.phase` → диапазоны `turns`
+  первого подходящего плейбука;
+- правило активно при истинном `when`, ложном `unless`, подходящих
+  phase/scope; если фича не разрешилась, правило **не** срабатывает и
+  попадает в `unresolved` с причинами, а не молча пропускается;
+- `for_turns` — hysteresis (N ходов подряд до активации, затем правило
+  остаётся активным, пока условие держится);
+  `cooldown` ограничивает **повторную** активацию после деактивации;
+  повторный вызов того же хода идемпотентен;
+- порядок `(priority, scope_rank, specificity, id, object_key)`;
+  больший priority применяется позже и побеждает;
+- `set` перезаписывает, `add` суммирует, `append` добавляет уникальное,
+  `remove` удаляет; для каждого target хранятся все contributions,
+  `emitted_by`, победитель и проигравшие с причиной
+  (`priority`/`scope`/`specificity`/`id`);
+- counters `applies_to: all` сливаются после правил по priority;
+  адресные overrides применяют `merge`/`replace`/`disable` к цели, phase-
+  overrides — к активной фазе;
+- конфликты: равные `(priority, scope_rank, specificity)` для одного
+  target фиксируются в `conflicts`; явный `conflicts_with` без разницы
+  приоритетов помечается unresolved, с разницей — resolved.
+
+Кросс-плейбучный конфликт `PB-FED-ECO-003 ↔ PB-GEN-ECO-001`:
+приоритеты 300 и 130, поэтому конфликт разрешается приоритетом в пользу
+Fed. В v0 они задают разные target'ы (`economy.build_priority` против
+`economy.factory_target`/`mine_target`), так что оба эффекта сохраняются;
+это документированное поведение, а не ошибка.
+
+Результат `RuleEngineResult.to_dict()`: `fired` (rule/object,
+`emitted_by`, эффект, policy targets, actions, expected, probes, source,
+streak/cooldown), `counters`, `overrides`, `disabled`, `replaced`,
+`targets`, `policy`, `conflicts`, `unresolved`, `skipped`, `planned`,
+`actions`, `trace`, `notes`, `state`. Всё сериализуется в JSON.
+
+CLI:
+
+```bash
+python -m vgap_bot.rule_engine \
+  --bundle arena/analysis/strategy-sources/playbooks-v0.json \
+  --rst games/G1/player1.rst --race 1 --json
+python -m vgap_bot.rule_engine --bundle ... --turn 5 --race 1 --phase early \
+  --feature ship_limit_pct=0.85 --esb 75 --state /tmp/pb-state.json --save-state
+```
+
+### 9.3 Проверки
+
+- `python -m unittest tests.test_playbook_features tests.test_rule_engine
+  tests.test_playbook -q` → **91 test OK**.
+- Fuzz: 500 seed на `playbooks-v0` поверх реального `G1/player1.rst` (все
+  features из L4-сэмплера): детерминированно, без исключений, результат
+  JSON-сериализуем.
+- Реальный корпус: все 40 правил получают запись в `trace` на
+  `G1/player1.rst`, ошибок выражений нет.
+- `ruff check` по новым файлам и тестам — чисто.
+- Предупреждения при прогоне v0: правила с `esb`, `host_is_phost`,
+  `role_*freighter/tanker`, `base_idle_turns`, `own_minefield_near_path`
+  уходят в unresolved, пока контекст их не передаст; конфликт
+  Fed/Gen отражается как resolved, не как ошибка.
+- На реальном `G1/player1.rst` найден **equal-key конфликт**
+  `PB-GEN-DEF-001 ↔ PB-GEN-DEF-002` по глобальному
+  `defense.dp_mode`: оба правила имеют priority 150, scope planet и
+  specificity 1, но срабатывают на разных планетах (`defense >= 1` и
+  `defense < 1`) и задают разные значения. Движок разрешает его
+  детерминированным id-tie-break (побеждает `PB-GEN-DEF-002`) и
+  записывает в `conflicts`. Это ожидаемое предупреждение схемы:
+  target глобальный, а правила объектные; для исправления нужен
+  object-aware target или разные приоритеты.
+
+### 9.4 Что осталось для Stage 3C (shadow)
+
+1. Подключить `RuleEngine.step` к `player`/`military` в shadow-режиме:
+   писать `emitted_by`, winners/losers и missing в `Decision.rule_ref`/
+   `inputs`, не меняя ни одного приказа.
+2. Передавать реальные `esb`, `host_is_phost`, `base_idle_turns`,
+   `own_minefield_near_path` из конфига матча/decision log/state book.
+3. Закрыть 6 отсутствующих ролевых features через `HullProfile`/
+   HULLFUNC-классификатор и 10 planned probes из §5.
+4. Golden-фикстуры (early-Fed RST + general mid) с ожидаемыми срабатываниями
+   и арена-прогон shadow-режима.
+5. После сверки shadow-лога с пробами — enforce-гейт: применять
+   policy targets к `EconomySettings`/`MilitarySettings` и actions к
+   планировщикам.

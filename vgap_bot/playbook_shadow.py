@@ -2,9 +2,10 @@
 
 Stage 3C evaluates the playbook rules next to the normal planners and logs
 what they *would* do, without touching a single order.  The mode is resolved
-as ``argument > $VGAP_PLAYBOOK_MODE > "off"``; only ``shadow`` does any work,
-and an unknown value falls back to ``off`` (the same policy as the TaskLedger
-intent mode).  The bundle is resolved as
+as ``argument > $VGAP_PLAYBOOK_MODE > "off"``; ``shadow`` does the post-plan
+bookkeeping described here (``enforce`` is the pre-plan pass of
+:mod:`vgap_bot.playbook_enforce`), and an unknown value falls back to ``off``
+(the same policy as the TaskLedger intent mode).  The bundle is resolved as
 ``argument > $VGAP_PLAYBOOK_BUNDLE > arena/analysis/strategy-sources/playbooks-v0.json``.
 
 In shadow mode:
@@ -36,8 +37,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-#: Modes understood by the shadow layer (``enforce`` is a later stage).
-MODES = ("off", "shadow")
+#: Modes understood by the playbook layer.  ``enforce`` is handled by
+#: :mod:`vgap_bot.playbook_enforce`; :func:`run_shadow` ignores it.
+MODES = ("off", "shadow", "enforce")
 
 #: Environment variables read when the argument is omitted.
 MODE_ENV = "VGAP_PLAYBOOK_MODE"

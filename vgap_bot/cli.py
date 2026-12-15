@@ -180,12 +180,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     play.add_argument(
         "--playbook-mode",
-        choices=("off", "shadow"),
+        choices=("off", "shadow", "enforce"),
         default=None,
         help=(
             "StrategyPlaybook rollout mode (default: $VGAP_PLAYBOOK_MODE "
             "or off): shadow logs what the rules would do without changing "
-            "any order; the flag wins over the env"
+            "any order, enforce applies the whitelisted policy targets "
+            "before planning; the flag wins over the env"
         ),
     )
     play.add_argument(
@@ -193,8 +194,8 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help=(
-            "playbook corpus for shadow mode (default: $VGAP_PLAYBOOK_BUNDLE "
-            "or the repository playbooks-v0.json)"
+            "playbook corpus for shadow/enforce mode (default: "
+            "$VGAP_PLAYBOOK_BUNDLE or the repository playbooks-v0.json)"
         ),
     )
     return parser

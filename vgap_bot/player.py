@@ -22,7 +22,7 @@ from .decisions import (
     decision_for_command,
     repeat_state_path,
 )
-from . import hull_roles, playbook_shadow
+from . import hull_roles, playbook_enforce, playbook_shadow
 from .economy import (
     CARGO_CREDITS,
     CARGO_D,
@@ -100,6 +100,9 @@ class TurnPlan:
     #: Result of the opt-in playbook shadow run (``None`` when off): the same
     #: payload as the ``playbook-shadow`` bookkeeping decision.
     playbook_shadow: dict | None = None
+    #: Result of the opt-in playbook enforce pass (``None`` when off/shadow):
+    #: the same payload as the ``playbook-enforce`` bookkeeping decision.
+    playbook_enforce: dict | None = None
 
 
 def _record(
@@ -2834,13 +2837,15 @@ class PlayerBot:
     produced by :meth:`play_file`; :meth:`plan` already returns the
     decisions in :attr:`TurnPlan.decisions`.
 
-    ``playbook_mode`` opts into the StrategyPlaybook shadow layer
-    (``off``/``shadow``; ``None`` reads ``$VGAP_PLAYBOOK_MODE``, unknown
+    ``playbook_mode`` opts into the StrategyPlaybook layer (``off``/
+    ``shadow``/``enforce``; ``None`` reads ``$VGAP_PLAYBOOK_MODE``, unknown
     values mean ``off``).  ``playbook_bundle`` is the corpus path (``None``
     reads ``$VGAP_PLAYBOOK_BUNDLE`` or the repository default) and
     ``playbook_context`` supplies external feature values
     (``host_is_phost``, ``esb``, ``base_idle_turns``, ...).  Shadow mode only
-    logs what the rules would do: it never changes an order.
+    logs what the rules would do: it never changes an order.  Enforce mode
+    applies the whitelisted policy targets to the planner settings before
+    planning; on any error it falls back to the untouched settings.
     """
 
     def __init__(
@@ -2924,6 +2929,24 @@ class PlayerBot:
         if state is not None:
             settings = state.economy_settings(settings)
             military_settings = state.military_settings(military_settings)
+        # Stage 4A: opt-in enforce pass.  It runs before every planner so the
+        # whitelisted policy targets can really change the orders; it works
+        # on copies and returns the untouched settings on any error.  ``off``
+        # and ``shadow`` return ``None`` and change nothing.
+        playbook_mode = playbook_shadow.resolve_mode(self.playbook_mode)
+        enforce = playbook_enforce.run_enforce(
+            world,
+            rst=rst,
+            strategy=state,
+            settings=settings,
+            military_settings=military_settings,
+            mode=playbook_mode,
+            bundle=self.playbook_bundle,
+            context=self.playbook_context,
+        )
+        if enforce is not None:
+            settings = enforce.economy
+            military_settings = enforce.military
         alchemy = alchemy_goal(world, profile=hull_profile)
         economy = plan_economy(world, settings, alchemy)
         military = plan_military(
@@ -2965,17 +2988,24 @@ class PlayerBot:
         # the final orders, so metrics never have to be re-derived from the
         # TRN database.
         turn.decisions.append(turn_summary(turn))
-        # Stage 3C: opt-in shadow run of the StrategyPlaybook layer.  It runs
-        # after the final orders and only appends a bookkeeping record, so it
-        # cannot change the commands; ``off`` does nothing at all.
-        turn.playbook_shadow = playbook_shadow.run_shadow(
-            turn,
-            rst=rst,
-            strategy=state,
-            mode=self.playbook_mode,
-            bundle=self.playbook_bundle,
-            context=self.playbook_context,
-        )
+        # Stage 4A: the enforce pass already ran before the planners; its
+        # trace becomes one bookkeeping record and the post-plan shadow run
+        # is skipped (a second ``step`` for the same turn would be wrong).
+        if enforce is not None:
+            turn.playbook_enforce = enforce.payload
+            turn.decisions.append(enforce.decision)
+        else:
+            # Stage 3C: opt-in shadow run of the StrategyPlaybook layer.  It
+            # runs after the final orders and only appends a bookkeeping
+            # record, so it cannot change the commands; ``off`` does nothing.
+            turn.playbook_shadow = playbook_shadow.run_shadow(
+                turn,
+                rst=rst,
+                strategy=state,
+                mode=playbook_mode,
+                bundle=self.playbook_bundle,
+                context=self.playbook_context,
+            )
         # C0+A1 (spec 3.2): the books are written inside plan_military, before
         # the economy arbitration; the intent ledger is saved here, after the
         # final commands, so it explains what the TRN really contains.

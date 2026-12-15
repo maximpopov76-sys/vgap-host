@@ -1,0 +1,534 @@
+"""Tests for the Stage 4A playbook enforce gate (``vgap_bot.playbook_enforce``).
+
+Every RST is copied to a temporary directory first: enforce mode keeps its
+state book next to the result file, so ``games/`` must stay clean.  The key
+guarantees checked here are that ``off``/``shadow`` are unchanged, that only
+whitelisted targets are applied, and that a broken corpus falls back to the
+off commands.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from vgap_bot.cli import build_parser, main
+from vgap_bot.decisions import BOOKKEEPING_KIND, Decision
+from vgap_bot.economy import EconomySettings, plan_economy
+from vgap_bot.military import MilitarySettings
+from vgap_bot.player import PlayerBot
+from vgap_bot.playbook_enforce import (
+    ROLE_PREFIX,
+    WHITELIST,
+    apply_policy,
+    run_enforce,
+)
+from vgap_bot.playbook_shadow import (
+    MODE_ENV,
+    MODES,
+    normalize_mode,
+    resolve_mode,
+)
+from vgap_bot.rst import parse_rst, parse_rst_bytes
+from vgap_bot.world import World
+
+ROOT = Path(__file__).resolve().parents[1]
+G1 = ROOT / "games" / "G1"
+PLAYBOOKS = (
+    ROOT / "arena" / "analysis" / "strategy-sources" / "playbooks-v0.json"
+)
+STATE_GLOB = ".mp_player-playbook*"
+
+
+def command_signature(commands) -> list[tuple[int, int, bytes]]:
+    """What must not change on errors: code, recipient and raw payload."""
+    return [
+        (command.code, command.target_id, bytes(command.payload))
+        for command in commands
+    ]
+
+
+def enforce_records(turn) -> list[Decision]:
+    return [
+        decision
+        for decision in turn.decisions
+        if decision.command.get("name") == "playbook-enforce"
+    ]
+
+
+def shadow_records(turn) -> list[Decision]:
+    return [
+        decision
+        for decision in turn.decisions
+        if decision.command.get("name") == "playbook-shadow"
+    ]
+
+
+def state_files(directory) -> list[Path]:
+    return sorted(Path(directory).glob(STATE_GLOB))
+
+
+def copy_rst(source: Path, directory: str | Path):
+    """Parse a private copy of *source* so state books land in *directory*."""
+    target = Path(directory) / source.name
+    shutil.copyfile(source, target)
+    return parse_rst(target)
+
+
+def clean_env():
+    """Patch out the playbook mode variable for one test."""
+    return mock.patch.dict("os.environ", {MODE_ENV: ""}, clear=False)
+
+
+# ---------------------------------------------------------------------------
+# Mode resolution: enforce is opt-in and unknown values stay off
+# ---------------------------------------------------------------------------
+class ResolutionTests(unittest.TestCase):
+    def test_enforce_is_a_known_mode(self):
+        self.assertIn("enforce", MODES)
+        self.assertEqual(normalize_mode("enforce"), "enforce")
+        self.assertEqual(normalize_mode(" ENFORCE "), "enforce")
+        self.assertEqual(normalize_mode("banana"), "off")
+
+    def test_argument_beats_environment(self):
+        with mock.patch.dict(
+            "os.environ", {MODE_ENV: "enforce"}, clear=False
+        ):
+            self.assertEqual(resolve_mode(), "enforce")
+            self.assertEqual(resolve_mode("off"), "off")
+            self.assertEqual(resolve_mode("shadow"), "shadow")
+
+    def test_run_enforce_ignores_other_modes(self):
+        world = mock.Mock()
+        self.assertIsNone(run_enforce(world, mode="off"))
+        self.assertIsNone(run_enforce(world, mode="shadow"))
+
+    def test_cli_accepts_enforce(self):
+        parser = build_parser()
+        args = parser.parse_args(
+            ["play", "a.rst", "b.trn", "--playbook-mode", "enforce"]
+        )
+        self.assertEqual(args.playbook_mode, "enforce")
+        default = parser.parse_args(["play", "a.rst", "b.trn"])
+        self.assertIsNone(default.playbook_mode)
+
+
+# ---------------------------------------------------------------------------
+# No cross-talk: each mode runs only its own layer
+# ---------------------------------------------------------------------------
+class NoCrossTalkTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+
+    def test_off_runs_neither_layer(self):
+        with clean_env():
+            turn = PlayerBot(decisions_dir=None).plan(self.rst)
+        self.assertIsNone(turn.playbook_shadow)
+        self.assertIsNone(turn.playbook_enforce)
+        self.assertEqual(state_files(self.directory), [])
+
+    def test_shadow_runs_only_shadow(self):
+        with clean_env():
+            turn = PlayerBot(
+                decisions_dir=None, playbook_mode="shadow"
+            ).plan(self.rst)
+        self.assertIsNotNone(turn.playbook_shadow)
+        self.assertIsNone(turn.playbook_enforce)
+        self.assertEqual(enforce_records(turn), [])
+
+    def test_enforce_runs_only_enforce(self):
+        with clean_env():
+            turn = PlayerBot(
+                decisions_dir=None, playbook_mode="enforce"
+            ).plan(self.rst)
+        self.assertIsNone(turn.playbook_shadow)
+        self.assertIsNotNone(turn.playbook_enforce)
+        self.assertEqual(shadow_records(turn), [])
+
+
+# ---------------------------------------------------------------------------
+# Enforce on a real RST: payload, whitelist, one bookkeeping record
+# ---------------------------------------------------------------------------
+class EnforceOnRealRstTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+        with clean_env():
+            self.off = PlayerBot(decisions_dir=None).plan(self.rst)
+        self.bot = PlayerBot(decisions_dir=None, playbook_mode="enforce")
+        self.before = (
+            self.bot.settings,
+            self.bot.military_settings,
+            dict(self.bot.military_settings.role_bias),
+        )
+        with clean_env():
+            self.turn = self.bot.plan(self.rst)
+
+    def record(self) -> Decision:
+        records = enforce_records(self.turn)
+        self.assertEqual(len(records), 1)
+        return records[0]
+
+    def test_payload_is_json_and_has_no_error(self):
+        payload = self.turn.playbook_enforce
+        self.assertIsInstance(payload, dict)
+        json.dumps(payload)
+        self.assertIsNone(payload["error"])
+        self.assertEqual(payload["mode"], "enforce")
+        self.assertTrue(payload["fired"])
+        for key in (
+            "bundle",
+            "state_path",
+            "emitted_by",
+            "policy",
+            "targets",
+            "applied",
+            "skipped",
+            "conflicts",
+            "unresolved",
+            "counts",
+        ):
+            self.assertIn(key, payload)
+
+    def test_applied_targets_are_whitelisted(self):
+        payload = self.turn.playbook_enforce
+        self.assertTrue(payload["applied"])
+        for target, change in payload["applied"].items():
+            self.assertTrue(
+                target in WHITELIST or target.startswith(ROLE_PREFIX), target
+            )
+            self.assertEqual(
+                set(change),
+                {"old", "new", "changed", "winner", "emitted_by"},
+            )
+            self.assertTrue(change["winner"])
+            self.assertEqual(
+                change["changed"], change["old"] != change["new"]
+            )
+        self.assertIn("fleet.doctrine", payload["applied"])
+        self.assertIn("logistics.dry_streak_limit", payload["applied"])
+        self.assertIn("fleet.roles.minelayer", payload["applied"])
+        # Targets without a settings field are recorded with a reason.
+        self.assertIn("defense.dp_mode", payload["skipped"])
+        self.assertIn("economy.native_tax_target", payload["skipped"])
+        for reason in payload["skipped"].values():
+            self.assertTrue(reason)
+
+    def test_one_valid_bookkeeping_record(self):
+        decision = self.record()
+        decision.validate()
+        self.assertEqual(decision.kind, BOOKKEEPING_KIND)
+        self.assertEqual(
+            decision.actor, {"kind": "empire", "id": self.turn.world.player}
+        )
+        self.assertEqual(
+            decision.command, {"code": 0, "name": "playbook-enforce"}
+        )
+        self.assertEqual(decision.turn, self.turn.world.turn)
+        self.assertEqual(decision.race, self.turn.world.player)
+        self.assertTrue(decision.reason.startswith("enforce playbook:"))
+        self.assertEqual(
+            decision.rule_ref,
+            [
+                f"bot:playbook:{rule_id}"
+                for rule_id in self.turn.playbook_enforce["fired"]
+            ],
+        )
+        self.assertEqual(decision.inputs, self.turn.playbook_enforce)
+
+    def test_settings_are_not_mutated(self):
+        settings, military, roles = self.before
+        self.assertEqual(self.bot.settings, settings)
+        self.assertEqual(self.bot.military_settings, military)
+        self.assertEqual(self.bot.military_settings.role_bias, roles)
+
+    def test_applied_settings_reach_the_military_planner(self):
+        applied = self.turn.playbook_enforce["applied"]
+        doctrine = applied["fleet.doctrine"]["new"]
+        self.assertIn(
+            f"strategy doctrine: {doctrine}",
+            self.turn.military.composition.reasons,
+        )
+        before = self.off.military.composition.wanted.get("minelayer", 0)
+        after = self.turn.military.composition.wanted.get("minelayer", 0)
+        self.assertEqual(
+            after, applied["fleet.roles.minelayer"]["new"]
+        )
+        self.assertGreater(after, before)
+
+
+# ---------------------------------------------------------------------------
+# State book: written next to the RST, idempotent, skipped without a path
+# ---------------------------------------------------------------------------
+class EnforceStateTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+
+    def enforce(self, rst=None):
+        with clean_env():
+            return PlayerBot(
+                decisions_dir=None, playbook_mode="enforce"
+            ).plan(rst or self.rst)
+
+    def test_state_book_is_written_and_idempotent(self):
+        first = self.enforce()
+        path = (
+            self.directory
+            / f".mp_player-playbook-{first.world.player}.json"
+        )
+        self.assertTrue(path.is_file())
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(data["turn"], first.world.turn)
+        self.assertTrue(data["rules"])
+        second = self.enforce()
+        for key in ("fired", "counts", "applied", "skipped"):
+            self.assertEqual(
+                second.playbook_enforce[key],
+                first.playbook_enforce[key],
+                key,
+            )
+
+    def test_a_pathless_rst_writes_no_state(self):
+        rst = parse_rst_bytes((G1 / "player1.rst").read_bytes())
+        self.assertIsNone(rst.path)
+        turn = self.enforce(rst)
+        record = enforce_records(turn)[0]
+        self.assertIsNone(record.inputs["state_path"])
+        self.assertIsNotNone(turn.playbook_enforce)
+
+
+# ---------------------------------------------------------------------------
+# Errors fall back to the off commands and are logged, never raised
+# ---------------------------------------------------------------------------
+class EnforceErrorTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+        with clean_env():
+            self.off = PlayerBot(decisions_dir=None).plan(self.rst)
+
+    def enforce(self, bundle):
+        with clean_env():
+            return PlayerBot(
+                decisions_dir=None,
+                playbook_mode="enforce",
+                playbook_bundle=bundle,
+            ).plan(self.rst)
+
+    def assert_error(self, turn) -> Decision:
+        records = enforce_records(turn)
+        self.assertEqual(len(records), 1)
+        decision = records[0]
+        decision.validate()
+        self.assertEqual(decision.rule_ref, ["bot:playbook-enforce-error"])
+        self.assertTrue(decision.reason.startswith("enforce playbook error:"))
+        self.assertTrue(decision.inputs["error"])
+        self.assertEqual(decision.inputs["fired"], [])
+        self.assertEqual(decision.inputs["applied"], {})
+        self.assertEqual(decision.inputs["skipped"], {})
+        self.assertEqual(
+            command_signature(turn.commands),
+            command_signature(self.off.commands),
+        )
+        json.dumps(decision.inputs)
+        return decision
+
+    def test_missing_bundle_is_logged_not_raised(self):
+        turn = self.enforce(self.directory / "missing.json")
+        self.assert_error(turn)
+        self.assertEqual(state_files(self.directory), [])
+
+    def test_broken_json_is_logged_not_raised(self):
+        broken = self.directory / "broken.json"
+        broken.write_text("{not json", encoding="utf-8")
+        self.assert_error(self.enforce(broken))
+
+
+# ---------------------------------------------------------------------------
+# Whitelist application (synthetic policy, no bundle needed)
+# ---------------------------------------------------------------------------
+class ApplyPolicyTests(unittest.TestCase):
+    def test_whitelisted_targets_are_applied(self):
+        economy, military, applied, skipped = apply_policy(
+            {
+                "economy.tax_policy": "balanced",
+                "economy.credit_reserve": 120,
+                "fleet.doctrine": "siege",
+                "logistics.dry_streak_limit": 5,
+                "fleet.roles.escort": 2,
+                "fleet.roles.warship_small": 1,
+                "fleet.roles.scout": 1,
+            },
+            EconomySettings(tax_policy="growth", credit_reserve=500),
+            MilitarySettings(),
+        )
+        self.assertEqual(skipped, {})
+        self.assertEqual(economy.tax_policy, "balanced")
+        self.assertEqual(economy.credit_reserve, 120)
+        self.assertEqual(military.doctrine, "siege")
+        self.assertEqual(military.fuel_wait_limit, 5)
+        self.assertEqual(military.role_bias, {"escort": 3, "scout": 1})
+        self.assertEqual(
+            set(applied),
+            {
+                "economy.tax_policy",
+                "economy.credit_reserve",
+                "fleet.doctrine",
+                "logistics.dry_streak_limit",
+                "fleet.roles.escort",
+                "fleet.roles.warship_small",
+                "fleet.roles.scout",
+            },
+        )
+        self.assertEqual(applied["fleet.roles.escort"]["old"], 0)
+        self.assertEqual(applied["fleet.roles.warship_small"]["new"], 3)
+
+    def test_unsupported_and_invalid_targets_are_skipped(self):
+        economy, military, applied, skipped = apply_policy(
+            {
+                "economy.happy_target": 62,
+                "economy.tax_policy": "banana",
+                "economy.credit_reserve": -1,
+                "fleet.doctrine": "banana",
+                "logistics.dry_streak_limit": "many",
+                "fleet.roles.tanker": 1,
+                "fleet.roles.freighter": 2,
+            },
+            EconomySettings(),
+            MilitarySettings(),
+        )
+        self.assertEqual(applied, {})
+        self.assertEqual(
+            set(skipped),
+            {
+                "economy.happy_target",
+                "economy.tax_policy",
+                "economy.credit_reserve",
+                "fleet.doctrine",
+                "logistics.dry_streak_limit",
+                "fleet.roles.tanker",
+                "fleet.roles.freighter",
+            },
+        )
+        self.assertIn("not enforced", skipped["economy.happy_target"])
+        self.assertIn("invalid", skipped["economy.tax_policy"])
+        self.assertIn("invalid", skipped["economy.credit_reserve"])
+        self.assertIn("invalid", skipped["fleet.doctrine"])
+        self.assertIn("invalid", skipped["logistics.dry_streak_limit"])
+        self.assertIn("not used by plan_military", skipped["fleet.roles.tanker"])
+        self.assertIn(
+            "not used by plan_military", skipped["fleet.roles.freighter"]
+        )
+        self.assertEqual(economy, EconomySettings())
+        self.assertEqual(military, MilitarySettings())
+
+    def test_input_settings_are_not_mutated(self):
+        settings = EconomySettings()
+        military = MilitarySettings(role_bias={"escort": 1})
+        apply_policy(
+            {"economy.credit_reserve": 1, "fleet.roles.escort": 2},
+            settings,
+            military,
+        )
+        self.assertEqual(settings, EconomySettings())
+        self.assertEqual(military.role_bias, {"escort": 1})
+        self.assertEqual(military.doctrine, "")
+
+    def test_applied_tax_policy_reaches_plan_economy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rst = copy_rst(G1 / "player1.rst", tmp)
+            world = World.from_rst(rst)
+            economy, _military, _applied, _skipped = apply_policy(
+                {"economy.tax_policy": "max"},
+                EconomySettings(),
+                MilitarySettings(),
+            )
+            plan = plan_economy(world, economy, None)
+        self.assertEqual(plan.tax_policy, "max")
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+
+    def play(self, name: str, *extra: str) -> tuple[Path, Path, int]:
+        game = self.directory / name
+        game.mkdir()
+        rst = game / "player1.rst"
+        shutil.copyfile(G1 / "player1.rst", rst)
+        trn = game / "player1.trn"
+        logs = game / "logs"
+        with clean_env():
+            code = main(
+                [
+                    "play",
+                    str(rst),
+                    str(trn),
+                    "--decisions-dir",
+                    str(logs),
+                    *extra,
+                ]
+            )
+        return rst, logs, code
+
+    def records(self, logs: Path) -> list[dict]:
+        files = sorted(logs.glob("**/*.jsonl"))
+        self.assertTrue(files)
+        return [
+            json.loads(line)
+            for path in files
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+
+    def test_play_with_enforce_mode(self):
+        rst, logs, code = self.play(
+            "enforce",
+            "--playbook-mode",
+            "enforce",
+            "--playbook-bundle",
+            str(PLAYBOOKS),
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(rst.with_suffix(".trn").is_file())
+        self.assertTrue(
+            (rst.parent / ".mp_player-playbook-1.json").is_file()
+        )
+        enforce = [
+            record
+            for record in self.records(logs)
+            if record["command"]["name"] == "playbook-enforce"
+        ]
+        self.assertEqual(len(enforce), 1)
+        Decision(**enforce[0]).validate()
+        self.assertEqual(
+            [
+                record
+                for record in self.records(logs)
+                if record["command"]["name"] == "playbook-shadow"
+            ],
+            [],
+        )
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()

@@ -1,0 +1,411 @@
+"""Enforce wiring of the StrategyPlaybook layer into :class:`PlayerBot`.
+
+Stage 4A applies the *whitelisted* policy targets of the playbook rules to
+the planner settings **before** ``alchemy``/``plan_economy``/``plan_military``
+run.  It is strictly opt-in: ``mode = off | shadow | enforce`` (default
+``off``), resolved as ``argument > $VGAP_PLAYBOOK_MODE > off`` by
+:func:`vgap_bot.playbook_shadow.resolve_mode`; an unknown value means
+``off``.  ``off`` imports nothing and does nothing, ``shadow`` keeps the
+post-plan bookkeeping of Stage 3C, and ``enforce`` is this pre-plan pass.
+
+In enforce mode:
+
+1. :class:`~vgap_bot.playbook_features.FeatureContext` is built from the
+   real turn (``World``, ``RstFile``, ``StrategyState``, turn/race, no ship
+   tasks yet) plus the external values of
+   :func:`vgap_bot.playbook_shadow.resolve_context` (explicit context,
+   environment, ``pconfig.src``);
+2. the bundle is loaded/validated and
+   :meth:`vgap_bot.rule_engine.RuleEngine.step` runs once with the state
+   book ``.mp_player-playbook-<race>.json`` next to the RST (no path means
+   no state file);
+3. only the whitelist below is written to working copies of the settings --
+   the caller's ``EconomySettings``/``MilitarySettings`` are never mutated::
+
+       economy.tax_policy              -> EconomySettings.tax_policy
+       economy.credit_reserve          -> EconomySettings.credit_reserve
+       fleet.doctrine                  -> MilitarySettings.doctrine
+       fleet.roles.<role>              -> MilitarySettings.role_bias[role]
+       logistics.dry_streak_limit      -> MilitarySettings.fuel_wait_limit
+
+   ``fleet.roles.*`` accepts the roles ``plan_military`` really consumes
+   (the ones :meth:`StrategyState.military_settings` keeps); the conceptual
+   ``warship_*`` names are mapped through ``strategy.ROLE_TO_PLANNER`` and
+   support roles (freighter, tanker, ...) are skipped with a reason.  Role
+   counts are added to the existing bias, like the strategy profile does.
+
+Every other policy target is recorded in ``skipped`` with a reason.  The
+outcome becomes one ``bookkeeping`` :class:`~vgap_bot.decisions.Decision`
+(actor ``empire``, command ``playbook-enforce``) and the JSON-safe payload is
+stored in ``TurnPlan.playbook_enforce``.  In enforce mode the post-plan
+shadow run is not called: it would do a second ``step`` for the same turn.
+
+Loading, validation, engine, state and application errors are caught: the
+turn falls back to the untouched settings and continues with an error
+record.  This module imports only the standard library at import time; the
+bot modules are imported lazily inside the enforce path, so ``off`` costs
+nothing.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Mapping
+
+#: Command metadata of the bookkeeping record (no TRN order is written).
+ENFORCE_COMMAND = {"code": 0, "name": "playbook-enforce"}
+
+#: Prefix of the role policy targets.
+ROLE_PREFIX = "fleet.roles."
+
+#: Policy targets with a direct lever on the planner settings.
+WHITELIST = (
+    "economy.tax_policy",
+    "economy.credit_reserve",
+    "fleet.doctrine",
+    ROLE_PREFIX + "<role>",
+    "logistics.dry_streak_limit",
+)
+
+#: Roles ``plan_military`` really consumes: the ones
+#: :meth:`StrategyState.military_settings` keeps (support roles are dropped
+#: there, so a playbook target for them would have no effect).
+PLANNER_ROLES = frozenset(
+    {"escort", "cruiser", "capital", "carrier", "minelayer", "sweeper", "scout"}
+)
+
+
+@dataclass(frozen=True)
+class EnforceOutcome:
+    """Result of one enforce pass.
+
+    ``payload`` is the JSON-safe trace (also stored in
+    ``TurnPlan.playbook_enforce``), ``economy``/``military`` are the working
+    copies the planners must use, and ``decision`` is the bookkeeping record.
+    """
+
+    payload: dict
+    economy: Any
+    military: Any
+    decision: Any
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _int_value(value: Any) -> int | None:
+    """A real JSON integer, or ``None`` (booleans and floats are rejected)."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def _reason_list(values) -> str:
+    return ", ".join(str(value) for value in values)
+
+
+def apply_policy(
+    policy: Mapping[str, Any],
+    settings: Any = None,
+    military_settings: Any = None,
+    *,
+    winners: Mapping[str, Any] | None = None,
+    emitted_by: Mapping[str, Any] | None = None,
+) -> tuple[Any, Any, dict, dict]:
+    """Apply the whitelisted *policy* to copies of the settings.
+
+    Returns ``(economy, military, applied, skipped)``.  ``applied`` maps a
+    target to ``{"old", "new", "changed", "winner", "emitted_by"}`` and
+    ``skipped`` maps a target to a short reason.  The passed settings are
+    never modified.
+    """
+    from dataclasses import replace
+
+    from .economy import EconomySettings
+    from .military import MilitarySettings
+    from .strategy import DOCTRINES, ROLE_TO_PLANNER, TAX_POLICIES
+
+    economy = replace(settings) if settings is not None else EconomySettings()
+    if military_settings is not None:
+        military = replace(military_settings)
+    else:
+        military = MilitarySettings()
+    # ``replace`` copies the object but not the mutable role_bias mapping.
+    military.role_bias = dict(military.role_bias or {})
+    applied: dict[str, dict] = {}
+    skipped: dict[str, str] = {}
+
+    def record(target: str, old: Any, new: Any) -> None:
+        applied[target] = {
+            "old": old,
+            "new": new,
+            "changed": old != new,
+            "winner": (winners or {}).get(target),
+            "emitted_by": list((emitted_by or {}).get(target) or ()),
+        }
+
+    for target in sorted(policy):
+        value = policy[target]
+        if target == "economy.tax_policy":
+            if not isinstance(value, str) or value not in TAX_POLICIES:
+                skipped[target] = (
+                    f"invalid value {value!r}: expected one of "
+                    f"{_reason_list(TAX_POLICIES)}"
+                )
+                continue
+            old = economy.tax_policy
+            economy = replace(economy, tax_policy=value)
+            record(target, old, value)
+        elif target == "economy.credit_reserve":
+            number = _int_value(value)
+            if number is None or number < 0:
+                skipped[target] = (
+                    f"invalid value {value!r}: expected an integer >= 0"
+                )
+                continue
+            old = economy.credit_reserve
+            economy = replace(economy, credit_reserve=number)
+            record(target, old, number)
+        elif target == "fleet.doctrine":
+            if not isinstance(value, str) or value not in DOCTRINES:
+                skipped[target] = (
+                    f"invalid value {value!r}: expected one of "
+                    f"{_reason_list(DOCTRINES)}"
+                )
+                continue
+            old = military.doctrine
+            military = replace(military, doctrine=value)
+            record(target, old, value)
+        elif target == "logistics.dry_streak_limit":
+            number = _int_value(value)
+            if number is None or number < 0:
+                skipped[target] = (
+                    f"invalid value {value!r}: expected an integer >= 0"
+                )
+                continue
+            old = military.fuel_wait_limit
+            military = replace(military, fuel_wait_limit=number)
+            record(target, old, number)
+        elif target.startswith(ROLE_PREFIX):
+            role = target[len(ROLE_PREFIX):]
+            planner_role = ROLE_TO_PLANNER.get(role, role)
+            if planner_role not in PLANNER_ROLES:
+                skipped[target] = (
+                    f"role {role!r} is not used by plan_military "
+                    f"(supported: {_reason_list(sorted(PLANNER_ROLES))})"
+                )
+                continue
+            number = _int_value(value)
+            if number is None or number < 0:
+                skipped[target] = (
+                    f"invalid value {value!r}: expected an integer >= 0"
+                )
+                continue
+            old = int(military.role_bias.get(planner_role, 0))
+            military.role_bias[planner_role] = old + number
+            record(target, old, military.role_bias[planner_role])
+        else:
+            skipped[target] = (
+                "target is not enforced (not in the whitelist)"
+            )
+    return economy, military, applied, skipped
+
+
+def _payload(
+    *,
+    bundle: Any,
+    state: Any,
+    result: Any,
+    applied: dict,
+    skipped: dict,
+    error: str | None,
+) -> dict:
+    """Deterministic, JSON-safe trace of one enforce pass."""
+    from .playbook_shadow import _summarize
+
+    payload: dict[str, Any] = {
+        "mode": "enforce",
+        "bundle": str(bundle),
+        "state_path": str(state) if state is not None else None,
+        "fired": [],
+        "emitted_by": {},
+        "policy": {},
+        "targets": {},
+        "applied": dict(applied),
+        "skipped": dict(skipped),
+        "conflicts": [],
+        "unresolved": {},
+        "counts": {
+            "fired": 0,
+            "fired_rules": 0,
+            "unresolved": 0,
+            "unresolved_rules": 0,
+            "conflicts": 0,
+            "skipped": 0,
+            "planned": 0,
+            "actions": 0,
+            "targets": 0,
+            "counters": 0,
+            "overrides": 0,
+            "applied": len(applied),
+            "targets_skipped": len(skipped),
+        },
+        "error": error,
+    }
+    if result is not None:
+        payload.update(_summarize(result))
+        payload["applied"] = dict(applied)
+        payload["skipped"] = dict(skipped)
+        payload["counts"]["applied"] = len(applied)
+        payload["counts"]["targets_skipped"] = len(skipped)
+    return payload
+
+
+def _decision(world: Any, payload: dict) -> Any:
+    from .decisions import BOOKKEEPING_KIND, Decision
+    from .playbook_shadow import _short
+
+    error = payload.get("error")
+    fired = list(payload.get("fired") or ())
+    if error:
+        rule_ref = ["bot:playbook-enforce-error"]
+    elif fired:
+        rule_ref = [f"bot:playbook:{rule_id}" for rule_id in fired]
+    else:
+        rule_ref = ["bot:playbook-enforce"]
+    counts = payload.get("counts") or {}
+    if error:
+        reason = f"enforce playbook error: {_short(error)}"
+    else:
+        conflicts = int(counts.get("conflicts", 0))
+        reason = (
+            f"enforce playbook: {len(fired)} fired, "
+            f"{counts.get('applied', 0)} applied, "
+            f"{counts.get('targets_skipped', 0)} skipped, "
+            f"{counts.get('unresolved', 0)} unresolved, "
+            f"{conflicts} conflict{'s' if conflicts != 1 else ''}"
+        )
+    return Decision(
+        turn=int(world.turn),
+        race=int(world.player),
+        actor={"kind": "empire", "id": int(world.player)},
+        command=dict(ENFORCE_COMMAND),
+        summary="playbook enforce (bookkeeping)",
+        reason=reason,
+        rule_ref=rule_ref,
+        inputs=payload,
+        confidence=0.5,
+        kind=BOOKKEEPING_KIND,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Enforce pass
+# ---------------------------------------------------------------------------
+def run_enforce(
+    world: Any,
+    *,
+    rst: Any = None,
+    strategy: Any = None,
+    settings: Any = None,
+    military_settings: Any = None,
+    mode: str | None = None,
+    bundle: str | Any | None = None,
+    context: dict | None = None,
+    tasks: Any = (),
+) -> EnforceOutcome | None:
+    """Run the pre-plan enforce pass, or ``None`` when the mode is not enforce.
+
+    No error escapes: a broken corpus or state book becomes an ``error`` entry
+    of the bookkeeping decision and the caller keeps its original settings.
+    """
+    from .playbook_shadow import (
+        _feature_context,
+        resolve_bundle,
+        resolve_context,
+        resolve_mode,
+        state_path,
+    )
+
+    if resolve_mode(mode) != "enforce":
+        return None
+    from .economy import EconomySettings
+    from .military import MilitarySettings
+
+    base_economy = settings if settings is not None else EconomySettings()
+    base_military = (
+        military_settings if military_settings is not None else MilitarySettings()
+    )
+    if rst is None:
+        rst = getattr(world, "rst", None)
+    bundle_path = resolve_bundle(bundle)
+    book_path = state_path(world)
+    result = None
+    error: str | None = None
+    economy, military = base_economy, base_military
+    applied: dict = {}
+    skipped: dict = {}
+    try:
+        from .playbook import load_playbooks, validate_playbooks
+        from .rule_engine import RuleEngine, RuleEngineState
+
+        loaded = load_playbooks(bundle_path)
+        report = validate_playbooks(loaded)
+        if report.errors:
+            details = "; ".join(str(item) for item in report.errors[:3])
+            raise ValueError(f"validation: {details}")
+        feature_context = _feature_context(
+            world=world,
+            rst=rst,
+            strategy=strategy,
+            tasks=tasks or (),
+            values=resolve_context(world, context),
+        )
+        book = RuleEngineState.load(book_path)
+        result = RuleEngine(loaded).step(feature_context, book)
+        if book_path is not None:
+            book.save(book_path)
+        winners = {
+            target: record.get("winner")
+            for target, record in result.targets.items()
+        }
+        emitted = {
+            target: list(record.get("emitted_by") or ())
+            for target, record in result.targets.items()
+        }
+        economy, military, applied, skipped = apply_policy(
+            result.policy(),
+            base_economy,
+            base_military,
+            winners=winners,
+            emitted_by=emitted,
+        )
+    except Exception as exc:  # noqa: BLE001 - enforce must never break a turn
+        error = f"{type(exc).__name__}: {exc}"
+        economy, military = base_economy, base_military
+        applied, skipped = {}, {}
+    payload = _payload(
+        bundle=bundle_path,
+        state=book_path,
+        result=result,
+        applied=applied,
+        skipped=skipped,
+        error=error,
+    )
+    return EnforceOutcome(
+        payload=payload,
+        economy=economy,
+        military=military,
+        decision=_decision(world, payload),
+    )
+
+
+__all__ = [
+    "ENFORCE_COMMAND",
+    "EnforceOutcome",
+    "PLANNER_ROLES",
+    "ROLE_PREFIX",
+    "WHITELIST",
+    "apply_policy",
+    "run_enforce",
+]

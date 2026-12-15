@@ -432,7 +432,7 @@ class ShadowEnvTests(unittest.TestCase):
 
     def test_unknown_env_mode_is_off(self):
         with mock.patch.dict(
-            "os.environ", {MODE_ENV: "enforce"}, clear=False
+            "os.environ", {MODE_ENV: "enforce-ish"}, clear=False
         ):
             turn = self.plan()
         self.assertEqual(shadow_records(turn), [])

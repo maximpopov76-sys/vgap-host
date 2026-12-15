@@ -13,13 +13,14 @@
   (также `https://opencode.ai/inference/systemone/v1/systemone`),
   модель по умолчанию для free-пилота: `jev-1.13-free`.
 - Ключ: `OPENCODE_API_KEY` (или отдельный ключ TypeSafe `TYPESAFE_API_KEY`).
-- **В текущем окружении (Россия) оба endpoint возвращают HTTP 403
-  `RegionError: This model is not available in your country`; прямой
-  TypeSafe API — HTTP 451; OpenRouter — 403 security policy.**
-  Следовательно, живые замеры JEV требуют разрешённого сетевого доступа
-  (VPN/прокси/запуск из разрешённого региона) либо ключа/эндпоинта TypeSafe,
-  доступного из региона. Без этого возможны только оффлайн-тесты с mock/
-  кэшем; выдавать «оценку эффективности» без реальных вызовов нельзя.
+- **Рабочий доступ найден через OpenRouter Decisions API:**
+  `POST https://openrouter.ai/api/v1/decisions`, модель `typesafe/jev-1.14`
+  (не путать с `typesafe/jev-router` — это chat-router). Ключ берётся из
+  `/home/max/.env` (`sk-or-...`). Цена: $0.042/M input, $0 output; в ответе
+  есть `usage.cost`. OpenCode Zen/TypeSafe напрямую из региона отдают 403/451
+  RegionError — не использовать.
+- Первый пилот выполнен 2026-12-15: 70 вызовов, расход $0.00179 из лимита $1,
+  результаты и вердикт — `arena/analysis/jev/JEV-EVAL-REPORT.md`.
 
 ## 2. Интеграция в проект (без влияния на живой ход бота)
 

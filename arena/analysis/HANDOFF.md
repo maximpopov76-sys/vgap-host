@@ -147,12 +147,17 @@ VGAP_INTENT_MODE=enforce PYTHONPATH=. .venv/bin/python -m bots.arena.run_panel \
 2. **Релиз `0.2.0` — JEV** (`JEV-PLAN.md`, `JEV-EVAL-PROTOCOL.md`):
    - клиент/харнесс уже добавлены: `bots/research/jev/` (`client.py`,
      `schemas.py`, `evaluate.py`, CLI, 10 тестов) — offline, с кэшем;
-   - **блокер живых вызовов:** из текущего региона OpenCode Zen/TypeSafe
-     возвращают `RegionError` (403/451). Нужен разрешённый доступ
-     (VPN/прокси/регион) или ключ/эндпоинт TypeSafe; до этого возможны
-     только mock/кэш-тесты, реальную оценку эффективности не подделывать;
-   - после доступа: пилот по `JEV-EVAL-PROTOCOL.md` (точность/калибровка,
-     скорость, дискавери правил, балансировка весов) → `JEV-EVAL-REPORT.md`.
+   - **доступ:** OpenRouter Decisions API `POST /api/v1/decisions`,
+     модель `typesafe/jev-1.14`, ключ из `/home/max/.env`; клиент —
+     `bots/research/jev/openrouter.py` (бюджетный лимит $1, лог вызовов),
+     пилот — `bots/research/jev/pilot.py`, тесты `tests/test_jev_client.py`,
+     `tests/test_jev_openrouter.py` (26 OK);
+   - **первый пилот 2026-12-15:** 70 вызовов, расход **$0.00179** из $1;
+     accuracy на сыром состоянии: build 22.5% vs majority 60%, tech 10% vs
+     majority 43.3%; surrogate Spearman 0.12 / −1.0; p50 0.8с, p95 ~16.8с;
+     вывод и рекомендация — `arena/analysis/jev/JEV-EVAL-REPORT.md`:
+     пока не использовать JEV для решений бота/весов без следующего пилота
+     с доменным контекстом; бюджет не исчерпан.
 3. **Релиз `0.3.0` — Golden_Games** (`GOLDEN-GAMES-PLAN.md`): вкладка
    архива исторических партий `VPA*.DB` + рейтинг-листы TOP-N; сырые базы
    не коммитить в публичный репозиторий, provenance-манифест и

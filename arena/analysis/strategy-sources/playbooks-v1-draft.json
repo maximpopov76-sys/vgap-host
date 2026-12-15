@@ -899,76 +899,6 @@
         "availability": "ship",
         "status": "planned",
         "description": "рядом с маршрутом своё минное поле"
-      },
-      "humanoid": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'humanoid' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "bovinoid": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'bovinoid' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "reptilian": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'reptilian' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "avian": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'avian' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "amorphous": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'amorphous' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "insectoid": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'insectoid' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "amphibian": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'amphibian' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "ghipsoldal": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'ghipsoldal' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "silicoid": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'silicoid' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
-      },
-      "none": {
-        "type": "string",
-        "source": "context",
-        "availability": "global",
-        "status": "planned",
-        "description": "String constant token 'none' for planet_native_type comparisons (grammar workaround: parser has no string literals)."
       }
     }
   },
@@ -3133,7 +3063,7 @@
           "id": "PB-GEN-NAT-102",
           "kind": "economic",
           "title": "Авиане позволяют сверхналог: +10 к счастью аборигенов каждый ход",
-          "when": "planet_has_natives and planet_native_type == avian and planet_happiness >= 70",
+          "when": "planet_has_natives and planet_native_type == \"avian\" and planet_happiness >= 70",
           "unless": null,
           "then": {
             "set": {
@@ -3179,13 +3109,13 @@
           "conflicts_with": [
             "PB-GEN-ECO-004"
           ],
-          "notes": "Нужен native_type feature (avian). Без него правило нельзя безопасно применять ко всем native-планетам; поэтому в текущей модели это кандидат с новой фичей. Число 11% — ориентир из источника, требует калибровки под PHost. | Stage 4G: when формализован через planet_native_type==\"avian\" (feature ready, Stage 4F). When uses identifier tokens (not quoted strings) due to expression grammar limitation; constant tokens declared in feature_vocabulary."
+          "notes": "Нужен native_type feature (avian). Без него правило нельзя безопасно применять ко всем native-планетам; поэтому в текущей модели это кандидат с новой фичей. Число 11% — ориентир из источника, требует калибровки под PHost. | Stage 4G: when формализован через planet_native_type==\"avian\" (feature ready, Stage 4F). When uses quoted string literals (grammar supports them since Stage 4G); no constant-token vocabulary entries are needed."
         },
         {
           "id": "PB-GEN-NAT-103",
           "kind": "pitfall",
           "title": "Аморфных не облагать налогом: они не платят и едят колонистов",
-          "when": "planet_has_natives and planet_native_type == amorphous and planet_population > 0",
+          "when": "planet_has_natives and planet_native_type == \"amorphous\" and planet_population > 0",
           "unless": null,
           "then": {
             "set": {
@@ -3229,13 +3159,13 @@
           "conflicts_with": [
             "PB-GEN-ECO-004"
           ],
-          "notes": "Требует native_type==amorphous. Amorphous съедают колонистов (5/20/40 за ход в зависимости от счастья) и не платят налогов; налог бессмысленен. Нужна feature planet_native_type. | Stage 4G: when формализован через planet_native_type==\"amorphous\" (feature ready, Stage 4F). When uses identifier tokens (not quoted strings) due to expression grammar limitation; constant tokens declared in feature_vocabulary."
+          "notes": "Требует native_type==amorphous. Amorphous съедают колонистов (5/20/40 за ход в зависимости от счастья) и не платят налогов; налог бессмысленен. Нужна feature planet_native_type. | Stage 4G: when формализован через planet_native_type==\"amorphous\" (feature ready, Stage 4F). When uses quoted string literals (grammar supports them since Stage 4G); no constant-token vocabulary entries are needed."
         },
         {
           "id": "PB-GEN-NAT-104",
           "kind": "economic",
           "title": "Инсектоиды платят двойной налог — можно повышать налоговый доход осторожно",
-          "when": "planet_has_natives and planet_native_type == insectoid and planet_happiness >= 70",
+          "when": "planet_has_natives and planet_native_type == \"insectoid\" and planet_happiness >= 70",
           "unless": null,
           "then": {
             "set": {
@@ -3281,13 +3211,13 @@
           "conflicts_with": [
             "PB-GEN-ECO-004"
           ],
-          "notes": "Требует native_type==insectoid. Базовая ставка всё равно ограничена счастьем; использовать growth/max с контролем tax_happiness_margin. | Stage 4G: when формализован через planet_native_type==\"insectoid\" (feature ready, Stage 4F). When uses identifier tokens (not quoted strings) due to expression grammar limitation; constant tokens declared in feature_vocabulary."
+          "notes": "Требует native_type==insectoid. Базовая ставка всё равно ограничена счастьем; использовать growth/max с контролем tax_happiness_margin. | Stage 4G: when формализован через planet_native_type==\"insectoid\" (feature ready, Stage 4F). When uses quoted string literals (grammar supports them since Stage 4G); no constant-token vocabulary entries are needed."
         },
         {
           "id": "PB-GEN-NAT-105",
           "kind": "strategic",
           "title": "Планета с tech-дающими аборигенами приоритетна под базу",
-          "when": "planet_has_natives and planet_native_type in [humanoid, amphibian, ghipsoldal, silicoid] and not planet_has_base and (in_early or in_mid)",
+          "when": "planet_has_natives and planet_native_type in [\"humanoid\", \"amphibian\", \"ghipsoldal\", \"silicoid\"] and not planet_has_base and (in_early or in_mid)",
           "unless": "threat_level >= 4",
           "then": {
             "set": {
@@ -3335,7 +3265,7 @@
             "formalized-stage4g"
           ],
           "conflicts_with": [],
-          "notes": "Требует native_type feature (humanoid/amphibian/ghipsoldal/siliconoid). Сильное правило: база рядом с такими аборигенами даёт tech 10 компонент автоматически. | Stage 4G: when формализован через planet_native_type in [humanoid,amphibian,ghipsoldal,silicoid] (feature ready, Stage 4F). When uses identifier tokens (not quoted strings) due to expression grammar limitation; constant tokens declared in feature_vocabulary.",
+          "notes": "Требует native_type feature (humanoid/amphibian/ghipsoldal/siliconoid). Сильное правило: база рядом с такими аборигенами даёт tech 10 компонент автоматически. | Stage 4G: when формализован через planet_native_type in [humanoid,amphibian,ghipsoldal,silicoid] (feature ready, Stage 4F). When uses quoted string literals (grammar supports them since Stage 4G); no constant-token vocabulary entries are needed.",
           "no_probe_reason": "Нет пробы на native_type планеты и на факт получения tech10-компонента базы от аборигенов."
         }
       ],

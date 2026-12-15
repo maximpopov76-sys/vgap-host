@@ -568,7 +568,10 @@ tests.test_playbook_shadow` 112 OK; golden дважды OK; fuzz 500 на
 **Словарь:** `playbooks-v0.json` → `feature_vocabulary.extended.planet_native_type`
 (`type=string`, `source=rst`, `availability=planet`, `status=implemented`).
 Сами NAT-102..105 в `playbooks-v0.json` не добавлялись; в `CORPUS-RULES-v1.md`
-помечены как "feature ready, rule candidate".
+помечены как "feature ready, rule candidate". В `playbooks-v1-draft.json` они
+формализованы и используют строковые литералы (`planet_native_type ==
+"avian"`, `in ["humanoid", ...]`) — общая грамматика выражений их
+поддерживает, поэтому runtime-резолв не даёт `unresolved`.
 
 **Тесты:** synthetic коды 0..9 + неизвестные (-1/10/99), planet без natives,
 нет объекта, чужой scope, детерминизм, мягкая проверка реального G1 RST.

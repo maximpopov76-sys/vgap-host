@@ -19,10 +19,10 @@
 - `PB-GEN-CLK-102` (global, tactical) — web mines ловят клокеров 5%/ly.
 
 Формализованные NAT (из §3.2, но feature `planet_native_type` уже ready в Stage 4F):
-- `PB-GEN-NAT-102` (planet, economic) — avian: `planet_native_type == avian` + happiness>=70.
-- `PB-GEN-NAT-103` (planet, pitfall) — amorphous: `planet_native_type == amorphous` + population>0, налог 0.
-- `PB-GEN-NAT-104` (planet, economic) — insectoid: `planet_native_type == insectoid` + happiness>=70.
-- `PB-GEN-NAT-105` (planet, strategic) — tech10 natives: `planet_native_type in [humanoid, amphibian, ghipsoldal, silicoid]` + база.
+- `PB-GEN-NAT-102` (planet, economic) — avian: `planet_native_type == "avian"` + happiness>=70.
+- `PB-GEN-NAT-103` (planet, pitfall) — amorphous: `planet_native_type == "amorphous"` + population>0, налог 0.
+- `PB-GEN-NAT-104` (planet, economic) — insectoid: `planet_native_type == "insectoid"` + happiness>=70.
+- `PB-GEN-NAT-105` (planet, strategic) — tech10 natives: `planet_native_type in ["humanoid", "amphibian", "ghipsoldal", "silicoid"]` + база.
 
 ### Новые минимальные race-playbook (draft)
 - `borg-early-econ-v1-draft` (race 6, balanced, 2 правила): `PB-BRG-ECO-101`, `PB-BRG-MIL-101`.
@@ -41,7 +41,7 @@
 ## Расхождения классификаций / ограничения
 
 - **.md §3.1 vs provenance**: `PB-GEN-LOG-101` стоит в §3.1 «готовые на существующих фичах», но его статус `disputed` (и в .md, и в .json) — классификация «готовности фич» и «уверенности» расходятся. Приоритет по инструкции отдан .md/осторожности → исключён.
-- **Грамматика выражений (string literals)**: текущий парсер (`vgap_bot.strategy` / `playbook._FeatureParser`) не поддерживает строковые литералы. Поэтому NAT `when` записан как `planet_native_type == avian` (идентификатор-токен), а не `"avian"`. В `feature_vocabulary.extended` добавлены строковые constant-token записи (`avian/amorphous/insectoid/humanoid/amphibian/ghipsoldal/silicoid/bovinoid/reptilian/none`) чтобы выражение проходило валидацию. Это честный workaround: семантика та же, но runtime-резолв этих токенов FeatureProvider'ом сейчас даёт `unresolved` (см. shadow). Для полноценного enforce понадобится либо поддержка string literal в грамматике, либо числовое/enum-сравнение — отдельное решение (код не менялся).
+- **Грамматика выражений (string literals)**: парсер (`vgap_bot.strategy` / `playbook._FeatureParser`) теперь поддерживает строковые литералы в двойных и одинарных кавычках (`planet_native_type == "avian"`, `planet_native_type in ["humanoid", "silicoid"]`). Constant-token workaround (`avian`/... в `feature_vocabulary.extended`) удалён: NAT-102..105 резолвятся FeatureProvider'ом в runtime (см. shadow). Имена features по-прежнему должны быть идентификаторами `[A-Za-z_][A-Za-z0-9_]*`; строки допустимы как значения сравнения.
 - **NAT-101** (не формализованный, но включён как есть из §3.1): остаётся на `planet_has_natives` без проверки типа; в shadow на G1 даёт `unresolved` на части объектов (нет подтверждённого контекста/значения для target-scope проверки в этом прогоне).
 - **Race-playbook не оценивались на G1/Fed**: rule engine выбирает playbook по race; для G1 player1 (Fed, race 1) применялись general+fed, поэтому BRG/CRY/ROB/EMP правила не появлялись в trace (это ожидаемо, не ошибка).
 
@@ -50,7 +50,7 @@
 Команда:
 `PYTHONPATH=. .venv/bin/python -m vgap_bot.playbook validate arena/analysis/strategy-sources/playbooks-v1-draft.json`
 
-Результат: **OK: 0 error(s), 20 warning(s)** (`6 playbook(s), 57 rule(s), 76 feature(s), 33 policy target(s), 24 action(s), 39 probe(s)`).
+Результат: **OK: 0 error(s), 20 warning(s)** (`6 playbook(s), 57 rule(s), 66 feature(s), 33 policy target(s), 24 action(s), 39 probe(s)`).
 
 Предупреждения (не ошибки, часть унаследована от v0):
 - L0 action `build.cheapest_useful`: economy has no settings field `build_queue` (optimistic) — унаследовано.
@@ -67,28 +67,35 @@
 `PYTHONPATH=. .venv/bin/python -m vgap_bot.rule_engine --bundle arena/analysis/strategy-sources/playbooks-v1-draft.json --rst games/G1/player1.rst --json`
 
 Результат: **exit 0, падений нет**.
-- fired: 24, trace: 50, unresolved: 54, conflicts: 0.
-- Все 10 новых GEN/NAT правил присутствуют в trace/unresolved (без crash):
-  - trace (оценены): `PB-GEN-MIN-101`, `PB-GEN-CLK-101`, `PB-GEN-CLK-102`, `PB-GEN-ECO-101`, `PB-GEN-EXP-101`, `PB-GEN-NAT-101..105`.
-  - unresolved (честно, без значения/токена): `PB-GEN-NAT-101` (2 объекта), `PB-GEN-NAT-102..105` (по 7 объектов) — unresolved из-за отсутствия runtime-резолва constant-token идентификаторов (`avian`/...) в FeatureProvider; правило не падает.
+- turn 65, race 1 (Fed), phase late: fired: 27, trace: 50, unresolved: 26, conflicts: 3.
+- NAT-102..105 больше не unresolved (по 7 объектов, `unresolved: 0`):
+  - `PB-GEN-NAT-102` (avian), `PB-GEN-NAT-103` (amorphous), `PB-GEN-NAT-104` (insectoid) — matched/fired по 1 на реальном G1;
+  - `PB-GEN-NAT-105` (tech-native набор) — resolved на 7 объектах, matched 0 (на G1 нет подходящей планеты с базой/ранней фазой).
+- `PB-GEN-NAT-101` остаётся unresolved (2 target-объекта: «no planet record for this object») — не связано со строковой грамматикой.
+- 3 conflicts — объявленные `PB-GEN-ECO-004` vs NAT-102/103/104 на `economy.native_tax_target`, разрешены приоритетом (NAT выше); это следствие того, что правила начали резолвиться.
 - BRG/CRY/ROB/EMP не в trace для G1/Fed (race mismatch) — ожидаемо.
 
 ## Тесты / ruff
 
-- Новый тест: `tests/test_playbook_v1_draft.py` (5 тестов: validate clean, v0 subset + no dup ids + selection/exclusion, NAT formalized with planet_native_type, playbook ids/races, feature declared).
-- Targeted: `PYTHONPATH=. /home/max/.local/bin/pytest -q tests/test_playbook.py tests/test_playbook_v1_draft.py tests/test_rule_engine.py` → **91 passed in 6.81s**.
-- `ruff check tests/test_playbook_v1_draft.py` → **All checks passed!**
+- `tests/test_playbook_v1_draft.py`: 7 тестов, включая runtime-резолв NAT-102..105 через FeatureProvider на синтетическом мире (и отрицательные кейсы для чужого native type).
+- `tests/test_playbook.py`: string literals (двойные/одинарные кавычки), `in [...]`, escape, ошибка незакрытой строки, specificity.
+- `tests/test_playbook_features.py`: `planet_native_type == "avian"` резолвится FeatureProvider'ом.
+- Targeted: `PYTHONPATH=. .venv/bin/python -m unittest tests.test_playbook tests.test_playbook_features tests.test_rule_engine tests.test_playbook_v1_draft` → **130 tests OK**.
+- Shadow/golden: `tests.test_playbook_shadow tests.test_playbook_golden` → **31 tests OK**.
+- Fuzz 500: `validate ... --fuzz --samples 500` → **0 conflicts, 0 unbound actions, 0 out-of-scope**; 4 never-fired (NAT-102..105: fuzzer даёт generic string `"value"`, а не native type).
+- `ruff check` изменённых py-файлов → см. отчёт субагента.
 
 ## Изменённые файлы
 
-- `arena/analysis/strategy-sources/playbooks-v1-draft.json` (новый, draft bundle).
+- `arena/analysis/strategy-sources/playbooks-v1-draft.json` (NAT-102..105 на string literals, constant-token workaround удалён).
+- `vgap_bot/strategy.py` (токенизатор/парсер: строковые литералы).
+- `vgap_bot/playbook.py` (identifier-скан не смотрит внутрь строк).
+- `tests/test_playbook.py`, `tests/test_playbook_features.py`, `tests/test_playbook_v1_draft.py`.
 - `arena/analysis/strategy-sources/PLAYBOOK-V1-DRAFT.md` (этот отчёт).
-- `tests/test_playbook_v1_draft.py` (новый тест).
 
-Не менялись: `playbooks-v0.json`, `corpus-rules-v1.json`, `vgap_bot/*`, golden/архивы.
+Не менялись: `playbooks-v0.json`, `corpus-rules-v1.json`, golden/архивы.
 
 ## Следующий шаг
 
-1. Решить grammar-вопрос для string/enum сравнения `planet_native_type` (string literal в парсере ИЛИ числовой код/enum-feature) — иначе NAT-102..105 остаются unresolved в runtime.
-2. Shadow на архиве/golden для v1 draft (не только G1/Fed): проверить trace/unresolved на BRG/CRY/ROB/EMP и на планетах с нативами.
-3. После shadow — enforce A/B (отдельный этап), только потом замена v0.
+1. Shadow на архиве/golden для v1 draft (не только G1/Fed): проверить trace/unresolved на BRG/CRY/ROB/EMP и на планетах с нативами.
+2. После shadow — enforce A/B (отдельный этап), только потом замена v0.

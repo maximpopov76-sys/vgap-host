@@ -23,6 +23,7 @@ from vgap_bot.playbook import (
     fuzz_playbooks,
     load_playbook,
     load_playbooks,
+    parse_feature_expression,
     playbooks_from_data,
     rule_specificity,
     scope_rank,
@@ -439,6 +440,68 @@ class ValidationTest(unittest.TestCase):
         self.assertTrue(
             any("contradictory bounds" in message for message in warnings),
             warnings,
+        )
+
+
+class ExpressionStringLiteralTest(unittest.TestCase):
+    """Quoted string literals in the shared expression grammar."""
+
+    FEATURES = ("planet_native_type", "planet_has_natives")
+
+    def test_double_and_single_quotes(self) -> None:
+        for text in (
+            'planet_native_type == "avian"',
+            "planet_native_type == 'avian'",
+        ):
+            with self.subTest(text=text):
+                expr = parse_feature_expression(text, self.FEATURES)
+                self.assertTrue(expr.evaluate({"planet_native_type": "avian"}))
+                self.assertFalse(
+                    expr.evaluate({"planet_native_type": "insectoid"})
+                )
+
+    def test_string_list_membership(self) -> None:
+        expr = parse_feature_expression(
+            'planet_native_type in ["humanoid", "silicoid"]', self.FEATURES
+        )
+        self.assertTrue(expr.evaluate({"planet_native_type": "humanoid"}))
+        self.assertTrue(expr.evaluate({"planet_native_type": "silicoid"}))
+        self.assertFalse(expr.evaluate({"planet_native_type": "avian"}))
+
+    def test_quoted_text_is_not_a_feature_reference(self) -> None:
+        # 'avian' is not declared as a feature: the quoted text is a value.
+        expr = parse_feature_expression(
+            'planet_native_type == "avian"', self.FEATURES
+        )
+        self.assertTrue(expr.evaluate({"planet_native_type": "avian"}))
+
+    def test_escaped_quote(self) -> None:
+        expr = parse_feature_expression(
+            'planet_native_type == "a\\"b"', self.FEATURES
+        )
+        self.assertTrue(expr.evaluate({"planet_native_type": 'a"b'}))
+
+    def test_unterminated_string_is_an_error(self) -> None:
+        with self.assertRaises(PlaybookError):
+            parse_feature_expression(
+                'planet_native_type == "avian', self.FEATURES
+            )
+
+    def test_specificity_counts_a_string_comparison(self) -> None:
+        data = real_data()
+        rule = data["playbooks"][0]["rules"][0]
+        rule["when"] = 'turn >= 1 and planet_native_type == "avian"'
+        data["feature_vocabulary"]["extended"]["planet_native_type"] = {
+            "type": "string",
+            "source": "rst",
+            "availability": "planet",
+        }
+        bundle = bundle_from(data)
+        parsed = bundle.find_rule(rule["id"])
+        assert parsed is not None
+        expected = 2 + (1 if parsed.unless else 0)
+        self.assertEqual(
+            rule_specificity(parsed, bundle.feature_vocabulary), expected
         )
 
 

@@ -90,10 +90,12 @@ TRN-приказы + decision log
 ### 5.1. Features (условия состояния)
 
 Имена features подчиняются регулярке `[A-Za-z_][A-Za-z0-9_]*` — это
-обязательно, потому что существующий парсер выражений
-(`vgap_bot.strategy.parse_expression`) не понимает точки и строковые литералы.
-Пространства имён кодируются префиксом: `fleet_`, `planet_`, `target_`,
-`context_`, `role_`, `in_`.
+обязательно, потому что парсер выражений
+(`vgap_bot.strategy.parse_expression`) не понимает точки в идентификаторах.
+Строковые литералы при этом поддерживаются как значения сравнения:
+`planet_native_type == "avian"`, `planet_native_type in ["humanoid",
+"silicoid"]`. Пространства имён кодируются префиксом: `fleet_`, `planet_`,
+`target_`, `context_`, `role_`, `in_`.
 
 **Ядро (уже реализовано в `vgap_bot.strategy.METRICS`):**
 `turn`, `bases`, `planets_owned`, `population`, `ship_count`, `firepower`,
@@ -391,7 +393,9 @@ tie-break и всегда порождает предупреждение, а н
 
 ### L0 — синтаксис
 JSON Schema; обязательные поля; уникальные id; regex id; enum-значения;
-выражения парсятся существующим `parse_expression`; features объявлены;
+выражения парсятся общим парсером (`strategy.parse_expression` /
+`playbook.parse_feature_expression`, включая строковые литералы); features
+объявлены;
 actions привязаны; источники существуют; `expected` или `no_probe_reason`.
 
 ### L1 — семантика

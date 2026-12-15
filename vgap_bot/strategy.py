@@ -276,12 +276,32 @@ class Or(Expr):
 _TOKEN = re.compile(
     r"\s*(?:"
     r"(?P<number>\d+(?:\.\d+)?)|"
+    r"(?P<string>\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')|"
     r"(?P<ident>[A-Za-z_][A-Za-z0-9_]*)|"
     r"(?P<op><=|>=|==|!=|[<>(),\[\]])|"
     r"(?P<bad>\S)"
     r")"
 )
 _COMPARE_OPS = {"<", "<=", ">", ">=", "==", "!="}
+
+#: Escape sequences understood inside a string literal.
+_STRING_ESCAPES = {
+    "n": "\n",
+    "t": "\t",
+    "r": "\r",
+    "\\": "\\",
+    '"': '"',
+    "'": "'",
+}
+
+
+def _unquote(token: str) -> str:
+    """Body of a quoted string token, with backslash escapes resolved."""
+    return re.sub(
+        r"\\(.)",
+        lambda match: _STRING_ESCAPES.get(match.group(1), match.group(1)),
+        token[1:-1],
+    )
 
 
 def _tokenize(text: str) -> list[str]:
@@ -298,6 +318,7 @@ def _tokenize(text: str) -> list[str]:
             )
         tokens.append(
             match.group("number")
+            or match.group("string")
             or match.group("ident")
             or match.group("op")
         )
@@ -392,6 +413,8 @@ class _Parser:
                     items.append(self._primary())
                 self._expect("]")
             return ListExpr(tuple(items))
+        if token[:1] in ("'", '"'):
+            return Literal(_unquote(token))
         if re.fullmatch(r"\d+(?:\.\d+)?", token):
             value: Any = float(token) if "." in token else int(token)
             return Literal(value)
@@ -413,8 +436,9 @@ def parse_expression(text: str) -> Expr:
     """Parse a ``when``/``next_when`` expression.
 
     Grammar: comparisons (``== != < <= > >= in "not in"``), ``and``, ``or``,
-    ``not``, parentheses and ``[..]`` lists.  Identifiers must be one of
-    :data:`METRICS`; anything else is a :class:`StrategyError`.
+    ``not``, parentheses, ``[..]`` lists, numbers, ``true``/``false`` and
+    quoted string literals (``"avian"`` or ``'avian'``).  Identifiers must be
+    one of :data:`METRICS`; anything else is a :class:`StrategyError`.
     """
     if not isinstance(text, str) or not text.strip():
         raise StrategyError("expression must be a non-empty string")

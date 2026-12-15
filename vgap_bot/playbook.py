@@ -115,6 +115,20 @@ _MINIMUM = re.compile(r"^>=(\d+)$")
 
 _EXPR_KEYWORDS = {"and", "or", "not", "in", "true", "false"}
 
+#: Quoted string literal of an expression (same syntax as the tokenizer).
+_STRING_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'')
+
+
+def _without_strings(text: str) -> str:
+    """*text* with string literals blanked out.
+
+    Scans for identifiers (feature names, metrics) must not look inside a
+    quoted value: ``planet_native_type == "avian"`` mentions no feature
+    called ``avian``.
+    """
+    return _STRING_LITERAL.sub(" ", text)
+
+
 _PLAYBOOK_REQUIRED = (
     "id",
     "version",
@@ -318,7 +332,9 @@ def parse_feature_expression(text: str, features: Iterable[str]) -> strategy.Exp
     if not isinstance(text, str) or not text.strip():
         raise PlaybookError("expression must be a non-empty string")
     known = set(features) | set(METRICS) | _EXPR_KEYWORDS
-    for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text):
+    for token in re.findall(
+        r"[A-Za-z_][A-Za-z0-9_]*", _without_strings(text)
+    ):
         if token not in known:
             raise PlaybookError(
                 f"unknown feature '{token}' (not in the feature vocabulary)"
@@ -2456,7 +2472,9 @@ def _out_of_scope(bundle: PlaybookBundle, rule: PlaybookRule) -> list[str]:
     features = set(bundle.feature_vocabulary)
     issues: list[str] = []
     for text in (rule.when, rule.unless or ""):
-        for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text):
+        for token in re.findall(
+            r"[A-Za-z_][A-Za-z0-9_]*", _without_strings(text)
+        ):
             if token not in features:
                 continue
             availability = bundle.feature_vocabulary[token].availability
@@ -2763,7 +2781,9 @@ def _load_base_profile(profile_id: str | None) -> StrategyProfile | None:
 
 
 def _core_only(expr: str) -> bool:
-    for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", expr):
+    for token in re.findall(
+        r"[A-Za-z_][A-Za-z0-9_]*", _without_strings(expr)
+    ):
         if token in _EXPR_KEYWORDS:
             continue
         if token not in METRICS:

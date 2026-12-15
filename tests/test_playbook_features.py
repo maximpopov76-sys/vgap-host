@@ -12,7 +12,7 @@ from pathlib import Path
 from vgap_bot import hull_roles, military
 from vgap_bot.expansion import SHIP_CARGO_COLONISTS, SHIP_CARGO_SUPPLIES
 from vgap_bot.model import Planet, RstFile, Ship
-from vgap_bot.playbook import load_playbooks
+from vgap_bot.playbook import load_playbooks, parse_feature_expression
 from vgap_bot.playbook_features import (
     CORE_FEATURES,
     STATIC_MISSING,
@@ -447,6 +447,15 @@ class FeatureProviderNativeTypeTest(unittest.TestCase):
         with self.assertRaises(FeatureUnavailable) as caught:
             provider.resolve("planet_native_type", ship_obj)
         self.assertIn("planet feature", caught.exception.reason)
+
+    def test_string_literal_comparison_resolves(self) -> None:
+        provider, obj = self._planet_provider(4, natives=100)
+        expr = parse_feature_expression(
+            'planet_native_type == "avian"', self.bundle.feature_vocabulary
+        )
+        value, missing = provider.evaluate(expr, obj)
+        self.assertEqual(missing, {})
+        self.assertTrue(value)
 
     def test_determinism(self) -> None:
         provider, obj = self._planet_provider(6, natives=5000)

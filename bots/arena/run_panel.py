@@ -56,11 +56,14 @@ if str(ROOT) not in sys.path:  # allow ``python bots/arena/run_panel.py``
 
 from bots.arena.run_league import parse_seeds  # noqa: E402
 from bots.arena.run_match import (  # noqa: E402
+    MODE_FIELDS as ENV_MODE_FIELDS,
     MatchConfig,
     MatchError,
     bot_version,
+    collect_modes,
     match_id,
     read_json,
+    read_modes,
     write_json,
 )
 from bots.arena.run_series import (  # noqa: E402
@@ -350,6 +353,7 @@ def _match_entry(
         "delta": record.get("delta"),
         "turns_completed": record.get("turns_completed"),
         "bot_version": saved_version,
+        "modes": read_modes(saved),
         "races": _races_of(saved),
         "probes": {},
         "probe_errors": [],
@@ -375,6 +379,7 @@ def build_panel(
     *,
     bot_version_value: str,
     probe_fn=probe_match,
+    modes: dict | None = None,
 ) -> dict:
     """The panel document from a finished series summary.
 
@@ -383,6 +388,9 @@ def build_panel(
     noise.  Reused archives of the *same* version are recorded as a
     warning (a resumed panel is legitimate, a mixed one is not).
     """
+    modes_snapshot = read_modes(
+        {"modes": modes if modes is not None else collect_modes()}
+    )
     matches = [
         _match_entry(
             record,
@@ -415,6 +423,7 @@ def build_panel(
         "seeds": list(config.seeds),
         "turns": config.turns,
         "mode": config.mode(),
+        "modes": modes_snapshot,
         "config": config.as_dict(),
         "warnings": warnings,
         "series": {
@@ -543,6 +552,19 @@ def compare_panels(baseline: dict, candidate: dict) -> dict:
     comparison of one bot version or of two different game modes.
     """
     warnings = _guard_panels(baseline, candidate)
+    # Rollout modes are information here, never a guard: an off/enforce A/B
+    # is exactly what a baseline/candidate comparison is for.  The snapshot
+    # is attached to the report so the arms stay distinguishable later.
+    base_modes = read_modes(baseline)
+    cand_modes = read_modes(candidate)
+    for key in ENV_MODE_FIELDS:
+        if base_modes[key] != cand_modes[key]:
+            left = base_modes[key] or "off"
+            right = cand_modes[key] or "off"
+            warnings.append(
+                f"mode {key!r} differs between panels: "
+                f"baseline {left!r}, candidate {right!r}"
+            )
     base = {item.get("seed"): item for item in baseline.get("matches", [])}
     cand = {item.get("seed"): item for item in candidate.get("matches", [])}
     common = sorted(seed for seed in base.keys() & cand.keys() if seed is not None)
@@ -714,6 +736,11 @@ def compare_panels(baseline: dict, candidate: dict) -> dict:
             "candidate": mode_of(candidate),
             "same": mode_of(baseline) == mode_of(candidate),
         },
+        "modes": {
+            "baseline": base_modes,
+            "candidate": cand_modes,
+            "same": base_modes == cand_modes,
+        },
         "warnings": warnings,
         "seeds": {
             "common": common,
@@ -772,6 +799,18 @@ def render_panel_report(comparison: dict) -> str:
     totals = scores.get("totals") or {}
     mode = comparison.get("mode") or {}
     base_mode = mode.get("baseline") or {}
+    env_modes = comparison.get("modes") or {}
+    base_modes = env_modes.get("baseline") or {}
+    cand_modes = env_modes.get("candidate") or {}
+
+    def mode_pair(key: str) -> str:
+        def shown(value) -> str:
+            if not value:
+                return "off" if key in ("intent", "playbook") else "-"
+            return str(value)
+
+        return f"`{shown(base_modes.get(key))}` / `{shown(cand_modes.get(key))}`"
+
     lines = [
         f"# Панель: `{base.get('label')}` → `{cand.get('label')}`",
         "",
@@ -783,6 +822,11 @@ def render_panel_report(comparison: dict) -> str:
         f"shiplist `{base_mode.get('shiplist') or 'standard'}`, "
         f"старт `{base_mode.get('planets_per_race')}` планета(ы) / "
         f"`{base_mode.get('ships_per_race')}` кораблей",
+        f"- Режимы (env, base / cand): intent {mode_pair('intent')}, "
+        f"playbook {mode_pair('playbook')}, "
+        f"bundle {mode_pair('playbook_bundle')}, "
+        f"targets {mode_pair('playbook_targets')}, "
+        f"rules {mode_pair('playbook_rules')}",
         f"- Общие seed: {seeds.get('common')}",
         f"- Со счётом у обеих панелей: {seeds.get('scored')}",
         f"- Только в baseline: {seeds.get('only_baseline')}",
@@ -862,6 +906,7 @@ def run_panel(config: PanelConfig, *, runner=None, log=print, probe_fn=probe_mat
     out = Path(config.out)
     out.mkdir(parents=True, exist_ok=True)
     version = bot_version()
+    modes = collect_modes()
     log(
         f"panel {config.label}: seeds {list(config.seeds)}, turns {config.turns}, "
         f"opponent {config.opponent}, bot races {config.bot_race_count}, "
@@ -883,7 +928,7 @@ def run_panel(config: PanelConfig, *, runner=None, log=print, probe_fn=probe_mat
             f"{version} -> {version_after}; the matches are not one version"
         )
     panel = build_panel(
-        config, summary, bot_version_value=version, probe_fn=probe_fn
+        config, summary, bot_version_value=version, probe_fn=probe_fn, modes=modes
     )
     write_json(out / PANEL_JSON, panel)
     write_json(out / SUMMARY_JSON, summary)

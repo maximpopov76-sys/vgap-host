@@ -235,3 +235,17 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
    `economy.base_priority`, ...).
 4. Rule-level allowlist реализован (R3, см. выше); осталось решить, как
    хранить A/B-версии state book.
+
+## R9 (2026-12-16): снимок режимов в аренных архивах
+
+Арена теперь пишет `modes` в `match.json` и `panel.json` (объект с ключами
+`intent`, `playbook`, `playbook_bundle`, `playbook_targets`, `playbook_rules`;
+все значения — JSON-строки, не заданное → `""`). Bundle нормализуется до
+basename, target/rule-фильтры — до отсортированного списка токенов, так что
+одинаковые A/B-армы дают одинаковые метаданные. Снимок фиксируется при
+создании `MatchContext` из env процесса и попадает в `REPORT.md` матча.
+`panel.json` дублирует режим на уровне панели и в `matches[]`;
+`panel-report.json`/`.md` показывают пару baseline/candidate и отличающиеся
+режимы, но не запрещают сравнение `off` vs `enforce`. Подробности —
+`bots/ARENA.md`, раздел «Режимы окружения в match.json / panel.json».
+Тесты: `tests/test_arena_modes.py`; ruff изменённых py-файлов чисто.

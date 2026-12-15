@@ -66,7 +66,7 @@ import struct
 import sys
 import tarfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -106,7 +106,10 @@ __all__ = [
     "MatchConfig",
     "MatchContext",
     "MatchError",
+    "MODE_ENV",
+    "MODE_FIELDS",
     "PROGRESS_FORMAT",
+    "collect_modes",
     "RunLog",
     "bot_version",
     "build_parser",
@@ -120,6 +123,7 @@ __all__ = [
     "match_id",
     "parse_races",
     "prepare_client",
+    "read_modes",
     "reconcile_state",
     "replay_client_dir",
     "replay_turns",
@@ -660,6 +664,70 @@ def match_id(config: MatchConfig) -> str:
     )
 
 
+# ---------------------------------------------------------------------------
+# Environment modes recorded in match.json / panel.json
+# ---------------------------------------------------------------------------
+#: Rollout switches the arena process passes to the bot subprocesses.  They
+#: are not part of ``match_id`` (two A/B arms use the same seeds), so without
+#: this snapshot an ``off``/``enforce`` comparison cannot be reproduced from
+#: the archive alone.  Keys are the JSON ``modes`` fields; values are the
+#: environment variables read at match/panel time.
+MODE_ENV: dict[str, str] = {
+    "intent": "VGAP_INTENT_MODE",
+    "playbook": "VGAP_PLAYBOOK_MODE",
+    "playbook_bundle": "VGAP_PLAYBOOK_BUNDLE",
+    "playbook_targets": "VGAP_PLAYBOOK_TARGETS",
+    "playbook_rules": "VGAP_PLAYBOOK_RULES",
+}
+MODE_FIELDS: tuple[str, ...] = tuple(MODE_ENV)
+
+
+def _mode_tokens(value: str) -> str:
+    """Comma/semicolon list -> sorted, unique, comma-joined tokens."""
+    tokens = {
+        token.strip()
+        for token in value.replace(";", ",").split(",")
+        if token.strip()
+    }
+    return ",".join(sorted(tokens))
+
+
+def collect_modes(env=None) -> dict[str, str]:
+    """JSON-safe snapshot of the rollout environment.
+
+    Unset/blank variables become ``""`` (the effective default is ``off``).
+    Mode names are lower-cased, a bundle is reduced to its basename and the
+    target/rule filters to a sorted token list, so two runs with the same
+    selection produce byte-identical metadata.  ``env`` defaults to
+    ``os.environ``; passing a mapping makes the snapshot testable.
+    """
+    source = os.environ if env is None else env
+    modes: dict[str, str] = {}
+    for key, variable in MODE_ENV.items():
+        raw = source.get(variable)
+        text = "" if raw is None else str(raw).strip()
+        if key in ("intent", "playbook"):
+            text = text.lower()
+        elif key == "playbook_bundle" and text:
+            text = Path(text).name or text
+        elif key in ("playbook_targets", "playbook_rules"):
+            text = _mode_tokens(text)
+        modes[key] = text
+    return modes
+
+
+def read_modes(document: dict | None) -> dict[str, str]:
+    """The ``modes`` of a match/panel document; old documents read empty."""
+    saved = (document or {}).get("modes")
+    if not isinstance(saved, dict):
+        return {key: "" for key in MODE_FIELDS}
+    result: dict[str, str] = {}
+    for key in MODE_FIELDS:
+        value = saved.get(key)
+        result[key] = "" if value is None else str(value)
+    return result
+
+
 @dataclass
 class MatchContext:
     config: MatchConfig
@@ -675,6 +743,9 @@ class MatchContext:
     fizz: Path
     client_template: Path | None
     vpa_dir: Path
+    #: Rollout env captured when the match context is created; written to
+    #: match.json at the end even if the environment changes later on.
+    modes: dict[str, str] = field(default_factory=collect_modes)
 
     @property
     def vpa_bin(self) -> Path:
@@ -1620,6 +1691,7 @@ def build_match_json(
         "shiplist": context.config.shiplist,
         "opponent": context.config.opponent,
         "series": context.config.series_name,
+        "modes": read_modes({"modes": getattr(context, "modes", None)}),
         "races": {
             "mp": list(mp_races),
             "opponent": list(opponent_races),
@@ -1661,6 +1733,24 @@ def build_match_json(
     }
 
 
+def _modes_line(modes: dict[str, str]) -> str:
+    """One REPORT.md line naming the rollout env this match was played with."""
+
+    def shown(key: str) -> str:
+        value = modes.get(key, "")
+        if key in ("intent", "playbook"):
+            return value or "off"
+        return value or "-"
+
+    return (
+        "- **Modes:** intent "
+        f"`{shown('intent')}`, playbook `{shown('playbook')}`, "
+        f"bundle `{shown('playbook_bundle')}`, "
+        f"targets `{shown('playbook_targets')}`, "
+        f"rules `{shown('playbook_rules')}`"
+    )
+
+
 def _race_table(scores: list[RaceScore], mp_races: tuple[int, ...]) -> str:
     lines = [
         "| Race | Seat | Score | Planets | Bases | Warships | Freighters |",
@@ -1699,6 +1789,7 @@ def build_report(context: MatchContext, match: dict) -> str:
         f"- **Turns:** {match['turns_completed']}/{match['turns_requested']}",
         f"- **Races:** mp {match['races']['mp']} vs opponent "
         f"{match['races']['opponent']}",
+        _modes_line(read_modes(match)),
         f"- **Duration:** {format_duration(duration)} "
         f"({per_turn:.1f}s/turn)" if per_turn else f"- **Duration:** {format_duration(duration)}",
         "",

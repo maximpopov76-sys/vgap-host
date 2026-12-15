@@ -47,9 +47,8 @@ In enforce mode:
 
    Stage 4E adds a post-plan pass for ship object targets.  After
    ``plan_military`` the playbook is evaluated again with the real
-   ``ShipTask`` list; the pre-plan evaluation works on an unsaved copy of
-   the state book and the post-plan pass commits the final state, so there
-   is still one state transition per turn.  Only::
+   ``ShipTask`` list; the engine's same-turn handling keeps a rule from
+   counting twice, and the post-plan pass saves the final state.  Only::
 
        ship:<id>:logistics.fuel_margin_pct
        ship:<id>:logistics.round_trip_when_no_refuel
@@ -670,6 +669,7 @@ def run_enforce(
     context: dict | None = None,
     tasks: Any = (),
     targets: Any = None,
+    save_state: bool = True,
 ) -> EnforceOutcome | None:
     """Run the pre-plan enforce pass, or ``None`` when the mode is not enforce.
 
@@ -723,6 +723,14 @@ def run_enforce(
         )
         book = RuleEngineState.load(book_path)
         result = RuleEngine(loaded).step(feature_context, book)
+        if book_path is not None and save_state:
+            # A caller that only uses the pre-plan pass persists its state
+            # here.  PlayerBot passes save_state=False: the post-plan pass
+            # (Stage 4E) evaluates again with the real tasks and saves the
+            # final state, so a task-dependent rule deactivated by the
+            # task-less pre-plan evaluation must not block its own
+            # re-activation through the cooldown check.
+            book.save(book_path)
         winners = {
             target: record.get("winner")
             for target, record in result.targets.items()

@@ -2943,6 +2943,9 @@ class PlayerBot:
             mode=playbook_mode,
             bundle=self.playbook_bundle,
             context=self.playbook_context,
+            # The post-plan pass below evaluates again with real tasks and
+            # saves the final state book.
+            save_state=False,
         )
         if enforce is not None:
             settings = enforce.economy

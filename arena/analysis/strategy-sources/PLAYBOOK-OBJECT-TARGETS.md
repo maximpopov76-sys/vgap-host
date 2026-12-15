@@ -93,8 +93,10 @@ Counters/overrides:
 
 - Stage 4C добавил первого потребителя: `defense.dp_mode` на `planet:*`
   применяется в `plan_economy`/enforce (см. `PLAYBOOK-OBJECT-CONSUMER.md`).
-  Ship `logistics.*` object targets пока не применяются (нужен post-plan
-  слой с реальными ShipTask/топливным бюджетом).
+- Stage 4E добавил post-plan потребителя ship targets:
+  `logistics.fuel_margin_pct`/`round_trip_when_no_refuel` на `ship:*`
+  корректируют парную топливную загрузку уже спланированной задачи (см.
+  `PLAYBOOK-SHIP-CONSUMER.md`). Прочие ship targets остаются skipped.
 - `compile_playbook` помечает object-правила как `planned` (в
   `StrategyProfile` нет объектного слоя).
 - Fuzz не моделирует объекты (один sample = один мир): global и object

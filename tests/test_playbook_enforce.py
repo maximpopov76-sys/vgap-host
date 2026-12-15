@@ -1041,6 +1041,35 @@ class ApplyShipPolicyTests(unittest.TestCase):
         self.assertIn("does not move", skipped["ship:10:logistics.fuel_margin_pct"])
 
 
+class PrePlanStateSaveTests(unittest.TestCase):
+    """Stage 4E: the caller decides who persists the state book."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+        self.world = World.from_rst(self.rst)
+
+    def enforce(self, **kwargs):
+        with clean_env():
+            return run_enforce(
+                self.world,
+                rst=self.rst,
+                settings=EconomySettings(),
+                military_settings=MilitarySettings(),
+                mode="enforce",
+                **kwargs,
+            )
+
+    def test_pre_plan_state_is_only_saved_when_asked(self):
+        outcome = self.enforce(save_state=False)
+        self.assertIsNotNone(outcome)
+        self.assertEqual(state_files(self.directory), [])
+        self.enforce()
+        self.assertTrue(state_files(self.directory))
+
+
 class PostPlanErrorTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

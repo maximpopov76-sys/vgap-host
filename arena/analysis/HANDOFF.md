@@ -182,3 +182,5 @@ VGAP_INTENT_MODE=enforce PYTHONPATH=. .venv/bin/python -m bots.arena.run_panel \
 - Корпус источников DOS_F: идёт инвентаризация `arena/analysis/strategy-sources/SOURCE-INVENTORY.md` (VGAPHINT, RACE_*, Shaskov, FIDO_ECH, OTC-отчёты).
 
 - Долгосрочное видение «Джарвис» для игрока (брифинг хода, автоматизация рутины, командный режим, корпус знаний): `arena/analysis/JARVIS-VISION.md`. Не забыть при планировании 0.4+/Golden_Games/ассистента.
+
+- Решение пользователя (2026-12-15): Python остаётся на роли кластеризации/выделения паттернов — JEV проиграл по времени/масштабу; JEV рассматривается только как offline-оценщик паттернов/правил (при доказанной пользе). Векторная БД/корпус знаний — отложено до структурных решений (см. `STRATEGY-KNOWLEDGE-BASE.md`, `JARVIS-VISION.md`).

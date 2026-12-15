@@ -135,6 +135,7 @@ VGAP_INTENT_MODE=enforce PYTHONPATH=. .venv/bin/python -m bots.arena.run_panel \
 - `intent_mode` не пишется в `panel.json`; enforce подтверждать по `task`-полям
   в decisions и host-логам.
 - Для весов/правил: финальный арбитр — PHost-панель и пробы, не LLM/JEV.
+- **Голосовые уведомления обязательны** (`AGENTS.md`, `PROCESS.md` §9) (`say --cue question/done/agent/agent-done/attention/error`, см. `PROCESS.md` §9 и `AGENTS.md`): вызывать shell-команду `say`, а не только писать в чат.
 - Не коммитить проприетарные файлы VPA (`PLANETS.EXE`, `RESOURCE.PLN`,
   `REG.KEY`, `VPH35.DLL` и т.п.), ключи, архивы матчей, `.opencode`, `.venv`,
   `games/`, `clients/`, `shiplists/`, `backups/`, логи.

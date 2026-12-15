@@ -36,7 +36,7 @@
 не закрыты базовые потребности. Источник ядра: `STRATEGY-EARLY-GAME.md`
 (спецификация пользователя) + общие советы `VGAPHINT.TXT`/`VP_STRAT`.
 
-Покрытие: 20 правил, early (13) + mid (7), late — заглушка.
+Покрытие: 20 правил для early/mid, late — заглушка.
 
 ### PB-GEN-EXP-001 — Первая волна: 4–6 дешёвых колонизаторов
 `[STRAT]` · confidence **high** · status **confirmed** · mechanics: no
@@ -273,7 +273,7 @@
 Super Refit; Loki (антиклок 10 ly); терраформеры; клонирование;
 Fed Crew Bonus (+3 люка носителям, +25 защиты, всё оружие при повреждениях).
 
-Покрытие: 20 правил, early (13) + mid (7), late — заглушка.
+Покрытие: 20 правил для early/mid, late — заглушка.
 
 ### PB-FED-ECO-001 — Налоги: 25% на первом ходу, дальше держать ~60–65 счастья
 `[ECON]` · confidence **medium** · status **probable** · mechanics: **yes** (happiness)

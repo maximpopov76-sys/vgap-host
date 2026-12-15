@@ -250,7 +250,7 @@
           "objectives": {"expand": 6, "economy": 6, "fleet": 3, "defend": 3, "tech": 4, "diplomacy": 2},
           "objective_metrics": {"expand": ["planets_owned", "population"], "economy": ["money", "empire_factories_ratio"], "defend": ["threat_level"], "tech": ["tech_avg"]},
           "policies": {"economy": {"tax_policy": "growth"}, "fleet": {"doctrine": "defend"}},
-          "coverage": {"status": "pilot", "rules": 13}
+          "coverage": {"status": "pilot"}
         },
         "mid": {
           "turns": [21, 60],
@@ -258,7 +258,7 @@
           "objectives": {"expand": 4, "economy": 5, "fleet": 5, "defend": 4, "tech": 5, "deny": 2},
           "objective_metrics": {"expand": ["planets_owned"], "economy": ["money"], "fleet": ["firepower"], "defend": ["threat_level"]},
           "policies": {"economy": {"tax_policy": "balanced"}, "fleet": {"doctrine": "patrol"}},
-          "coverage": {"status": "pilot", "rules": 7}
+          "coverage": {"status": "pilot"}
         },
         "late": {
           "objectives": {"fleet": 7, "defend": 5, "capture": 4, "score": 5},
@@ -693,7 +693,7 @@
           "objectives": {"expand": 6, "economy": 6, "fleet": 3, "defend": 4, "tech": 4, "diplomacy": 2},
           "objective_metrics": {"expand": ["planets_owned"], "economy": ["money"], "defend": ["threat_level"], "tech": ["tech_avg"]},
           "policies": {"economy": {"tax_policy": "balanced"}, "fleet": {"doctrine": "defend"}},
-          "coverage": {"status": "pilot", "rules": 13}
+          "coverage": {"status": "pilot"}
         },
         "mid": {
           "turns": [21, 60],
@@ -701,7 +701,7 @@
           "objectives": {"expand": 4, "economy": 5, "fleet": 6, "defend": 5, "tech": 5, "deny": 3},
           "objective_metrics": {"fleet": ["firepower"], "defend": ["threat_level"], "deny": ["enemy_fleet_ratio"]},
           "policies": {"economy": {"tax_policy": "balanced"}, "fleet": {"doctrine": "patrol"}},
-          "coverage": {"status": "pilot", "rules": 7}
+          "coverage": {"status": "pilot"}
         },
         "late": {
           "objectives": {"fleet": 8, "defend": 5, "capture": 4, "score": 6},

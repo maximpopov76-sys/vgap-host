@@ -1170,6 +1170,31 @@ class ViewerDatabasesApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
+    @staticmethod
+    def turn(number: int, scores: dict[int, tuple[int, int, int, int]]) -> bytes:
+        """One ``TURN`` block: 116-byte header + 11x4 int16 scores."""
+        values = [0] * 44
+        for race, components in scores.items():
+            offset = (race - 1) * 4
+            values[offset:offset + 4] = list(components)
+        stamp = b"12-14-202614:38:49"
+        return (
+            b"TURN"
+            + struct.pack("<IH", 0, number)
+            + stamp.ljust(18, b"\x00")
+            + struct.pack("<44h", *values)
+        )
+
+    @classmethod
+    def database(cls, *turns: bytes) -> bytes:
+        return b"VPA Database\r\n\x06" + b"".join(turns)
+
+    def add_database(self, relative: str, content: bytes) -> Path:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        return path
+
     def test_flat_scan_parses_races_and_reports(self) -> None:
         body = self.scan(path=str(self.root))
         self.assertTrue(body["exists"])
@@ -1193,6 +1218,71 @@ class ViewerDatabasesApiTests(unittest.TestCase):
             self.assertEqual(item["report"], str(self.root / "REPORT.md"))
             self.assertTrue(Path(item["directory"]).is_dir())
             self.assertGreater(item["size"], 0)
+
+    def test_entries_carry_mtime_and_sortable_metrics(self) -> None:
+        body = self.scan(path=str(self.root))
+        for item in body["databases"]:
+            self.assertIsInstance(item["mtime"], int)
+            stat = Path(item["path"]).stat()
+            self.assertEqual(item["mtime"], int(stat.st_mtime))
+            # The Tests tab sorts by these fields; a broken DB has no metrics.
+            self.assertIn("metrics", item)
+            self.assertIn("metrics_error", item)
+            if item["metrics"] is None:
+                self.assertTrue(item["metrics_error"])
+            else:
+                self.assertIn("turns", item["metrics"])
+                self.assertIn("mp", item["metrics"])
+        ordered = sorted(body["databases"], key=lambda item: item["mtime"])
+        self.assertEqual(
+            [item["mtime"] for item in ordered],
+            sorted(item["mtime"] for item in body["databases"]),
+        )
+
+    def test_metrics_from_valid_database(self) -> None:
+        first = self.turn(1, {1: (1, 0, 0, 0)})
+        last = self.turn(
+            5,
+            {
+                1: (3, 2, 5, 1),   # 3*10 + 2*10 + 5 + 1*120 = 175
+                2: (1, 0, 0, 0),   # 10
+                11: (10, 0, 0, 2), # 100 + 240 = 340
+            },
+        )
+        path = self.add_database("scored/VPA4.DB", self.database(first, last))
+        body = self.scan(path=str(self.root))
+        item = next(
+            entry for entry in body["databases"] if entry["path"] == str(path.resolve())
+        )
+        self.assertIsNone(item["metrics_error"])
+        metrics = item["metrics"]
+        self.assertEqual(metrics["turns"], 2)
+        self.assertEqual(metrics["first_turn"], 1)
+        self.assertEqual(metrics["last_turn"], 5)
+        self.assertEqual(metrics["mp"], 175 + 10 + 340)
+        self.assertEqual(metrics["mp_per_race"], round(525 / 11))
+        self.assertEqual(metrics["leader"], {"race": 11, "score": 340})
+        self.assertEqual(len(metrics["scores"]), 11)
+        race1 = metrics["scores"][0]
+        self.assertEqual(
+            race1,
+            {
+                "race": 1,
+                "score": 175,
+                "planets": 3,
+                "bases": 1,
+                "combat_ships": 2,
+                "freighters": 5,
+            },
+        )
+
+    def test_broken_database_has_no_metrics(self) -> None:
+        body = self.scan(path=str(self.root))
+        broken = next(
+            item for item in body["databases"] if item["name"] == "VPA1.DB"
+        )
+        self.assertIsNone(broken["metrics"])
+        self.assertIn("VpaDbError", broken["metrics_error"])
 
     def test_depth_prunes_nested_directories(self) -> None:
         body = self.scan(path=str(self.root), max_depth=1)

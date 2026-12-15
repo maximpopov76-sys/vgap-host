@@ -12,7 +12,8 @@
   let race = 1;
   let report = null;
   let launchText = '';
-  let dryRun = true;
+  let sortKey = 'mtime';
+  let sortDir = 'desc';
   let loading = false;
   let busy = false;
   let message = '';
@@ -50,7 +51,7 @@
     }
   }
 
-  $: visible = databases.filter((db) => {
+  $: filtered = databases.filter((db) => {
     const query = filter.trim().toLowerCase();
     if (!query) return true;
     return (
@@ -58,6 +59,47 @@
       db.directory.toLowerCase().includes(query)
     );
   });
+
+  $: visible = [...filtered].sort((a, b) => {
+    const left = sortValue(a, sortKey);
+    const right = sortValue(b, sortKey);
+    let order =
+      typeof left === 'string' ? left.localeCompare(right) : left - right;
+    if (order === 0) order = a.path.localeCompare(b.path);
+    return sortDir === 'asc' ? order : -order;
+  });
+
+  function sortValue(db, key) {
+    if (key === 'name') return db.name.toLowerCase();
+    if (key === 'mtime') return db.mtime || 0;
+    if (key === 'turns') return db.metrics ? db.metrics.turns : -1;
+    if (key === 'mp') return db.metrics ? db.metrics.mp : -1;
+    return 0;
+  }
+
+  function toggleSort(key) {
+    if (sortKey === key) {
+      sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sortKey = key;
+      sortDir = key === 'mtime' ? 'desc' : 'asc';
+    }
+  }
+
+  function sortArrow(key) {
+    if (sortKey !== key) return '';
+    return sortDir === 'asc' ? '▲' : '▼';
+  }
+
+  function formatMtime(value) {
+    if (!value) return '—';
+    const date = new Date(value * 1000);
+    const pad = (number) => String(number).padStart(2, '0');
+    return (
+      `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+      ` ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    );
+  }
 
   async function open(db) {
     selected = db;
@@ -81,13 +123,11 @@
       const result = await api.viewerLaunch(
         db.directory,
         Number(race || db.race || 1),
-        dryRun
+        false
       );
       const command = (result.launch.command || []).join(' ');
       const lines = [`$ ${command}`];
-      if (result.launch.dry_run) {
-        lines.push('(dry-run: VPA не запускался)');
-      } else if (result.launch.message) {
+      if (result.launch.message) {
         lines.push(result.launch.message);
       } else {
         const prep = result.launch.prep || {};
@@ -161,9 +201,29 @@
     <table>
       <thead>
         <tr>
-          <th>База</th>
+          <th>
+            <button class="sort-button" on:click={() => toggleSort('name')}>
+              База {sortArrow('name')}
+            </button>
+          </th>
           <th>Раса</th>
           <th>КиБ</th>
+          <th>
+            <button class="sort-button" on:click={() => toggleSort('mtime')}>
+              Изменена {sortArrow('mtime')}
+            </button>
+          </th>
+          <th>
+            <button class="sort-button" on:click={() => toggleSort('turns')}>
+              Ходов {sortArrow('turns')}
+            </button>
+          </th>
+          <th>
+            <button class="sort-button" on:click={() => toggleSort('mp')}>
+              MP {sortArrow('mp')}
+            </button>
+          </th>
+          <th>Лидер</th>
           <th>Каталог</th>
           <th>Действия</th>
         </tr>
@@ -177,6 +237,18 @@
             </td>
             <td>{db.race || '?'}</td>
             <td>{(db.size / 1024).toFixed(1)}</td>
+            <td title={new Date(db.mtime * 1000).toLocaleString()}>
+              {formatMtime(db.mtime)}
+            </td>
+            <td title={db.metrics_error || ''}>
+              {db.metrics ? db.metrics.turns : '—'}
+            </td>
+            <td title={db.metrics_error || ''}>
+              {db.metrics ? db.metrics.mp : '—'}
+            </td>
+            <td>
+              {db.metrics ? `${db.metrics.leader.race}: ${db.metrics.leader.score}` : '—'}
+            </td>
             <td class="muted" title={db.directory}>{shortDir(db.directory)}</td>
             <td class="row-actions">
               <button class="ghost small-button" on:click={() => open(db)}>
@@ -197,7 +269,7 @@
           </tr>
         {:else}
           <tr>
-            <td colspan="5" class="muted">
+            <td colspan="9" class="muted">
               {databases.length ? 'Ничего не подходит под фильтр.' : 'Базы не найдены.'}
             </td>
           </tr>
@@ -223,17 +295,54 @@
           {/each}
         </select>
       </label>
-      <label
-        class="inline-check"
-        title="Только показать команду запуска, ничего не запускать"
-      >
-        <input type="checkbox" bind:checked={dryRun} disabled={busy} />
-        <span>dry-run</span>
-      </label>
       <button class="primary" on:click={() => launch(selected)} disabled={busy}>
         Запустить vpa {race} …
       </button>
     </div>
+
+    {#if selected.metrics}
+      <div class="metrics-summary">
+        <span>Ходов: <b>{selected.metrics.turns}</b></span>
+        <span>
+          Первый/последний:
+          <b>{selected.metrics.first_turn}/{selected.metrics.last_turn}</b>
+        </span>
+        <span>MP: <b>{selected.metrics.mp}</b></span>
+        <span>MP/раса: <b>{selected.metrics.mp_per_race}</b></span>
+        <span>
+          Лидер:
+          <b>{selected.metrics.leader.race} ({selected.metrics.leader.score})</b>
+        </span>
+      </div>
+      <div class="db-table">
+        <table class="scores-table">
+          <thead>
+            <tr>
+              <th>Race</th>
+              <th>Score</th>
+              <th>Planets</th>
+              <th>Bases</th>
+              <th>Warships</th>
+              <th>Freighters</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each selected.metrics.scores as item (item.race)}
+              <tr>
+                <td>{item.race}</td>
+                <td>{item.score}</td>
+                <td>{item.planets}</td>
+                <td>{item.bases}</td>
+                <td>{item.combat_ships}</td>
+                <td>{item.freighters}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else if selected.metrics_error}
+      <p class="muted small">Метрики недоступны: {selected.metrics_error}</p>
+    {/if}
 
     {#if launchText}
       <pre class="log-content">{launchText}</pre>
@@ -289,6 +398,28 @@
   th {
     color: var(--muted);
     font-weight: 600;
+  }
+  .sort-button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sort-button:hover {
+    color: var(--text);
+  }
+  .metrics-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    margin: 0.25rem 0 0.75rem;
+    font-size: 0.92rem;
+  }
+  .scores-table {
+    margin-bottom: 1rem;
   }
   tr.active td {
     background: var(--bg-elev-2);

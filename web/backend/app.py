@@ -44,6 +44,8 @@ from vgap_host import workspace as workspace_mod
 from vgap_host.logging_utils import get_logger
 from vgap_host.master import create_universe
 from vgap_host.phost import PhostEngine, PhostError
+from bots.arena.score import RACE_COUNT, scores_from_turn, total_score
+from bots.tools.vpadb import VpaDB
 from vgap_bot import batch as bot_batch
 from vgap_bot.military import MilitarySettings
 from vgap_bot.player import PlayerBot
@@ -1655,6 +1657,61 @@ DB_SCAN_DEPTH = 4
 #: ``VPA<N>.DB`` -- the race is the number in the name.
 _VPA_DB_RE = re.compile(r"^VPA(\d{1,3})\.DB$", re.IGNORECASE)
 
+#: Metrics cache: path -> (size, mtime, metrics, error).  A database is
+#: re-parsed only when its size or mtime changes.
+_DB_METRICS_CACHE: dict[str, tuple[int, int, dict[str, Any] | None, str | None]] = {}
+_DB_METRICS_CACHE_LIMIT = 1024
+
+
+def _db_metrics(
+    path: Path, size: int, mtime: int
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Score metrics for one VPA database, cached by path+size+mtime.
+
+    A broken or unreadable database is not an error for the whole scan:
+    ``(None, "<reason>")`` is returned and the Tests tab shows ``—``.
+    """
+    key = str(path)
+    cached = _DB_METRICS_CACHE.get(key)
+    if cached is not None and cached[0] == size and cached[1] == mtime:
+        return cached[2], cached[3]
+    metrics: dict[str, Any] | None = None
+    error: str | None = None
+    try:
+        db = VpaDB(path)
+        db.parse()
+        if not db.turns:
+            raise ValueError("в базе нет ходов")
+        last = db.turns[-1]
+        scores = scores_from_turn(last)
+        mp = total_score(scores)
+        leader = max(scores, key=lambda item: item.total)
+        metrics = {
+            "turns": len(db.turns),
+            "first_turn": db.turns[0].number,
+            "last_turn": last.number,
+            "mp": mp,
+            "mp_per_race": round(mp / RACE_COUNT),
+            "leader": {"race": leader.race, "score": leader.total},
+            "scores": [
+                {
+                    "race": item.race,
+                    "score": item.total,
+                    "planets": item.planets,
+                    "bases": item.bases,
+                    "combat_ships": item.combat_ships,
+                    "freighters": item.freighters,
+                }
+                for item in scores
+            ],
+        }
+    except (OSError, ValueError) as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    if len(_DB_METRICS_CACHE) >= _DB_METRICS_CACHE_LIMIT and key not in _DB_METRICS_CACHE:
+        _DB_METRICS_CACHE.clear()
+    _DB_METRICS_CACHE[key] = (size, mtime, metrics, error)
+    return metrics, error
+
 
 def _race_from_db_name(name: str) -> int:
     """Race encoded in a ``VPA<N>.DB`` name (0 when unknown/out of range)."""
@@ -1670,8 +1727,9 @@ def _scan_databases(root: Path, max_depth: int) -> list[dict[str, Any]]:
 
     Symlinks that lead outside *root* are skipped (the archive is read-only
     viewing) and a directory that cannot be read is simply skipped.  Each
-    entry carries the race parsed from the name, the size/mtime and the
-    nearest ``REPORT.md`` up to *root*.
+    entry carries the race parsed from the name, the size/mtime, the nearest
+    ``REPORT.md`` up to *root* and the score metrics of the database itself
+    (``metrics`` is ``None`` with a ``metrics_error`` when unreadable).
     """
     found: list[dict[str, Any]] = []
     base_depth = len(root.parts)
@@ -1694,6 +1752,9 @@ def _scan_databases(root: Path, max_depth: int) -> list[dict[str, Any]]:
                 except OSError:
                     continue
                 report = _find_report(resolved, root)
+                metrics, metrics_error = _db_metrics(
+                    resolved, stat.st_size, int(stat.st_mtime)
+                )
                 found.append(
                     {
                         "name": name,
@@ -1703,6 +1764,8 @@ def _scan_databases(root: Path, max_depth: int) -> list[dict[str, Any]]:
                         "mtime": int(stat.st_mtime),
                         "race": _race_from_db_name(name),
                         "report": str(report) if report else None,
+                        "metrics": metrics,
+                        "metrics_error": metrics_error,
                     }
                 )
     except OSError:  # pragma: no cover - unreadable root
@@ -1719,8 +1782,9 @@ def viewer_databases(
     """Flat list of every VPA database under an archive root.
 
     The Tests tab uses this to show all available ``VPA*.DB`` at once with
-    the race parsed from the name and the buttons that open the report or
-    launch VPA.  A missing directory is an empty list, not an error.
+    the race parsed from the name, the modification time, the score metrics
+    of the latest turn and the buttons that open the report or launch VPA.
+    A missing directory is an empty list, not an error.
     """
     root = _viewer_path(path) if path else _viewer_default_root()
     payload: dict[str, Any] = {

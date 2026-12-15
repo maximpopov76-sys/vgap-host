@@ -180,3 +180,5 @@ VGAP_INTENT_MODE=enforce PYTHONPATH=. .venv/bin/python -m bots.arena.run_panel \
 - Предварительные тайминги: `arena/analysis/WORKFLOW-BENCHMARK.md` (match 125.5с, replay 38.1с, digest 5.3с, Python digest 10с/probes 12.4с/analyze 3.5с; analysis/patches ~19 мин).
 - Решение по векторной базе/праву/структуре знаний: `arena/analysis/STRATEGY-KNOWLEDGE-BASE.md` (канон — markdown/JSON правила; корпус и FTS/векторный индекс — локально в `data/`, не в публичном git).
 - Корпус источников DOS_F: идёт инвентаризация `arena/analysis/strategy-sources/SOURCE-INVENTORY.md` (VGAPHINT, RACE_*, Shaskov, FIDO_ECH, OTC-отчёты).
+
+- Долгосрочное видение «Джарвис» для игрока (брифинг хода, автоматизация рутины, командный режим, корпус знаний): `arena/analysis/JARVIS-VISION.md`. Не забыть при планировании 0.4+/Golden_Games/ассистента.

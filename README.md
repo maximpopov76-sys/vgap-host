@@ -174,6 +174,7 @@ say "работает и из любой папки"                # глоба
 - `arena/analysis/GITHUB-RELEASE.md` — чек-лист подготовки к пушу релиза 0.1.0.
 - `arena/analysis/JEV-PLAN.md`, `JEV-EVAL-PROTOCOL.md` — план/протокол оценки JEV (релиз 0.2.0).
 - `arena/analysis/GOLDEN-GAMES-PLAN.md` — план вкладки Golden_Games (релиз 0.3.0).
+- `arena/analysis/JARVIS-VISION.md` — долгосрочное видение ассистента-«Джарвиса» для игрока.
 - `STATUS.md` — что работает сейчас, окружение, API, проверка, следующий шаг.
 - `audit.md` — что неоптимально и что делать дальше.
 - `Archive.md` — история M0–M4.8, сессии, XYPlan, миграция.

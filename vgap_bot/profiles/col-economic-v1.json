@@ -1,0 +1,49 @@
+{
+  "id": "col-economic-v1",
+  "version": 1,
+  "race": 11,
+  "archetype": "economic",
+  "description": "Missing Colonies of Man: long-range expansion, sweeping and fuel logistics.",
+  "phases": {
+    "early": {
+      "turns": [1, 20],
+      "objectives": {"expand": 7, "economy": 6, "tech": 4, "defend": 2, "deny": 2},
+      "economy": {
+        "tax_policy": "growth",
+        "build_priority": ["colony_freighter", "supply_freighter", "factories"],
+        "colonize": "best_utility"
+      },
+      "fleet": {"roles": {"colony_freighter": 5, "supply_freighter": 2, "scout": 2}, "doctrine": "defend"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 20 or bases >= 2"
+    },
+    "mid": {
+      "turns": [21, 60],
+      "objectives": {"expand": 5, "economy": 6, "tech": 6, "fleet": 5, "defend": 4},
+      "economy": {"tax_policy": "balanced", "build_priority": ["base", "factories", "warship"]},
+      "fleet": {"roles": {"sweeper": 2, "cruiser": 1}, "doctrine": "sweep"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 50 or tech_avg >= 6"
+    },
+    "late": {
+      "objectives": {"fleet": 7, "tech": 7, "economy": 5, "defend": 5, "deny": 4, "score": 6},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "tech", "base"]},
+      "fleet": {"roles": {"capital": 2, "carrier": 1}, "doctrine": "siege"},
+      "diplomacy": {"stance": "hostile"}
+    }
+  },
+  "counters": [
+    {
+      "when": "neighbor_race in [7]",
+      "then": {"fleet": {"roles": {"sweeper": 2, "minelayer": 1}, "doctrine": "sweep"}}
+    },
+    {
+      "when": "neighbor_race in [9]",
+      "then": {"fleet": {"roles": {"sweeper": 2}, "doctrine": "sweep"}}
+    },
+    {
+      "when": "neighbor_race in [3]",
+      "then": {"fleet": {"roles": {"escort": 2}, "doctrine": "hunt"}}
+    }
+  ]
+}

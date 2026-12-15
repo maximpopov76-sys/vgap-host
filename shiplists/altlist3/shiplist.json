@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "altlist3",
+  "name": "Altlist 3",
+  "version": "3",
+  "author": "Carsten Pinnow, Thomas Voigt, Steffen Pietsch, Matthias Mueller",
+  "era": "1994-08/09, HOST 3.1",
+  "description": "Altlist 3 (HOST ship list, 1994-08/09, HOST 3.1). Author: Carsten Pinnow, Thomas Voigt, Steffen Pietsch, Matthias Mueller.",
+  "source": "ALTLIST3",
+  "dat_set_sha256": "dd3c1453ce0e769491e02ded05b6f6097b33d13b74254fd284cc420e1a80f83d",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "HOST-only",
+    "RACE1-3/PLANET1-3 variants; RACE.NM=RACE3, PLANET.NM=PLANET3"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

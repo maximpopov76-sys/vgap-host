@@ -1,0 +1,13 @@
+Init = Default
+
+Hull = 15
+Function = 6 
+RacesAllowed = - +10
+
+Hull = 85
+Function = 10
+RacesAllowed = - +9 
+
+Hull = 102
+Function = 13
+RacesAllowed = - +11

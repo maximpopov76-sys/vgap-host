@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vgap-host"
+version = "0.1"
+description = "Linux host runner for VGA Planets data files, powered by PHost"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+web = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+]
+test = [
+    "httpx2>=0.28",
+]
+
+[project.scripts]
+vgap-host = "vgap_host.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["vgap_host*"]

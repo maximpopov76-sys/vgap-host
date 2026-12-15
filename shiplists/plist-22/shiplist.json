@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "plist-22",
+  "name": "PLIST 2.2",
+  "version": "2.2",
+  "author": "Degi / PLIST2 team",
+  "era": "1999-04, PHost 3.x",
+  "description": "PLIST 2.2 (PHOST ship list, 1999-04, PHost 3.x). Author: Degi / PLIST2 team.",
+  "source": "PLIST22",
+  "dat_set_sha256": "f4331b00d21323076a44ad82d3f02aa785b73bf1b4d71add4d6ea7deb13dbe28",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "no RACE.NM/PLANET.NM",
+    "PCONFIG.SRC targets PHost 3.x; revise for PHost 4.x"
+  ],
+  "client_hullfunc": "hullfunc.txt",
+  "combat": "alternative"
+}

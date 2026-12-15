@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "clist2",
+  "name": "C-List 2",
+  "version": "2",
+  "author": "not stated",
+  "era": "1996-10, HOST",
+  "description": "C-List 2 (HOST ship list, 1996-10, HOST). Author: not stated.",
+  "source": "C-LIST2",
+  "dat_set_sha256": "39867a2af6db93c21fa1f3a9778c0349aece651ceffd07eb15b80b744ee9e6f3",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "HOST-only",
+    "no RACE.NM/PLANET.NM (substitute standard assets/specs)",
+    "full component tables in .TXT"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

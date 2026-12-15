@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "tlist-11",
+  "name": "TList",
+  "version": "1.1",
+  "author": "(TList author not stated)",
+  "era": "2001, HOST/PHost-compatible",
+  "description": "TList 1.1 (HOST ship list, 2001, HOST/PHost-compatible). Author: (TList author not stated).",
+  "source": "T-LIST/TLIST11.ZIP::.",
+  "dat_set_sha256": "b850d7498fe46241ced473ba8df3d8bb98f6b72bfa23980e7ab89bc00a352b33",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "no RACE.NM/PLANET.NM",
+    "STANDARD.TXT (shiplist config for the TIM list) is in T-LIST/ and SHIPLIST/"
+  ],
+  "client_hullfunc": "hullfunc.txt",
+  "combat": "standard"
+}

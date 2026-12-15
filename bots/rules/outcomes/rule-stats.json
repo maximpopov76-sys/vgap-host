@@ -1,0 +1,5179 @@
+{
+  "generated": "2026-12-12T23:47:21",
+  "sources": {
+    "logs": [
+      "bot-logs/G1/turn001/race10.jsonl",
+      "bot-logs/G1/turn001/race11.jsonl",
+      "bot-logs/G1/turn001/race2.jsonl",
+      "bot-logs/G1/turn001/race3.jsonl",
+      "bot-logs/G1/turn001/race4.jsonl",
+      "bot-logs/G1/turn001/race5.jsonl",
+      "bot-logs/G1/turn001/race6.jsonl",
+      "bot-logs/G1/turn001/race7.jsonl",
+      "bot-logs/G1/turn001/race8.jsonl",
+      "bot-logs/G1/turn001/race9.jsonl",
+      "bot-logs/G1/turn002/race10.jsonl",
+      "bot-logs/G1/turn002/race11.jsonl",
+      "bot-logs/G1/turn002/race2.jsonl",
+      "bot-logs/G1/turn002/race3.jsonl",
+      "bot-logs/G1/turn002/race4.jsonl",
+      "bot-logs/G1/turn002/race5.jsonl",
+      "bot-logs/G1/turn002/race6.jsonl",
+      "bot-logs/G1/turn002/race7.jsonl",
+      "bot-logs/G1/turn002/race8.jsonl",
+      "bot-logs/G1/turn002/race9.jsonl",
+      "bot-logs/G1/turn003/race10.jsonl",
+      "bot-logs/G1/turn003/race11.jsonl",
+      "bot-logs/G1/turn003/race2.jsonl",
+      "bot-logs/G1/turn003/race3.jsonl",
+      "bot-logs/G1/turn003/race4.jsonl",
+      "bot-logs/G1/turn003/race5.jsonl",
+      "bot-logs/G1/turn003/race6.jsonl",
+      "bot-logs/G1/turn003/race7.jsonl",
+      "bot-logs/G1/turn003/race8.jsonl",
+      "bot-logs/G1/turn003/race9.jsonl",
+      "bot-logs/G1/turn004/race10.jsonl",
+      "bot-logs/G1/turn004/race11.jsonl",
+      "bot-logs/G1/turn004/race2.jsonl",
+      "bot-logs/G1/turn004/race3.jsonl",
+      "bot-logs/G1/turn004/race4.jsonl",
+      "bot-logs/G1/turn004/race5.jsonl",
+      "bot-logs/G1/turn004/race6.jsonl",
+      "bot-logs/G1/turn004/race7.jsonl",
+      "bot-logs/G1/turn004/race8.jsonl",
+      "bot-logs/G1/turn004/race9.jsonl",
+      "bot-logs/G1/turn005/race10.jsonl",
+      "bot-logs/G1/turn005/race11.jsonl",
+      "bot-logs/G1/turn005/race2.jsonl",
+      "bot-logs/G1/turn005/race3.jsonl",
+      "bot-logs/G1/turn005/race4.jsonl",
+      "bot-logs/G1/turn005/race5.jsonl",
+      "bot-logs/G1/turn005/race6.jsonl",
+      "bot-logs/G1/turn005/race7.jsonl",
+      "bot-logs/G1/turn005/race8.jsonl",
+      "bot-logs/G1/turn005/race9.jsonl",
+      "bot-logs/G1/turn006/race10.jsonl",
+      "bot-logs/G1/turn006/race11.jsonl",
+      "bot-logs/G1/turn006/race2.jsonl",
+      "bot-logs/G1/turn006/race3.jsonl",
+      "bot-logs/G1/turn006/race4.jsonl",
+      "bot-logs/G1/turn006/race5.jsonl",
+      "bot-logs/G1/turn006/race6.jsonl",
+      "bot-logs/G1/turn006/race7.jsonl",
+      "bot-logs/G1/turn006/race8.jsonl",
+      "bot-logs/G1/turn006/race9.jsonl",
+      "bot-logs/G1/turn007/race10.jsonl",
+      "bot-logs/G1/turn007/race11.jsonl",
+      "bot-logs/G1/turn007/race2.jsonl",
+      "bot-logs/G1/turn007/race3.jsonl",
+      "bot-logs/G1/turn007/race4.jsonl",
+      "bot-logs/G1/turn007/race5.jsonl",
+      "bot-logs/G1/turn007/race6.jsonl",
+      "bot-logs/G1/turn007/race7.jsonl",
+      "bot-logs/G1/turn007/race8.jsonl",
+      "bot-logs/G1/turn007/race9.jsonl",
+      "bot-logs/G1/turn008/race10.jsonl",
+      "bot-logs/G1/turn008/race11.jsonl",
+      "bot-logs/G1/turn008/race2.jsonl",
+      "bot-logs/G1/turn008/race3.jsonl",
+      "bot-logs/G1/turn008/race4.jsonl",
+      "bot-logs/G1/turn008/race5.jsonl",
+      "bot-logs/G1/turn008/race6.jsonl",
+      "bot-logs/G1/turn008/race7.jsonl",
+      "bot-logs/G1/turn008/race8.jsonl",
+      "bot-logs/G1/turn008/race9.jsonl",
+      "bot-logs/G1/turn009/race10.jsonl",
+      "bot-logs/G1/turn009/race11.jsonl",
+      "bot-logs/G1/turn009/race2.jsonl",
+      "bot-logs/G1/turn009/race3.jsonl",
+      "bot-logs/G1/turn009/race4.jsonl",
+      "bot-logs/G1/turn009/race5.jsonl",
+      "bot-logs/G1/turn009/race6.jsonl",
+      "bot-logs/G1/turn009/race7.jsonl",
+      "bot-logs/G1/turn009/race8.jsonl",
+      "bot-logs/G1/turn009/race9.jsonl",
+      "bot-logs/G1/turn010/race10.jsonl",
+      "bot-logs/G1/turn010/race11.jsonl",
+      "bot-logs/G1/turn010/race2.jsonl",
+      "bot-logs/G1/turn010/race3.jsonl",
+      "bot-logs/G1/turn010/race4.jsonl",
+      "bot-logs/G1/turn010/race5.jsonl",
+      "bot-logs/G1/turn010/race6.jsonl",
+      "bot-logs/G1/turn010/race7.jsonl",
+      "bot-logs/G1/turn010/race8.jsonl",
+      "bot-logs/G1/turn010/race9.jsonl",
+      "bot-logs/G1/turn011/race10.jsonl",
+      "bot-logs/G1/turn011/race11.jsonl",
+      "bot-logs/G1/turn011/race2.jsonl",
+      "bot-logs/G1/turn011/race3.jsonl",
+      "bot-logs/G1/turn011/race4.jsonl",
+      "bot-logs/G1/turn011/race5.jsonl",
+      "bot-logs/G1/turn011/race6.jsonl",
+      "bot-logs/G1/turn011/race7.jsonl",
+      "bot-logs/G1/turn011/race8.jsonl",
+      "bot-logs/G1/turn011/race9.jsonl",
+      "bot-logs/G1/turn012/race10.jsonl",
+      "bot-logs/G1/turn012/race11.jsonl",
+      "bot-logs/G1/turn012/race2.jsonl",
+      "bot-logs/G1/turn012/race3.jsonl",
+      "bot-logs/G1/turn012/race4.jsonl",
+      "bot-logs/G1/turn012/race5.jsonl",
+      "bot-logs/G1/turn012/race6.jsonl",
+      "bot-logs/G1/turn012/race7.jsonl",
+      "bot-logs/G1/turn012/race8.jsonl",
+      "bot-logs/G1/turn012/race9.jsonl",
+      "bot-logs/G1/turn013/race10.jsonl",
+      "bot-logs/G1/turn013/race11.jsonl",
+      "bot-logs/G1/turn013/race2.jsonl",
+      "bot-logs/G1/turn013/race3.jsonl",
+      "bot-logs/G1/turn013/race4.jsonl",
+      "bot-logs/G1/turn013/race5.jsonl",
+      "bot-logs/G1/turn013/race6.jsonl",
+      "bot-logs/G1/turn013/race7.jsonl",
+      "bot-logs/G1/turn013/race8.jsonl",
+      "bot-logs/G1/turn013/race9.jsonl",
+      "bot-logs/G1/turn014/race10.jsonl",
+      "bot-logs/G1/turn014/race11.jsonl",
+      "bot-logs/G1/turn014/race2.jsonl",
+      "bot-logs/G1/turn014/race3.jsonl",
+      "bot-logs/G1/turn014/race4.jsonl",
+      "bot-logs/G1/turn014/race5.jsonl",
+      "bot-logs/G1/turn014/race6.jsonl",
+      "bot-logs/G1/turn014/race7.jsonl",
+      "bot-logs/G1/turn014/race8.jsonl",
+      "bot-logs/G1/turn014/race9.jsonl",
+      "bot-logs/G1/turn015/race10.jsonl",
+      "bot-logs/G1/turn015/race11.jsonl",
+      "bot-logs/G1/turn015/race2.jsonl",
+      "bot-logs/G1/turn015/race3.jsonl",
+      "bot-logs/G1/turn015/race4.jsonl",
+      "bot-logs/G1/turn015/race5.jsonl",
+      "bot-logs/G1/turn015/race6.jsonl",
+      "bot-logs/G1/turn015/race7.jsonl",
+      "bot-logs/G1/turn015/race8.jsonl",
+      "bot-logs/G1/turn015/race9.jsonl",
+      "bot-logs/G1/turn016/race10.jsonl",
+      "bot-logs/G1/turn016/race11.jsonl",
+      "bot-logs/G1/turn016/race2.jsonl",
+      "bot-logs/G1/turn016/race3.jsonl",
+      "bot-logs/G1/turn016/race4.jsonl",
+      "bot-logs/G1/turn016/race5.jsonl",
+      "bot-logs/G1/turn016/race6.jsonl",
+      "bot-logs/G1/turn016/race7.jsonl",
+      "bot-logs/G1/turn016/race8.jsonl",
+      "bot-logs/G1/turn016/race9.jsonl",
+      "bot-logs/G1/turn017/race10.jsonl",
+      "bot-logs/G1/turn017/race11.jsonl",
+      "bot-logs/G1/turn017/race2.jsonl",
+      "bot-logs/G1/turn017/race3.jsonl",
+      "bot-logs/G1/turn017/race4.jsonl",
+      "bot-logs/G1/turn017/race5.jsonl",
+      "bot-logs/G1/turn017/race6.jsonl",
+      "bot-logs/G1/turn017/race7.jsonl",
+      "bot-logs/G1/turn017/race8.jsonl",
+      "bot-logs/G1/turn017/race9.jsonl",
+      "bot-logs/G1/turn018/race10.jsonl",
+      "bot-logs/G1/turn018/race11.jsonl",
+      "bot-logs/G1/turn018/race2.jsonl",
+      "bot-logs/G1/turn018/race3.jsonl",
+      "bot-logs/G1/turn018/race4.jsonl",
+      "bot-logs/G1/turn018/race5.jsonl",
+      "bot-logs/G1/turn018/race6.jsonl",
+      "bot-logs/G1/turn018/race7.jsonl",
+      "bot-logs/G1/turn018/race8.jsonl",
+      "bot-logs/G1/turn018/race9.jsonl",
+      "bot-logs/G1/turn019/race10.jsonl",
+      "bot-logs/G1/turn019/race11.jsonl",
+      "bot-logs/G1/turn019/race2.jsonl",
+      "bot-logs/G1/turn019/race3.jsonl",
+      "bot-logs/G1/turn019/race4.jsonl",
+      "bot-logs/G1/turn019/race5.jsonl",
+      "bot-logs/G1/turn019/race6.jsonl",
+      "bot-logs/G1/turn019/race7.jsonl",
+      "bot-logs/G1/turn019/race8.jsonl",
+      "bot-logs/G1/turn019/race9.jsonl",
+      "bot-logs/G1/turn020/race10.jsonl",
+      "bot-logs/G1/turn020/race11.jsonl",
+      "bot-logs/G1/turn020/race2.jsonl",
+      "bot-logs/G1/turn020/race3.jsonl",
+      "bot-logs/G1/turn020/race4.jsonl",
+      "bot-logs/G1/turn020/race5.jsonl",
+      "bot-logs/G1/turn020/race6.jsonl",
+      "bot-logs/G1/turn020/race7.jsonl",
+      "bot-logs/G1/turn020/race8.jsonl",
+      "bot-logs/G1/turn020/race9.jsonl",
+      "bot-logs/G1/turn021/race10.jsonl",
+      "bot-logs/G1/turn021/race11.jsonl",
+      "bot-logs/G1/turn021/race2.jsonl",
+      "bot-logs/G1/turn021/race3.jsonl",
+      "bot-logs/G1/turn021/race4.jsonl",
+      "bot-logs/G1/turn021/race5.jsonl",
+      "bot-logs/G1/turn021/race6.jsonl",
+      "bot-logs/G1/turn021/race7.jsonl",
+      "bot-logs/G1/turn021/race8.jsonl",
+      "bot-logs/G1/turn021/race9.jsonl",
+      "bot-logs/G1/turn022/race10.jsonl",
+      "bot-logs/G1/turn022/race11.jsonl",
+      "bot-logs/G1/turn022/race2.jsonl",
+      "bot-logs/G1/turn022/race3.jsonl",
+      "bot-logs/G1/turn022/race4.jsonl",
+      "bot-logs/G1/turn022/race5.jsonl",
+      "bot-logs/G1/turn022/race6.jsonl",
+      "bot-logs/G1/turn022/race7.jsonl",
+      "bot-logs/G1/turn022/race8.jsonl",
+      "bot-logs/G1/turn022/race9.jsonl",
+      "bot-logs/G1/turn023/race10.jsonl",
+      "bot-logs/G1/turn023/race11.jsonl",
+      "bot-logs/G1/turn023/race2.jsonl",
+      "bot-logs/G1/turn023/race3.jsonl",
+      "bot-logs/G1/turn023/race4.jsonl",
+      "bot-logs/G1/turn023/race5.jsonl",
+      "bot-logs/G1/turn023/race6.jsonl",
+      "bot-logs/G1/turn023/race7.jsonl",
+      "bot-logs/G1/turn023/race8.jsonl",
+      "bot-logs/G1/turn023/race9.jsonl",
+      "bot-logs/G1/turn024/race10.jsonl",
+      "bot-logs/G1/turn024/race11.jsonl",
+      "bot-logs/G1/turn024/race2.jsonl",
+      "bot-logs/G1/turn024/race3.jsonl",
+      "bot-logs/G1/turn024/race4.jsonl",
+      "bot-logs/G1/turn024/race5.jsonl",
+      "bot-logs/G1/turn024/race6.jsonl",
+      "bot-logs/G1/turn024/race7.jsonl",
+      "bot-logs/G1/turn024/race8.jsonl",
+      "bot-logs/G1/turn024/race9.jsonl",
+      "bot-logs/G1/turn025/race10.jsonl",
+      "bot-logs/G1/turn025/race11.jsonl",
+      "bot-logs/G1/turn025/race2.jsonl",
+      "bot-logs/G1/turn025/race3.jsonl",
+      "bot-logs/G1/turn025/race4.jsonl",
+      "bot-logs/G1/turn025/race5.jsonl",
+      "bot-logs/G1/turn025/race6.jsonl",
+      "bot-logs/G1/turn025/race7.jsonl",
+      "bot-logs/G1/turn025/race8.jsonl",
+      "bot-logs/G1/turn025/race9.jsonl",
+      "bot-logs/G1/turn026/race10.jsonl",
+      "bot-logs/G1/turn026/race11.jsonl",
+      "bot-logs/G1/turn026/race2.jsonl",
+      "bot-logs/G1/turn026/race3.jsonl",
+      "bot-logs/G1/turn026/race4.jsonl",
+      "bot-logs/G1/turn026/race5.jsonl",
+      "bot-logs/G1/turn026/race6.jsonl",
+      "bot-logs/G1/turn026/race7.jsonl",
+      "bot-logs/G1/turn026/race8.jsonl",
+      "bot-logs/G1/turn026/race9.jsonl",
+      "bot-logs/G1/turn027/race10.jsonl",
+      "bot-logs/G1/turn027/race11.jsonl",
+      "bot-logs/G1/turn027/race2.jsonl",
+      "bot-logs/G1/turn027/race3.jsonl",
+      "bot-logs/G1/turn027/race4.jsonl",
+      "bot-logs/G1/turn027/race5.jsonl",
+      "bot-logs/G1/turn027/race6.jsonl",
+      "bot-logs/G1/turn027/race7.jsonl",
+      "bot-logs/G1/turn027/race8.jsonl",
+      "bot-logs/G1/turn027/race9.jsonl",
+      "bot-logs/G1/turn028/race10.jsonl",
+      "bot-logs/G1/turn028/race11.jsonl",
+      "bot-logs/G1/turn028/race2.jsonl",
+      "bot-logs/G1/turn028/race3.jsonl",
+      "bot-logs/G1/turn028/race4.jsonl",
+      "bot-logs/G1/turn028/race5.jsonl",
+      "bot-logs/G1/turn028/race6.jsonl",
+      "bot-logs/G1/turn028/race7.jsonl",
+      "bot-logs/G1/turn028/race8.jsonl",
+      "bot-logs/G1/turn028/race9.jsonl",
+      "bot-logs/G1/turn029/race10.jsonl",
+      "bot-logs/G1/turn029/race11.jsonl",
+      "bot-logs/G1/turn029/race2.jsonl",
+      "bot-logs/G1/turn029/race3.jsonl",
+      "bot-logs/G1/turn029/race4.jsonl",
+      "bot-logs/G1/turn029/race5.jsonl",
+      "bot-logs/G1/turn029/race6.jsonl",
+      "bot-logs/G1/turn029/race7.jsonl",
+      "bot-logs/G1/turn029/race8.jsonl",
+      "bot-logs/G1/turn029/race9.jsonl",
+      "bot-logs/G1/turn030/race10.jsonl",
+      "bot-logs/G1/turn030/race11.jsonl",
+      "bot-logs/G1/turn030/race2.jsonl",
+      "bot-logs/G1/turn030/race3.jsonl",
+      "bot-logs/G1/turn030/race4.jsonl",
+      "bot-logs/G1/turn030/race5.jsonl",
+      "bot-logs/G1/turn030/race6.jsonl",
+      "bot-logs/G1/turn030/race7.jsonl",
+      "bot-logs/G1/turn030/race8.jsonl",
+      "bot-logs/G1/turn030/race9.jsonl",
+      "bot-logs/G1/turn031/race10.jsonl",
+      "bot-logs/G1/turn031/race11.jsonl",
+      "bot-logs/G1/turn031/race2.jsonl",
+      "bot-logs/G1/turn031/race3.jsonl",
+      "bot-logs/G1/turn031/race4.jsonl",
+      "bot-logs/G1/turn031/race5.jsonl",
+      "bot-logs/G1/turn031/race6.jsonl",
+      "bot-logs/G1/turn031/race7.jsonl",
+      "bot-logs/G1/turn031/race8.jsonl",
+      "bot-logs/G1/turn031/race9.jsonl",
+      "bot-logs/G1/turn032/race10.jsonl",
+      "bot-logs/G1/turn032/race11.jsonl",
+      "bot-logs/G1/turn032/race2.jsonl",
+      "bot-logs/G1/turn032/race3.jsonl",
+      "bot-logs/G1/turn032/race4.jsonl",
+      "bot-logs/G1/turn032/race5.jsonl",
+      "bot-logs/G1/turn032/race6.jsonl",
+      "bot-logs/G1/turn032/race7.jsonl",
+      "bot-logs/G1/turn032/race8.jsonl",
+      "bot-logs/G1/turn032/race9.jsonl",
+      "bot-logs/G1/turn033/race10.jsonl",
+      "bot-logs/G1/turn033/race11.jsonl",
+      "bot-logs/G1/turn033/race2.jsonl",
+      "bot-logs/G1/turn033/race3.jsonl",
+      "bot-logs/G1/turn033/race4.jsonl",
+      "bot-logs/G1/turn033/race5.jsonl",
+      "bot-logs/G1/turn033/race6.jsonl",
+      "bot-logs/G1/turn033/race7.jsonl",
+      "bot-logs/G1/turn033/race8.jsonl",
+      "bot-logs/G1/turn033/race9.jsonl",
+      "bot-logs/G1/turn034/race10.jsonl",
+      "bot-logs/G1/turn034/race11.jsonl",
+      "bot-logs/G1/turn034/race2.jsonl",
+      "bot-logs/G1/turn034/race3.jsonl",
+      "bot-logs/G1/turn034/race4.jsonl",
+      "bot-logs/G1/turn034/race5.jsonl",
+      "bot-logs/G1/turn034/race6.jsonl",
+      "bot-logs/G1/turn034/race7.jsonl",
+      "bot-logs/G1/turn034/race8.jsonl",
+      "bot-logs/G1/turn034/race9.jsonl",
+      "bot-logs/G1/turn035/race10.jsonl",
+      "bot-logs/G1/turn035/race11.jsonl",
+      "bot-logs/G1/turn035/race2.jsonl",
+      "bot-logs/G1/turn035/race3.jsonl",
+      "bot-logs/G1/turn035/race4.jsonl",
+      "bot-logs/G1/turn035/race5.jsonl",
+      "bot-logs/G1/turn035/race6.jsonl",
+      "bot-logs/G1/turn035/race7.jsonl",
+      "bot-logs/G1/turn035/race8.jsonl",
+      "bot-logs/G1/turn035/race9.jsonl",
+      "bot-logs/G1/turn036/race10.jsonl",
+      "bot-logs/G1/turn036/race11.jsonl",
+      "bot-logs/G1/turn036/race2.jsonl",
+      "bot-logs/G1/turn036/race3.jsonl",
+      "bot-logs/G1/turn036/race4.jsonl",
+      "bot-logs/G1/turn036/race5.jsonl",
+      "bot-logs/G1/turn036/race6.jsonl",
+      "bot-logs/G1/turn036/race7.jsonl",
+      "bot-logs/G1/turn036/race8.jsonl",
+      "bot-logs/G1/turn036/race9.jsonl",
+      "bot-logs/G1/turn037/race10.jsonl",
+      "bot-logs/G1/turn037/race11.jsonl",
+      "bot-logs/G1/turn037/race2.jsonl",
+      "bot-logs/G1/turn037/race3.jsonl",
+      "bot-logs/G1/turn037/race4.jsonl",
+      "bot-logs/G1/turn037/race5.jsonl",
+      "bot-logs/G1/turn037/race6.jsonl",
+      "bot-logs/G1/turn037/race7.jsonl",
+      "bot-logs/G1/turn037/race8.jsonl",
+      "bot-logs/G1/turn037/race9.jsonl",
+      "bot-logs/G1/turn038/race10.jsonl",
+      "bot-logs/G1/turn038/race11.jsonl",
+      "bot-logs/G1/turn038/race2.jsonl",
+      "bot-logs/G1/turn038/race3.jsonl",
+      "bot-logs/G1/turn038/race4.jsonl",
+      "bot-logs/G1/turn038/race5.jsonl",
+      "bot-logs/G1/turn038/race6.jsonl",
+      "bot-logs/G1/turn038/race7.jsonl",
+      "bot-logs/G1/turn038/race8.jsonl",
+      "bot-logs/G1/turn038/race9.jsonl",
+      "bot-logs/G1/turn039/race10.jsonl",
+      "bot-logs/G1/turn039/race11.jsonl",
+      "bot-logs/G1/turn039/race2.jsonl",
+      "bot-logs/G1/turn039/race3.jsonl",
+      "bot-logs/G1/turn039/race4.jsonl",
+      "bot-logs/G1/turn039/race5.jsonl",
+      "bot-logs/G1/turn039/race6.jsonl",
+      "bot-logs/G1/turn039/race7.jsonl",
+      "bot-logs/G1/turn039/race8.jsonl",
+      "bot-logs/G1/turn039/race9.jsonl",
+      "bot-logs/G1/turn040/race10.jsonl",
+      "bot-logs/G1/turn040/race11.jsonl",
+      "bot-logs/G1/turn040/race2.jsonl",
+      "bot-logs/G1/turn040/race3.jsonl",
+      "bot-logs/G1/turn040/race4.jsonl",
+      "bot-logs/G1/turn040/race5.jsonl",
+      "bot-logs/G1/turn040/race6.jsonl",
+      "bot-logs/G1/turn040/race7.jsonl",
+      "bot-logs/G1/turn040/race8.jsonl",
+      "bot-logs/G1/turn040/race9.jsonl",
+      "bot-logs/G1/turn043/race10.jsonl",
+      "bot-logs/G1/turn043/race11.jsonl",
+      "bot-logs/G1/turn043/race2.jsonl",
+      "bot-logs/G1/turn043/race3.jsonl",
+      "bot-logs/G1/turn043/race4.jsonl",
+      "bot-logs/G1/turn043/race5.jsonl",
+      "bot-logs/G1/turn043/race6.jsonl",
+      "bot-logs/G1/turn043/race7.jsonl",
+      "bot-logs/G1/turn043/race8.jsonl",
+      "bot-logs/G1/turn043/race9.jsonl",
+      "bot-logs/G1/turn044/race10.jsonl",
+      "bot-logs/G1/turn044/race11.jsonl",
+      "bot-logs/G1/turn044/race2.jsonl",
+      "bot-logs/G1/turn044/race3.jsonl",
+      "bot-logs/G1/turn044/race4.jsonl",
+      "bot-logs/G1/turn044/race5.jsonl",
+      "bot-logs/G1/turn044/race6.jsonl",
+      "bot-logs/G1/turn044/race7.jsonl",
+      "bot-logs/G1/turn044/race8.jsonl",
+      "bot-logs/G1/turn044/race9.jsonl",
+      "bot-logs/G1/turn045/race10.jsonl",
+      "bot-logs/G1/turn045/race11.jsonl",
+      "bot-logs/G1/turn045/race2.jsonl",
+      "bot-logs/G1/turn045/race3.jsonl",
+      "bot-logs/G1/turn045/race4.jsonl",
+      "bot-logs/G1/turn045/race5.jsonl",
+      "bot-logs/G1/turn045/race6.jsonl",
+      "bot-logs/G1/turn045/race7.jsonl",
+      "bot-logs/G1/turn045/race8.jsonl",
+      "bot-logs/G1/turn045/race9.jsonl",
+      "bot-logs/G1/turn046/race10.jsonl",
+      "bot-logs/G1/turn046/race11.jsonl",
+      "bot-logs/G1/turn046/race2.jsonl",
+      "bot-logs/G1/turn046/race3.jsonl",
+      "bot-logs/G1/turn046/race4.jsonl",
+      "bot-logs/G1/turn046/race5.jsonl",
+      "bot-logs/G1/turn046/race6.jsonl",
+      "bot-logs/G1/turn046/race7.jsonl",
+      "bot-logs/G1/turn046/race8.jsonl",
+      "bot-logs/G1/turn046/race9.jsonl",
+      "bot-logs/G1/turn047/race10.jsonl",
+      "bot-logs/G1/turn047/race11.jsonl",
+      "bot-logs/G1/turn047/race2.jsonl",
+      "bot-logs/G1/turn047/race3.jsonl",
+      "bot-logs/G1/turn047/race4.jsonl",
+      "bot-logs/G1/turn047/race5.jsonl",
+      "bot-logs/G1/turn047/race6.jsonl",
+      "bot-logs/G1/turn047/race7.jsonl",
+      "bot-logs/G1/turn047/race8.jsonl",
+      "bot-logs/G1/turn047/race9.jsonl",
+      "bot-logs/G1/turn048/race10.jsonl",
+      "bot-logs/G1/turn048/race11.jsonl",
+      "bot-logs/G1/turn048/race2.jsonl",
+      "bot-logs/G1/turn048/race3.jsonl",
+      "bot-logs/G1/turn048/race4.jsonl",
+      "bot-logs/G1/turn048/race5.jsonl",
+      "bot-logs/G1/turn048/race6.jsonl",
+      "bot-logs/G1/turn048/race7.jsonl",
+      "bot-logs/G1/turn048/race8.jsonl",
+      "bot-logs/G1/turn048/race9.jsonl",
+      "bot-logs/G1/turn049/race10.jsonl",
+      "bot-logs/G1/turn049/race11.jsonl",
+      "bot-logs/G1/turn049/race2.jsonl",
+      "bot-logs/G1/turn049/race3.jsonl",
+      "bot-logs/G1/turn049/race4.jsonl",
+      "bot-logs/G1/turn049/race5.jsonl",
+      "bot-logs/G1/turn049/race6.jsonl",
+      "bot-logs/G1/turn049/race7.jsonl",
+      "bot-logs/G1/turn049/race8.jsonl",
+      "bot-logs/G1/turn049/race9.jsonl",
+      "bot-logs/G1/turn050/race10.jsonl",
+      "bot-logs/G1/turn050/race11.jsonl",
+      "bot-logs/G1/turn050/race2.jsonl",
+      "bot-logs/G1/turn050/race3.jsonl",
+      "bot-logs/G1/turn050/race4.jsonl",
+      "bot-logs/G1/turn050/race5.jsonl",
+      "bot-logs/G1/turn050/race6.jsonl",
+      "bot-logs/G1/turn050/race7.jsonl",
+      "bot-logs/G1/turn050/race8.jsonl",
+      "bot-logs/G1/turn050/race9.jsonl",
+      "bot-logs/G1/turn051/race10.jsonl",
+      "bot-logs/G1/turn051/race11.jsonl",
+      "bot-logs/G1/turn051/race2.jsonl",
+      "bot-logs/G1/turn051/race3.jsonl",
+      "bot-logs/G1/turn051/race4.jsonl",
+      "bot-logs/G1/turn051/race5.jsonl",
+      "bot-logs/G1/turn051/race6.jsonl",
+      "bot-logs/G1/turn051/race7.jsonl",
+      "bot-logs/G1/turn051/race8.jsonl",
+      "bot-logs/G1/turn051/race9.jsonl",
+      "bot-logs/G1/turn052/race10.jsonl",
+      "bot-logs/G1/turn052/race11.jsonl",
+      "bot-logs/G1/turn052/race2.jsonl",
+      "bot-logs/G1/turn052/race3.jsonl",
+      "bot-logs/G1/turn052/race4.jsonl",
+      "bot-logs/G1/turn052/race5.jsonl",
+      "bot-logs/G1/turn052/race6.jsonl",
+      "bot-logs/G1/turn052/race7.jsonl",
+      "bot-logs/G1/turn052/race8.jsonl",
+      "bot-logs/G1/turn052/race9.jsonl",
+      "bot-logs/G1/turn053/race10.jsonl",
+      "bot-logs/G1/turn053/race11.jsonl",
+      "bot-logs/G1/turn053/race2.jsonl",
+      "bot-logs/G1/turn053/race3.jsonl",
+      "bot-logs/G1/turn053/race4.jsonl",
+      "bot-logs/G1/turn053/race5.jsonl",
+      "bot-logs/G1/turn053/race6.jsonl",
+      "bot-logs/G1/turn053/race7.jsonl",
+      "bot-logs/G1/turn053/race8.jsonl",
+      "bot-logs/G1/turn053/race9.jsonl",
+      "bot-logs/G1/turn054/race10.jsonl",
+      "bot-logs/G1/turn054/race11.jsonl",
+      "bot-logs/G1/turn054/race2.jsonl",
+      "bot-logs/G1/turn054/race3.jsonl",
+      "bot-logs/G1/turn054/race4.jsonl",
+      "bot-logs/G1/turn054/race5.jsonl",
+      "bot-logs/G1/turn054/race6.jsonl",
+      "bot-logs/G1/turn054/race7.jsonl",
+      "bot-logs/G1/turn054/race8.jsonl",
+      "bot-logs/G1/turn054/race9.jsonl",
+      "bot-logs/G1/turn055/race10.jsonl",
+      "bot-logs/G1/turn055/race11.jsonl",
+      "bot-logs/G1/turn055/race2.jsonl",
+      "bot-logs/G1/turn055/race3.jsonl",
+      "bot-logs/G1/turn055/race4.jsonl",
+      "bot-logs/G1/turn055/race5.jsonl",
+      "bot-logs/G1/turn055/race6.jsonl",
+      "bot-logs/G1/turn055/race7.jsonl",
+      "bot-logs/G1/turn055/race8.jsonl",
+      "bot-logs/G1/turn055/race9.jsonl",
+      "bot-logs/G1/turn056/race10.jsonl",
+      "bot-logs/G1/turn056/race11.jsonl",
+      "bot-logs/G1/turn056/race2.jsonl",
+      "bot-logs/G1/turn056/race3.jsonl",
+      "bot-logs/G1/turn056/race4.jsonl",
+      "bot-logs/G1/turn056/race5.jsonl",
+      "bot-logs/G1/turn056/race6.jsonl",
+      "bot-logs/G1/turn056/race7.jsonl",
+      "bot-logs/G1/turn056/race8.jsonl",
+      "bot-logs/G1/turn056/race9.jsonl",
+      "bot-logs/G1/turn057/race10.jsonl",
+      "bot-logs/G1/turn057/race11.jsonl",
+      "bot-logs/G1/turn057/race2.jsonl",
+      "bot-logs/G1/turn057/race3.jsonl",
+      "bot-logs/G1/turn057/race4.jsonl",
+      "bot-logs/G1/turn057/race5.jsonl",
+      "bot-logs/G1/turn057/race6.jsonl",
+      "bot-logs/G1/turn057/race7.jsonl",
+      "bot-logs/G1/turn057/race8.jsonl",
+      "bot-logs/G1/turn057/race9.jsonl",
+      "bot-logs/G1/turn058/race10.jsonl",
+      "bot-logs/G1/turn058/race11.jsonl",
+      "bot-logs/G1/turn058/race2.jsonl",
+      "bot-logs/G1/turn058/race3.jsonl",
+      "bot-logs/G1/turn058/race4.jsonl",
+      "bot-logs/G1/turn058/race5.jsonl",
+      "bot-logs/G1/turn058/race6.jsonl",
+      "bot-logs/G1/turn058/race7.jsonl",
+      "bot-logs/G1/turn058/race8.jsonl",
+      "bot-logs/G1/turn058/race9.jsonl",
+      "bot-logs/G1/turn059/race10.jsonl",
+      "bot-logs/G1/turn059/race11.jsonl",
+      "bot-logs/G1/turn059/race2.jsonl",
+      "bot-logs/G1/turn059/race3.jsonl",
+      "bot-logs/G1/turn059/race4.jsonl",
+      "bot-logs/G1/turn059/race5.jsonl",
+      "bot-logs/G1/turn059/race6.jsonl",
+      "bot-logs/G1/turn059/race7.jsonl",
+      "bot-logs/G1/turn059/race8.jsonl",
+      "bot-logs/G1/turn059/race9.jsonl",
+      "bot-logs/G1/turn060/race10.jsonl",
+      "bot-logs/G1/turn060/race11.jsonl",
+      "bot-logs/G1/turn060/race2.jsonl",
+      "bot-logs/G1/turn060/race3.jsonl",
+      "bot-logs/G1/turn060/race4.jsonl",
+      "bot-logs/G1/turn060/race5.jsonl",
+      "bot-logs/G1/turn060/race6.jsonl",
+      "bot-logs/G1/turn060/race7.jsonl",
+      "bot-logs/G1/turn060/race8.jsonl",
+      "bot-logs/G1/turn060/race9.jsonl",
+      "bot-logs/G1/turn061/race10.jsonl",
+      "bot-logs/G1/turn061/race11.jsonl",
+      "bot-logs/G1/turn061/race2.jsonl",
+      "bot-logs/G1/turn061/race3.jsonl",
+      "bot-logs/G1/turn061/race4.jsonl",
+      "bot-logs/G1/turn061/race5.jsonl",
+      "bot-logs/G1/turn061/race6.jsonl",
+      "bot-logs/G1/turn061/race7.jsonl",
+      "bot-logs/G1/turn061/race8.jsonl",
+      "bot-logs/G1/turn061/race9.jsonl",
+      "bot-logs/G1/turn062/race10.jsonl",
+      "bot-logs/G1/turn062/race11.jsonl",
+      "bot-logs/G1/turn062/race2.jsonl",
+      "bot-logs/G1/turn062/race3.jsonl",
+      "bot-logs/G1/turn062/race4.jsonl",
+      "bot-logs/G1/turn062/race5.jsonl",
+      "bot-logs/G1/turn062/race6.jsonl",
+      "bot-logs/G1/turn062/race7.jsonl",
+      "bot-logs/G1/turn062/race8.jsonl",
+      "bot-logs/G1/turn062/race9.jsonl",
+      "bot-logs/G1/turn063/race10.jsonl",
+      "bot-logs/G1/turn063/race11.jsonl",
+      "bot-logs/G1/turn063/race2.jsonl",
+      "bot-logs/G1/turn063/race3.jsonl",
+      "bot-logs/G1/turn063/race4.jsonl",
+      "bot-logs/G1/turn063/race5.jsonl",
+      "bot-logs/G1/turn063/race6.jsonl",
+      "bot-logs/G1/turn063/race7.jsonl",
+      "bot-logs/G1/turn063/race8.jsonl",
+      "bot-logs/G1/turn063/race9.jsonl",
+      "games/G1/bot-logs/G1/turn041/race10.jsonl",
+      "games/G1/bot-logs/G1/turn041/race11.jsonl",
+      "games/G1/bot-logs/G1/turn041/race2.jsonl",
+      "games/G1/bot-logs/G1/turn041/race3.jsonl",
+      "games/G1/bot-logs/G1/turn041/race4.jsonl",
+      "games/G1/bot-logs/G1/turn041/race5.jsonl",
+      "games/G1/bot-logs/G1/turn041/race6.jsonl",
+      "games/G1/bot-logs/G1/turn041/race7.jsonl",
+      "games/G1/bot-logs/G1/turn041/race8.jsonl",
+      "games/G1/bot-logs/G1/turn041/race9.jsonl",
+      "games/G1/bot-logs/G1/turn042/race10.jsonl",
+      "games/G1/bot-logs/G1/turn042/race11.jsonl",
+      "games/G1/bot-logs/G1/turn042/race2.jsonl",
+      "games/G1/bot-logs/G1/turn042/race3.jsonl",
+      "games/G1/bot-logs/G1/turn042/race4.jsonl",
+      "games/G1/bot-logs/G1/turn042/race5.jsonl",
+      "games/G1/bot-logs/G1/turn042/race6.jsonl",
+      "games/G1/bot-logs/G1/turn042/race7.jsonl",
+      "games/G1/bot-logs/G1/turn042/race8.jsonl",
+      "games/G1/bot-logs/G1/turn042/race9.jsonl"
+    ],
+    "databases": [
+      "clients/PL1_G1/VPA1.DB",
+      "clients/PL1_G1/VPA7.DB"
+    ],
+    "rst": [],
+    "horizon": 5,
+    "state_turns": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63
+    ],
+    "log_turns": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63
+    ],
+    "errors": []
+  },
+  "totals": {
+    "decisions": 54737,
+    "units": 29715,
+    "attributed": 28158,
+    "unattributed": 1557,
+    "unattributed_rate": 0.0524,
+    "success": 13952,
+    "failure": 1776,
+    "neutral": 13987,
+    "success_rate": 0.887,
+    "unattributed_reasons": {
+      "no-future": 670,
+      "no-observable-target": 620,
+      "no-state": 219,
+      "missing-baseline": 48
+    }
+  },
+  "by_race": {
+    "2": {
+      "attempts": 3137,
+      "success": 2165,
+      "failure": 343,
+      "neutral": 629,
+      "decided": 2508,
+      "success_rate": 0.8629,
+      "success_rate_raw": 0.8632
+    },
+    "3": {
+      "attempts": 2891,
+      "success": 1225,
+      "failure": 203,
+      "neutral": 1463,
+      "decided": 1428,
+      "success_rate": 0.8573,
+      "success_rate_raw": 0.8578
+    },
+    "4": {
+      "attempts": 2689,
+      "success": 1196,
+      "failure": 163,
+      "neutral": 1330,
+      "decided": 1359,
+      "success_rate": 0.8795,
+      "success_rate_raw": 0.8801
+    },
+    "5": {
+      "attempts": 3372,
+      "success": 1681,
+      "failure": 207,
+      "neutral": 1484,
+      "decided": 1888,
+      "success_rate": 0.8899,
+      "success_rate_raw": 0.8904
+    },
+    "6": {
+      "attempts": 3296,
+      "success": 1909,
+      "failure": 249,
+      "neutral": 1138,
+      "decided": 2158,
+      "success_rate": 0.8843,
+      "success_rate_raw": 0.8846
+    },
+    "7": {
+      "attempts": 2529,
+      "success": 853,
+      "failure": 68,
+      "neutral": 1608,
+      "decided": 921,
+      "success_rate": 0.9252,
+      "success_rate_raw": 0.9262
+    },
+    "8": {
+      "attempts": 2574,
+      "success": 1049,
+      "failure": 98,
+      "neutral": 1427,
+      "decided": 1147,
+      "success_rate": 0.9138,
+      "success_rate_raw": 0.9146
+    },
+    "9": {
+      "attempts": 3078,
+      "success": 1205,
+      "failure": 180,
+      "neutral": 1693,
+      "decided": 1385,
+      "success_rate": 0.8695,
+      "success_rate_raw": 0.87
+    },
+    "10": {
+      "attempts": 3124,
+      "success": 1328,
+      "failure": 170,
+      "neutral": 1626,
+      "decided": 1498,
+      "success_rate": 0.886,
+      "success_rate_raw": 0.8865
+    },
+    "11": {
+      "attempts": 3025,
+      "success": 1341,
+      "failure": 95,
+      "neutral": 1589,
+      "decided": 1436,
+      "success_rate": 0.9332,
+      "success_rate_raw": 0.9338
+    }
+  },
+  "by_phase": {
+    "early": {
+      "attempts": 4104,
+      "success": 1767,
+      "failure": 397,
+      "neutral": 1940,
+      "decided": 2164,
+      "success_rate": 0.8163,
+      "success_rate_raw": 0.8165
+    },
+    "late": {
+      "attempts": 10716,
+      "success": 4911,
+      "failure": 433,
+      "neutral": 5372,
+      "decided": 5344,
+      "success_rate": 0.9188,
+      "success_rate_raw": 0.919
+    },
+    "mid": {
+      "attempts": 14895,
+      "success": 7274,
+      "failure": 946,
+      "neutral": 6675,
+      "decided": 8220,
+      "success_rate": 0.8848,
+      "success_rate_raw": 0.8849
+    }
+  },
+  "by_actor_kind": {
+    "base": {
+      "attempts": 2707,
+      "success": 974,
+      "failure": 235,
+      "neutral": 1498,
+      "decided": 1209,
+      "success_rate": 0.8051,
+      "success_rate_raw": 0.8056
+    },
+    "empire": {
+      "attempts": 630,
+      "success": 0,
+      "failure": 0,
+      "neutral": 630,
+      "decided": 0,
+      "success_rate": 0.5,
+      "success_rate_raw": null
+    },
+    "planet": {
+      "attempts": 11547,
+      "success": 8029,
+      "failure": 170,
+      "neutral": 3348,
+      "decided": 8199,
+      "success_rate": 0.9791,
+      "success_rate_raw": 0.9793
+    },
+    "ship": {
+      "attempts": 14831,
+      "success": 4949,
+      "failure": 1371,
+      "neutral": 8511,
+      "decided": 6320,
+      "success_rate": 0.783,
+      "success_rate_raw": 0.7831
+    }
+  },
+  "rules": {
+    "expert:E1": {
+      "attempts": 12081,
+      "success": 5024,
+      "failure": 1120,
+      "neutral": 5937,
+      "decided": 6144,
+      "success_rate": 0.8176,
+      "success_rate_raw": 0.8177,
+      "by_race": {
+        "2": {
+          "attempts": 772,
+          "success": 667,
+          "failure": 16,
+          "neutral": 89,
+          "decided": 683,
+          "success_rate": 0.9752,
+          "success_rate_raw": 0.9766
+        },
+        "3": {
+          "attempts": 1369,
+          "success": 525,
+          "failure": 188,
+          "neutral": 656,
+          "decided": 713,
+          "success_rate": 0.7357,
+          "success_rate_raw": 0.7363
+        },
+        "4": {
+          "attempts": 887,
+          "success": 332,
+          "failure": 136,
+          "neutral": 419,
+          "decided": 468,
+          "success_rate": 0.7085,
+          "success_rate_raw": 0.7094
+        },
+        "5": {
+          "attempts": 1195,
+          "success": 579,
+          "failure": 182,
+          "neutral": 434,
+          "decided": 761,
+          "success_rate": 0.7602,
+          "success_rate_raw": 0.7608
+        },
+        "6": {
+          "attempts": 909,
+          "success": 608,
+          "failure": 157,
+          "neutral": 144,
+          "decided": 765,
+          "success_rate": 0.794,
+          "success_rate_raw": 0.7948
+        },
+        "7": {
+          "attempts": 884,
+          "success": 179,
+          "failure": 43,
+          "neutral": 662,
+          "decided": 222,
+          "success_rate": 0.8036,
+          "success_rate_raw": 0.8063
+        },
+        "8": {
+          "attempts": 1246,
+          "success": 399,
+          "failure": 78,
+          "neutral": 769,
+          "decided": 477,
+          "success_rate": 0.8351,
+          "success_rate_raw": 0.8365
+        },
+        "9": {
+          "attempts": 1456,
+          "success": 432,
+          "failure": 112,
+          "neutral": 912,
+          "decided": 544,
+          "success_rate": 0.793,
+          "success_rate_raw": 0.7941
+        },
+        "10": {
+          "attempts": 1747,
+          "success": 693,
+          "failure": 150,
+          "neutral": 904,
+          "decided": 843,
+          "success_rate": 0.8213,
+          "success_rate_raw": 0.8221
+        },
+        "11": {
+          "attempts": 1616,
+          "success": 610,
+          "failure": 58,
+          "neutral": 948,
+          "decided": 668,
+          "success_rate": 0.9119,
+          "success_rate_raw": 0.9132
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 1131,
+          "success": 313,
+          "failure": 397,
+          "neutral": 421,
+          "decided": 710,
+          "success_rate": 0.441,
+          "success_rate_raw": 0.4408
+        },
+        "late": {
+          "attempts": 4488,
+          "success": 1775,
+          "failure": 208,
+          "neutral": 2505,
+          "decided": 1983,
+          "success_rate": 0.8947,
+          "success_rate_raw": 0.8951
+        },
+        "mid": {
+          "attempts": 6462,
+          "success": 2936,
+          "failure": 515,
+          "neutral": 3011,
+          "decided": 3451,
+          "success_rate": 0.8506,
+          "success_rate_raw": 0.8508
+        }
+      }
+    },
+    "mech:fuel": {
+      "attempts": 12081,
+      "success": 5024,
+      "failure": 1120,
+      "neutral": 5937,
+      "decided": 6144,
+      "success_rate": 0.8176,
+      "success_rate_raw": 0.8177,
+      "by_race": {
+        "2": {
+          "attempts": 772,
+          "success": 667,
+          "failure": 16,
+          "neutral": 89,
+          "decided": 683,
+          "success_rate": 0.9752,
+          "success_rate_raw": 0.9766
+        },
+        "3": {
+          "attempts": 1369,
+          "success": 525,
+          "failure": 188,
+          "neutral": 656,
+          "decided": 713,
+          "success_rate": 0.7357,
+          "success_rate_raw": 0.7363
+        },
+        "4": {
+          "attempts": 887,
+          "success": 332,
+          "failure": 136,
+          "neutral": 419,
+          "decided": 468,
+          "success_rate": 0.7085,
+          "success_rate_raw": 0.7094
+        },
+        "5": {
+          "attempts": 1195,
+          "success": 579,
+          "failure": 182,
+          "neutral": 434,
+          "decided": 761,
+          "success_rate": 0.7602,
+          "success_rate_raw": 0.7608
+        },
+        "6": {
+          "attempts": 909,
+          "success": 608,
+          "failure": 157,
+          "neutral": 144,
+          "decided": 765,
+          "success_rate": 0.794,
+          "success_rate_raw": 0.7948
+        },
+        "7": {
+          "attempts": 884,
+          "success": 179,
+          "failure": 43,
+          "neutral": 662,
+          "decided": 222,
+          "success_rate": 0.8036,
+          "success_rate_raw": 0.8063
+        },
+        "8": {
+          "attempts": 1246,
+          "success": 399,
+          "failure": 78,
+          "neutral": 769,
+          "decided": 477,
+          "success_rate": 0.8351,
+          "success_rate_raw": 0.8365
+        },
+        "9": {
+          "attempts": 1456,
+          "success": 432,
+          "failure": 112,
+          "neutral": 912,
+          "decided": 544,
+          "success_rate": 0.793,
+          "success_rate_raw": 0.7941
+        },
+        "10": {
+          "attempts": 1747,
+          "success": 693,
+          "failure": 150,
+          "neutral": 904,
+          "decided": 843,
+          "success_rate": 0.8213,
+          "success_rate_raw": 0.8221
+        },
+        "11": {
+          "attempts": 1616,
+          "success": 610,
+          "failure": 58,
+          "neutral": 948,
+          "decided": 668,
+          "success_rate": 0.9119,
+          "success_rate_raw": 0.9132
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 1131,
+          "success": 313,
+          "failure": 397,
+          "neutral": 421,
+          "decided": 710,
+          "success_rate": 0.441,
+          "success_rate_raw": 0.4408
+        },
+        "late": {
+          "attempts": 4488,
+          "success": 1775,
+          "failure": 208,
+          "neutral": 2505,
+          "decided": 1983,
+          "success_rate": 0.8947,
+          "success_rate_raw": 0.8951
+        },
+        "mid": {
+          "attempts": 6462,
+          "success": 2936,
+          "failure": 515,
+          "neutral": 3011,
+          "decided": 3451,
+          "success_rate": 0.8506,
+          "success_rate_raw": 0.8508
+        }
+      }
+    },
+    "heuristic:campaign": {
+      "attempts": 7166,
+      "success": 3613,
+      "failure": 922,
+      "neutral": 2631,
+      "decided": 4535,
+      "success_rate": 0.7966,
+      "success_rate_raw": 0.7967,
+      "by_race": {
+        "2": {
+          "attempts": 655,
+          "success": 626,
+          "failure": 11,
+          "neutral": 18,
+          "decided": 637,
+          "success_rate": 0.9812,
+          "success_rate_raw": 0.9827
+        },
+        "3": {
+          "attempts": 797,
+          "success": 299,
+          "failure": 178,
+          "neutral": 320,
+          "decided": 477,
+          "success_rate": 0.6263,
+          "success_rate_raw": 0.6268
+        },
+        "4": {
+          "attempts": 597,
+          "success": 141,
+          "failure": 107,
+          "neutral": 349,
+          "decided": 248,
+          "success_rate": 0.568,
+          "success_rate_raw": 0.5685
+        },
+        "5": {
+          "attempts": 968,
+          "success": 389,
+          "failure": 159,
+          "neutral": 420,
+          "decided": 548,
+          "success_rate": 0.7091,
+          "success_rate_raw": 0.7099
+        },
+        "6": {
+          "attempts": 929,
+          "success": 490,
+          "failure": 106,
+          "neutral": 333,
+          "decided": 596,
+          "success_rate": 0.8211,
+          "success_rate_raw": 0.8221
+        },
+        "7": {
+          "attempts": 486,
+          "success": 50,
+          "failure": 33,
+          "neutral": 403,
+          "decided": 83,
+          "success_rate": 0.6,
+          "success_rate_raw": 0.6024
+        },
+        "8": {
+          "attempts": 477,
+          "success": 234,
+          "failure": 68,
+          "neutral": 175,
+          "decided": 302,
+          "success_rate": 0.773,
+          "success_rate_raw": 0.7748
+        },
+        "9": {
+          "attempts": 536,
+          "success": 270,
+          "failure": 72,
+          "neutral": 194,
+          "decided": 342,
+          "success_rate": 0.7878,
+          "success_rate_raw": 0.7895
+        },
+        "10": {
+          "attempts": 1075,
+          "success": 652,
+          "failure": 141,
+          "neutral": 282,
+          "decided": 793,
+          "success_rate": 0.8214,
+          "success_rate_raw": 0.8222
+        },
+        "11": {
+          "attempts": 646,
+          "success": 462,
+          "failure": 47,
+          "neutral": 137,
+          "decided": 509,
+          "success_rate": 0.9061,
+          "success_rate_raw": 0.9077
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 928,
+          "success": 258,
+          "failure": 377,
+          "neutral": 293,
+          "decided": 635,
+          "success_rate": 0.4066,
+          "success_rate_raw": 0.4063
+        },
+        "late": {
+          "attempts": 2350,
+          "success": 1291,
+          "failure": 163,
+          "neutral": 896,
+          "decided": 1454,
+          "success_rate": 0.8874,
+          "success_rate_raw": 0.8879
+        },
+        "mid": {
+          "attempts": 3888,
+          "success": 2064,
+          "failure": 382,
+          "neutral": 1442,
+          "decided": 2446,
+          "success_rate": 0.8435,
+          "success_rate_raw": 0.8438
+        }
+      }
+    },
+    "bot:romulus#fuelCheck": {
+      "attempts": 6120,
+      "success": 462,
+      "failure": 104,
+      "neutral": 5554,
+      "decided": 566,
+      "success_rate": 0.8151,
+      "success_rate_raw": 0.8163,
+      "by_race": {
+        "2": {
+          "attempts": 122,
+          "success": 41,
+          "failure": 5,
+          "neutral": 76,
+          "decided": 46,
+          "success_rate": 0.875,
+          "success_rate_raw": 0.8913
+        },
+        "3": {
+          "attempts": 667,
+          "success": 42,
+          "failure": 5,
+          "neutral": 620,
+          "decided": 47,
+          "success_rate": 0.8776,
+          "success_rate_raw": 0.8936
+        },
+        "4": {
+          "attempts": 437,
+          "success": 42,
+          "failure": 14,
+          "neutral": 381,
+          "decided": 56,
+          "success_rate": 0.7414,
+          "success_rate_raw": 0.75
+        },
+        "5": {
+          "attempts": 438,
+          "success": 48,
+          "failure": 9,
+          "neutral": 381,
+          "decided": 57,
+          "success_rate": 0.8305,
+          "success_rate_raw": 0.8421
+        },
+        "6": {
+          "attempts": 153,
+          "success": 15,
+          "failure": 20,
+          "neutral": 118,
+          "decided": 35,
+          "success_rate": 0.4324,
+          "success_rate_raw": 0.4286
+        },
+        "7": {
+          "attempts": 676,
+          "success": 42,
+          "failure": 5,
+          "neutral": 629,
+          "decided": 47,
+          "success_rate": 0.8776,
+          "success_rate_raw": 0.8936
+        },
+        "8": {
+          "attempts": 792,
+          "success": 54,
+          "failure": 7,
+          "neutral": 731,
+          "decided": 61,
+          "success_rate": 0.873,
+          "success_rate_raw": 0.8852
+        },
+        "9": {
+          "attempts": 956,
+          "success": 70,
+          "failure": 22,
+          "neutral": 864,
+          "decided": 92,
+          "success_rate": 0.7553,
+          "success_rate_raw": 0.7609
+        },
+        "10": {
+          "attempts": 911,
+          "success": 41,
+          "failure": 9,
+          "neutral": 861,
+          "decided": 50,
+          "success_rate": 0.8077,
+          "success_rate_raw": 0.82
+        },
+        "11": {
+          "attempts": 968,
+          "success": 67,
+          "failure": 8,
+          "neutral": 893,
+          "decided": 75,
+          "success_rate": 0.8831,
+          "success_rate_raw": 0.8933
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 501,
+          "success": 60,
+          "failure": 20,
+          "neutral": 421,
+          "decided": 80,
+          "success_rate": 0.7439,
+          "success_rate_raw": 0.75
+        },
+        "late": {
+          "attempts": 2533,
+          "success": 152,
+          "failure": 18,
+          "neutral": 2363,
+          "decided": 170,
+          "success_rate": 0.8895,
+          "success_rate_raw": 0.8941
+        },
+        "mid": {
+          "attempts": 3086,
+          "success": 250,
+          "failure": 66,
+          "neutral": 2770,
+          "decided": 316,
+          "success_rate": 0.7893,
+          "success_rate_raw": 0.7911
+        }
+      }
+    },
+    "heuristic:pay-builds": {
+      "attempts": 3887,
+      "success": 2514,
+      "failure": 0,
+      "neutral": 1373,
+      "decided": 2514,
+      "success_rate": 0.9996,
+      "success_rate_raw": 1.0,
+      "by_race": {
+        "2": {
+          "attempts": 333,
+          "success": 194,
+          "failure": 0,
+          "neutral": 139,
+          "decided": 194,
+          "success_rate": 0.9949,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 398,
+          "success": 260,
+          "failure": 0,
+          "neutral": 138,
+          "decided": 260,
+          "success_rate": 0.9962,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 400,
+          "success": 220,
+          "failure": 0,
+          "neutral": 180,
+          "decided": 220,
+          "success_rate": 0.9955,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 491,
+          "success": 340,
+          "failure": 0,
+          "neutral": 151,
+          "decided": 340,
+          "success_rate": 0.9971,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 470,
+          "success": 347,
+          "failure": 0,
+          "neutral": 123,
+          "decided": 347,
+          "success_rate": 0.9971,
+          "success_rate_raw": 1.0
+        },
+        "7": {
+          "attempts": 360,
+          "success": 199,
+          "failure": 0,
+          "neutral": 161,
+          "decided": 199,
+          "success_rate": 0.995,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 320,
+          "success": 188,
+          "failure": 0,
+          "neutral": 132,
+          "decided": 188,
+          "success_rate": 0.9947,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 399,
+          "success": 267,
+          "failure": 0,
+          "neutral": 132,
+          "decided": 267,
+          "success_rate": 0.9963,
+          "success_rate_raw": 1.0
+        },
+        "10": {
+          "attempts": 366,
+          "success": 275,
+          "failure": 0,
+          "neutral": 91,
+          "decided": 275,
+          "success_rate": 0.9964,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 350,
+          "success": 224,
+          "failure": 0,
+          "neutral": 126,
+          "decided": 224,
+          "success_rate": 0.9956,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 822,
+          "success": 489,
+          "failure": 0,
+          "neutral": 333,
+          "decided": 489,
+          "success_rate": 0.998,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 1066,
+          "success": 749,
+          "failure": 0,
+          "neutral": 317,
+          "decided": 749,
+          "success_rate": 0.9987,
+          "success_rate_raw": 1.0
+        },
+        "mid": {
+          "attempts": 1999,
+          "success": 1276,
+          "failure": 0,
+          "neutral": 723,
+          "decided": 1276,
+          "success_rate": 0.9992,
+          "success_rate_raw": 1.0
+        }
+      }
+    },
+    "mech:build-cost": {
+      "attempts": 3887,
+      "success": 2514,
+      "failure": 0,
+      "neutral": 1373,
+      "decided": 2514,
+      "success_rate": 0.9996,
+      "success_rate_raw": 1.0,
+      "by_race": {
+        "2": {
+          "attempts": 333,
+          "success": 194,
+          "failure": 0,
+          "neutral": 139,
+          "decided": 194,
+          "success_rate": 0.9949,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 398,
+          "success": 260,
+          "failure": 0,
+          "neutral": 138,
+          "decided": 260,
+          "success_rate": 0.9962,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 400,
+          "success": 220,
+          "failure": 0,
+          "neutral": 180,
+          "decided": 220,
+          "success_rate": 0.9955,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 491,
+          "success": 340,
+          "failure": 0,
+          "neutral": 151,
+          "decided": 340,
+          "success_rate": 0.9971,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 470,
+          "success": 347,
+          "failure": 0,
+          "neutral": 123,
+          "decided": 347,
+          "success_rate": 0.9971,
+          "success_rate_raw": 1.0
+        },
+        "7": {
+          "attempts": 360,
+          "success": 199,
+          "failure": 0,
+          "neutral": 161,
+          "decided": 199,
+          "success_rate": 0.995,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 320,
+          "success": 188,
+          "failure": 0,
+          "neutral": 132,
+          "decided": 188,
+          "success_rate": 0.9947,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 399,
+          "success": 267,
+          "failure": 0,
+          "neutral": 132,
+          "decided": 267,
+          "success_rate": 0.9963,
+          "success_rate_raw": 1.0
+        },
+        "10": {
+          "attempts": 366,
+          "success": 275,
+          "failure": 0,
+          "neutral": 91,
+          "decided": 275,
+          "success_rate": 0.9964,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 350,
+          "success": 224,
+          "failure": 0,
+          "neutral": 126,
+          "decided": 224,
+          "success_rate": 0.9956,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 822,
+          "success": 489,
+          "failure": 0,
+          "neutral": 333,
+          "decided": 489,
+          "success_rate": 0.998,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 1066,
+          "success": 749,
+          "failure": 0,
+          "neutral": 317,
+          "decided": 749,
+          "success_rate": 0.9987,
+          "success_rate_raw": 1.0
+        },
+        "mid": {
+          "attempts": 1999,
+          "success": 1276,
+          "failure": 0,
+          "neutral": 723,
+          "decided": 1276,
+          "success_rate": 0.9992,
+          "success_rate_raw": 1.0
+        }
+      }
+    },
+    "expert:E7": {
+      "attempts": 3293,
+      "success": 2761,
+      "failure": 123,
+      "neutral": 409,
+      "decided": 2884,
+      "success_rate": 0.957,
+      "success_rate_raw": 0.9574,
+      "by_race": {
+        "2": {
+          "attempts": 433,
+          "success": 420,
+          "failure": 0,
+          "neutral": 13,
+          "decided": 420,
+          "success_rate": 0.9976,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 150,
+          "success": 103,
+          "failure": 0,
+          "neutral": 47,
+          "decided": 103,
+          "success_rate": 0.9905,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 182,
+          "success": 141,
+          "failure": 2,
+          "neutral": 39,
+          "decided": 143,
+          "success_rate": 0.9793,
+          "success_rate_raw": 0.986
+        },
+        "5": {
+          "attempts": 412,
+          "success": 339,
+          "failure": 20,
+          "neutral": 53,
+          "decided": 359,
+          "success_rate": 0.9418,
+          "success_rate_raw": 0.9443
+        },
+        "6": {
+          "attempts": 369,
+          "success": 298,
+          "failure": 45,
+          "neutral": 26,
+          "decided": 343,
+          "success_rate": 0.8667,
+          "success_rate_raw": 0.8688
+        },
+        "7": {
+          "attempts": 116,
+          "success": 69,
+          "failure": 0,
+          "neutral": 47,
+          "decided": 69,
+          "success_rate": 0.9859,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 319,
+          "success": 275,
+          "failure": 6,
+          "neutral": 38,
+          "decided": 281,
+          "success_rate": 0.9753,
+          "success_rate_raw": 0.9786
+        },
+        "9": {
+          "attempts": 373,
+          "success": 296,
+          "failure": 29,
+          "neutral": 48,
+          "decided": 325,
+          "success_rate": 0.9083,
+          "success_rate_raw": 0.9108
+        },
+        "10": {
+          "attempts": 505,
+          "success": 460,
+          "failure": 2,
+          "neutral": 43,
+          "decided": 462,
+          "success_rate": 0.9935,
+          "success_rate_raw": 0.9957
+        },
+        "11": {
+          "attempts": 434,
+          "success": 360,
+          "failure": 19,
+          "neutral": 55,
+          "decided": 379,
+          "success_rate": 0.9475,
+          "success_rate_raw": 0.9499
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 1356,
+          "success": 1162,
+          "failure": 38,
+          "neutral": 156,
+          "decided": 1200,
+          "success_rate": 0.9676,
+          "success_rate_raw": 0.9683
+        },
+        "mid": {
+          "attempts": 1937,
+          "success": 1599,
+          "failure": 85,
+          "neutral": 253,
+          "decided": 1684,
+          "success_rate": 0.949,
+          "success_rate_raw": 0.9495
+        }
+      }
+    },
+    "heuristic:primary-enemy": {
+      "attempts": 2510,
+      "success": 924,
+      "failure": 345,
+      "neutral": 1241,
+      "decided": 1269,
+      "success_rate": 0.7278,
+      "success_rate_raw": 0.7281,
+      "by_race": {
+        "2": {
+          "attempts": 175,
+          "success": 159,
+          "failure": 11,
+          "neutral": 5,
+          "decided": 170,
+          "success_rate": 0.9302,
+          "success_rate_raw": 0.9353
+        },
+        "3": {
+          "attempts": 68,
+          "success": 0,
+          "failure": 0,
+          "neutral": 68,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "4": {
+          "attempts": 68,
+          "success": 18,
+          "failure": 10,
+          "neutral": 40,
+          "decided": 28,
+          "success_rate": 0.6333,
+          "success_rate_raw": 0.6429
+        },
+        "5": {
+          "attempts": 524,
+          "success": 98,
+          "failure": 112,
+          "neutral": 314,
+          "decided": 210,
+          "success_rate": 0.467,
+          "success_rate_raw": 0.4667
+        },
+        "6": {
+          "attempts": 627,
+          "success": 235,
+          "failure": 78,
+          "neutral": 314,
+          "decided": 313,
+          "success_rate": 0.7492,
+          "success_rate_raw": 0.7508
+        },
+        "8": {
+          "attempts": 31,
+          "success": 15,
+          "failure": 0,
+          "neutral": 16,
+          "decided": 15,
+          "success_rate": 0.9412,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 162,
+          "success": 44,
+          "failure": 1,
+          "neutral": 117,
+          "decided": 45,
+          "success_rate": 0.9574,
+          "success_rate_raw": 0.9778
+        },
+        "10": {
+          "attempts": 531,
+          "success": 184,
+          "failure": 120,
+          "neutral": 227,
+          "decided": 304,
+          "success_rate": 0.6046,
+          "success_rate_raw": 0.6053
+        },
+        "11": {
+          "attempts": 324,
+          "success": 171,
+          "failure": 13,
+          "neutral": 140,
+          "decided": 184,
+          "success_rate": 0.9247,
+          "success_rate_raw": 0.9293
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 410,
+          "success": 146,
+          "failure": 108,
+          "neutral": 156,
+          "decided": 254,
+          "success_rate": 0.5742,
+          "success_rate_raw": 0.5748
+        },
+        "late": {
+          "attempts": 936,
+          "success": 301,
+          "failure": 123,
+          "neutral": 512,
+          "decided": 424,
+          "success_rate": 0.7089,
+          "success_rate_raw": 0.7099
+        },
+        "mid": {
+          "attempts": 1164,
+          "success": 477,
+          "failure": 114,
+          "neutral": 573,
+          "decided": 591,
+          "success_rate": 0.8061,
+          "success_rate_raw": 0.8071
+        }
+      }
+    },
+    "mech:combat": {
+      "attempts": 2316,
+      "success": 855,
+      "failure": 316,
+      "neutral": 1145,
+      "decided": 1171,
+      "success_rate": 0.7298,
+      "success_rate_raw": 0.7301,
+      "by_race": {
+        "2": {
+          "attempts": 171,
+          "success": 155,
+          "failure": 11,
+          "neutral": 5,
+          "decided": 166,
+          "success_rate": 0.9286,
+          "success_rate_raw": 0.9337
+        },
+        "3": {
+          "attempts": 68,
+          "success": 0,
+          "failure": 0,
+          "neutral": 68,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "4": {
+          "attempts": 62,
+          "success": 18,
+          "failure": 4,
+          "neutral": 40,
+          "decided": 22,
+          "success_rate": 0.7917,
+          "success_rate_raw": 0.8182
+        },
+        "5": {
+          "attempts": 488,
+          "success": 98,
+          "failure": 112,
+          "neutral": 278,
+          "decided": 210,
+          "success_rate": 0.467,
+          "success_rate_raw": 0.4667
+        },
+        "6": {
+          "attempts": 603,
+          "success": 232,
+          "failure": 63,
+          "neutral": 308,
+          "decided": 295,
+          "success_rate": 0.7845,
+          "success_rate_raw": 0.7864
+        },
+        "8": {
+          "attempts": 31,
+          "success": 15,
+          "failure": 0,
+          "neutral": 16,
+          "decided": 15,
+          "success_rate": 0.9412,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 132,
+          "success": 29,
+          "failure": 0,
+          "neutral": 103,
+          "decided": 29,
+          "success_rate": 0.9677,
+          "success_rate_raw": 1.0
+        },
+        "10": {
+          "attempts": 528,
+          "success": 184,
+          "failure": 120,
+          "neutral": 224,
+          "decided": 304,
+          "success_rate": 0.6046,
+          "success_rate_raw": 0.6053
+        },
+        "11": {
+          "attempts": 233,
+          "success": 124,
+          "failure": 6,
+          "neutral": 103,
+          "decided": 130,
+          "success_rate": 0.947,
+          "success_rate_raw": 0.9538
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 373,
+          "success": 146,
+          "failure": 88,
+          "neutral": 139,
+          "decided": 234,
+          "success_rate": 0.6229,
+          "success_rate_raw": 0.6239
+        },
+        "late": {
+          "attempts": 919,
+          "success": 295,
+          "failure": 121,
+          "neutral": 503,
+          "decided": 416,
+          "success_rate": 0.7081,
+          "success_rate_raw": 0.7091
+        },
+        "mid": {
+          "attempts": 1024,
+          "success": 414,
+          "failure": 107,
+          "neutral": 503,
+          "decided": 521,
+          "success_rate": 0.7935,
+          "success_rate_raw": 0.7946
+        }
+      }
+    },
+    "heuristic:hold-production": {
+      "attempts": 2284,
+      "success": 2164,
+      "failure": 0,
+      "neutral": 120,
+      "decided": 2164,
+      "success_rate": 0.9995,
+      "success_rate_raw": 1.0,
+      "by_race": {
+        "2": {
+          "attempts": 155,
+          "success": 154,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 154,
+          "success_rate": 0.9936,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 154,
+          "success": 154,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 154,
+          "success_rate": 0.9936,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 276,
+          "success": 276,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 276,
+          "success_rate": 0.9964,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 304,
+          "success": 304,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 304,
+          "success_rate": 0.9967,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 470,
+          "success": 410,
+          "failure": 0,
+          "neutral": 60,
+          "decided": 410,
+          "success_rate": 0.9976,
+          "success_rate_raw": 1.0
+        },
+        "7": {
+          "attempts": 175,
+          "success": 175,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 175,
+          "success_rate": 0.9944,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 174,
+          "success": 174,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 174,
+          "success_rate": 0.9943,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 241,
+          "success": 201,
+          "failure": 0,
+          "neutral": 40,
+          "decided": 201,
+          "success_rate": 0.9951,
+          "success_rate_raw": 1.0
+        },
+        "10": {
+          "attempts": 122,
+          "success": 122,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 122,
+          "success_rate": 0.9919,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 213,
+          "success": 194,
+          "failure": 0,
+          "neutral": 19,
+          "decided": 194,
+          "success_rate": 0.9949,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 278,
+          "success": 278,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 278,
+          "success_rate": 0.9964,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 970,
+          "success": 887,
+          "failure": 0,
+          "neutral": 83,
+          "decided": 887,
+          "success_rate": 0.9989,
+          "success_rate_raw": 1.0
+        },
+        "mid": {
+          "attempts": 1036,
+          "success": 999,
+          "failure": 0,
+          "neutral": 37,
+          "decided": 999,
+          "success_rate": 0.999,
+          "success_rate_raw": 1.0
+        }
+      }
+    },
+    "expert:E2": {
+      "attempts": 2063,
+      "success": 525,
+      "failure": 185,
+      "neutral": 1353,
+      "decided": 710,
+      "success_rate": 0.7388,
+      "success_rate_raw": 0.7394,
+      "by_race": {
+        "2": {
+          "attempts": 240,
+          "success": 55,
+          "failure": 20,
+          "neutral": 165,
+          "decided": 75,
+          "success_rate": 0.7273,
+          "success_rate_raw": 0.7333
+        },
+        "3": {
+          "attempts": 180,
+          "success": 55,
+          "failure": 15,
+          "neutral": 110,
+          "decided": 70,
+          "success_rate": 0.7778,
+          "success_rate_raw": 0.7857
+        },
+        "4": {
+          "attempts": 180,
+          "success": 55,
+          "failure": 15,
+          "neutral": 110,
+          "decided": 70,
+          "success_rate": 0.7778,
+          "success_rate_raw": 0.7857
+        },
+        "5": {
+          "attempts": 237,
+          "success": 54,
+          "failure": 20,
+          "neutral": 163,
+          "decided": 74,
+          "success_rate": 0.7237,
+          "success_rate_raw": 0.7297
+        },
+        "6": {
+          "attempts": 160,
+          "success": 54,
+          "failure": 10,
+          "neutral": 96,
+          "decided": 64,
+          "success_rate": 0.8333,
+          "success_rate_raw": 0.8438
+        },
+        "7": {
+          "attempts": 224,
+          "success": 40,
+          "failure": 25,
+          "neutral": 159,
+          "decided": 65,
+          "success_rate": 0.6119,
+          "success_rate_raw": 0.6154
+        },
+        "8": {
+          "attempts": 175,
+          "success": 48,
+          "failure": 20,
+          "neutral": 107,
+          "decided": 68,
+          "success_rate": 0.7,
+          "success_rate_raw": 0.7059
+        },
+        "9": {
+          "attempts": 232,
+          "success": 57,
+          "failure": 20,
+          "neutral": 155,
+          "decided": 77,
+          "success_rate": 0.7342,
+          "success_rate_raw": 0.7403
+        },
+        "10": {
+          "attempts": 240,
+          "success": 55,
+          "failure": 20,
+          "neutral": 165,
+          "decided": 75,
+          "success_rate": 0.7273,
+          "success_rate_raw": 0.7333
+        },
+        "11": {
+          "attempts": 195,
+          "success": 52,
+          "failure": 20,
+          "neutral": 123,
+          "decided": 72,
+          "success_rate": 0.7162,
+          "success_rate_raw": 0.7222
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 541,
+          "success": 145,
+          "failure": 0,
+          "neutral": 396,
+          "decided": 145,
+          "success_rate": 0.9932,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 451,
+          "success": 118,
+          "failure": 20,
+          "neutral": 313,
+          "decided": 138,
+          "success_rate": 0.85,
+          "success_rate_raw": 0.8551
+        },
+        "mid": {
+          "attempts": 1071,
+          "success": 262,
+          "failure": 165,
+          "neutral": 644,
+          "decided": 427,
+          "success_rate": 0.6131,
+          "success_rate_raw": 0.6136
+        }
+      }
+    },
+    "heuristic:sector-coverage": {
+      "attempts": 2000,
+      "success": 1832,
+      "failure": 66,
+      "neutral": 102,
+      "decided": 1898,
+      "success_rate": 0.9647,
+      "success_rate_raw": 0.9652,
+      "by_race": {
+        "2": {
+          "attempts": 392,
+          "success": 379,
+          "failure": 0,
+          "neutral": 13,
+          "decided": 379,
+          "success_rate": 0.9974,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 220,
+          "success": 206,
+          "failure": 11,
+          "neutral": 3,
+          "decided": 217,
+          "success_rate": 0.9452,
+          "success_rate_raw": 0.9493
+        },
+        "6": {
+          "attempts": 203,
+          "success": 180,
+          "failure": 21,
+          "neutral": 2,
+          "decided": 201,
+          "success_rate": 0.8916,
+          "success_rate_raw": 0.8955
+        },
+        "7": {
+          "attempts": 7,
+          "success": 6,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 6,
+          "success_rate": 0.875,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 177,
+          "success": 164,
+          "failure": 3,
+          "neutral": 10,
+          "decided": 167,
+          "success_rate": 0.9763,
+          "success_rate_raw": 0.982
+        },
+        "9": {
+          "attempts": 229,
+          "success": 203,
+          "failure": 11,
+          "neutral": 15,
+          "decided": 214,
+          "success_rate": 0.9444,
+          "success_rate_raw": 0.9486
+        },
+        "10": {
+          "attempts": 465,
+          "success": 421,
+          "failure": 1,
+          "neutral": 43,
+          "decided": 422,
+          "success_rate": 0.9953,
+          "success_rate_raw": 0.9976
+        },
+        "11": {
+          "attempts": 307,
+          "success": 273,
+          "failure": 19,
+          "neutral": 15,
+          "decided": 292,
+          "success_rate": 0.932,
+          "success_rate_raw": 0.9349
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 908,
+          "success": 836,
+          "failure": 20,
+          "neutral": 52,
+          "decided": 856,
+          "success_rate": 0.9755,
+          "success_rate_raw": 0.9766
+        },
+        "mid": {
+          "attempts": 1092,
+          "success": 996,
+          "failure": 46,
+          "neutral": 50,
+          "decided": 1042,
+          "success_rate": 0.955,
+          "success_rate_raw": 0.9559
+        }
+      }
+    },
+    "heuristic:component-store": {
+      "attempts": 1518,
+      "success": 44,
+      "failure": 137,
+      "neutral": 1337,
+      "decided": 181,
+      "success_rate": 0.2459,
+      "success_rate_raw": 0.2431,
+      "by_race": {
+        "2": {
+          "attempts": 180,
+          "success": 0,
+          "failure": 15,
+          "neutral": 165,
+          "decided": 15,
+          "success_rate": 0.0588,
+          "success_rate_raw": 0.0
+        },
+        "3": {
+          "attempts": 120,
+          "success": 0,
+          "failure": 10,
+          "neutral": 110,
+          "decided": 10,
+          "success_rate": 0.0833,
+          "success_rate_raw": 0.0
+        },
+        "4": {
+          "attempts": 120,
+          "success": 0,
+          "failure": 10,
+          "neutral": 110,
+          "decided": 10,
+          "success_rate": 0.0833,
+          "success_rate_raw": 0.0
+        },
+        "5": {
+          "attempts": 176,
+          "success": 0,
+          "failure": 15,
+          "neutral": 161,
+          "decided": 15,
+          "success_rate": 0.0588,
+          "success_rate_raw": 0.0
+        },
+        "6": {
+          "attempts": 116,
+          "success": 22,
+          "failure": 7,
+          "neutral": 87,
+          "decided": 29,
+          "success_rate": 0.7419,
+          "success_rate_raw": 0.7586
+        },
+        "7": {
+          "attempts": 178,
+          "success": 0,
+          "failure": 20,
+          "neutral": 158,
+          "decided": 20,
+          "success_rate": 0.0455,
+          "success_rate_raw": 0.0
+        },
+        "8": {
+          "attempts": 129,
+          "success": 7,
+          "failure": 15,
+          "neutral": 107,
+          "decided": 22,
+          "success_rate": 0.3333,
+          "success_rate_raw": 0.3182
+        },
+        "9": {
+          "attempts": 173,
+          "success": 7,
+          "failure": 15,
+          "neutral": 151,
+          "decided": 22,
+          "success_rate": 0.3333,
+          "success_rate_raw": 0.3182
+        },
+        "10": {
+          "attempts": 180,
+          "success": 0,
+          "failure": 15,
+          "neutral": 165,
+          "decided": 15,
+          "success_rate": 0.0588,
+          "success_rate_raw": 0.0
+        },
+        "11": {
+          "attempts": 146,
+          "success": 8,
+          "failure": 15,
+          "neutral": 123,
+          "decided": 23,
+          "success_rate": 0.36,
+          "success_rate_raw": 0.3478
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 405,
+          "success": 9,
+          "failure": 0,
+          "neutral": 396,
+          "decided": 9,
+          "success_rate": 0.9091,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 326,
+          "success": 10,
+          "failure": 15,
+          "neutral": 301,
+          "decided": 25,
+          "success_rate": 0.4074,
+          "success_rate_raw": 0.4
+        },
+        "mid": {
+          "attempts": 787,
+          "success": 25,
+          "failure": 122,
+          "neutral": 640,
+          "decided": 147,
+          "success_rate": 0.1745,
+          "success_rate_raw": 0.1701
+        }
+      }
+    },
+    "heuristic:cargo-load": {
+      "attempts": 1411,
+      "success": 971,
+      "failure": 57,
+      "neutral": 383,
+      "decided": 1028,
+      "success_rate": 0.9437,
+      "success_rate_raw": 0.9446,
+      "by_race": {
+        "2": {
+          "attempts": 34,
+          "success": 21,
+          "failure": 0,
+          "neutral": 13,
+          "decided": 21,
+          "success_rate": 0.9565,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 139,
+          "success": 103,
+          "failure": 0,
+          "neutral": 36,
+          "decided": 103,
+          "success_rate": 0.9905,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 181,
+          "success": 141,
+          "failure": 2,
+          "neutral": 38,
+          "decided": 143,
+          "success_rate": 0.9793,
+          "success_rate_raw": 0.986
+        },
+        "5": {
+          "attempts": 205,
+          "success": 143,
+          "failure": 9,
+          "neutral": 53,
+          "decided": 152,
+          "success_rate": 0.9351,
+          "success_rate_raw": 0.9408
+        },
+        "6": {
+          "attempts": 164,
+          "success": 114,
+          "failure": 24,
+          "neutral": 26,
+          "decided": 138,
+          "success_rate": 0.8214,
+          "success_rate_raw": 0.8261
+        },
+        "7": {
+          "attempts": 97,
+          "success": 64,
+          "failure": 0,
+          "neutral": 33,
+          "decided": 64,
+          "success_rate": 0.9848,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 166,
+          "success": 125,
+          "failure": 3,
+          "neutral": 38,
+          "decided": 128,
+          "success_rate": 0.9692,
+          "success_rate_raw": 0.9766
+        },
+        "9": {
+          "attempts": 180,
+          "success": 114,
+          "failure": 18,
+          "neutral": 48,
+          "decided": 132,
+          "success_rate": 0.8582,
+          "success_rate_raw": 0.8636
+        },
+        "10": {
+          "attempts": 86,
+          "success": 42,
+          "failure": 1,
+          "neutral": 43,
+          "decided": 43,
+          "success_rate": 0.9556,
+          "success_rate_raw": 0.9767
+        },
+        "11": {
+          "attempts": 159,
+          "success": 104,
+          "failure": 0,
+          "neutral": 55,
+          "decided": 104,
+          "success_rate": 0.9906,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 489,
+          "success": 329,
+          "failure": 18,
+          "neutral": 142,
+          "decided": 347,
+          "success_rate": 0.9456,
+          "success_rate_raw": 0.9481
+        },
+        "mid": {
+          "attempts": 922,
+          "success": 642,
+          "failure": 39,
+          "neutral": 241,
+          "decided": 681,
+          "success_rate": 0.9414,
+          "success_rate_raw": 0.9427
+        }
+      }
+    },
+    "expert:E4": {
+      "attempts": 1382,
+      "success": 961,
+      "failure": 96,
+      "neutral": 325,
+      "decided": 1057,
+      "success_rate": 0.9084,
+      "success_rate_raw": 0.9092,
+      "by_race": {
+        "3": {
+          "attempts": 225,
+          "success": 184,
+          "failure": 5,
+          "neutral": 36,
+          "decided": 189,
+          "success_rate": 0.9686,
+          "success_rate_raw": 0.9735
+        },
+        "4": {
+          "attempts": 207,
+          "success": 154,
+          "failure": 15,
+          "neutral": 38,
+          "decided": 169,
+          "success_rate": 0.9064,
+          "success_rate_raw": 0.9112
+        },
+        "5": {
+          "attempts": 208,
+          "success": 142,
+          "failure": 14,
+          "neutral": 52,
+          "decided": 156,
+          "success_rate": 0.9051,
+          "success_rate_raw": 0.9103
+        },
+        "6": {
+          "attempts": 161,
+          "success": 104,
+          "failure": 32,
+          "neutral": 25,
+          "decided": 136,
+          "success_rate": 0.7609,
+          "success_rate_raw": 0.7647
+        },
+        "7": {
+          "attempts": 124,
+          "success": 87,
+          "failure": 5,
+          "neutral": 32,
+          "decided": 92,
+          "success_rate": 0.9362,
+          "success_rate_raw": 0.9457
+        },
+        "8": {
+          "attempts": 179,
+          "success": 111,
+          "failure": 3,
+          "neutral": 65,
+          "decided": 114,
+          "success_rate": 0.9655,
+          "success_rate_raw": 0.9737
+        },
+        "9": {
+          "attempts": 145,
+          "success": 92,
+          "failure": 18,
+          "neutral": 35,
+          "decided": 110,
+          "success_rate": 0.8304,
+          "success_rate_raw": 0.8364
+        },
+        "11": {
+          "attempts": 133,
+          "success": 87,
+          "failure": 4,
+          "neutral": 42,
+          "decided": 91,
+          "success_rate": 0.9462,
+          "success_rate_raw": 0.956
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 469,
+          "success": 332,
+          "failure": 27,
+          "neutral": 110,
+          "decided": 359,
+          "success_rate": 0.9224,
+          "success_rate_raw": 0.9248
+        },
+        "mid": {
+          "attempts": 913,
+          "success": 629,
+          "failure": 69,
+          "neutral": 215,
+          "decided": 698,
+          "success_rate": 0.9,
+          "success_rate_raw": 0.9011
+        }
+      }
+    },
+    "heuristic:colony-target": {
+      "attempts": 1382,
+      "success": 961,
+      "failure": 96,
+      "neutral": 325,
+      "decided": 1057,
+      "success_rate": 0.9084,
+      "success_rate_raw": 0.9092,
+      "by_race": {
+        "3": {
+          "attempts": 225,
+          "success": 184,
+          "failure": 5,
+          "neutral": 36,
+          "decided": 189,
+          "success_rate": 0.9686,
+          "success_rate_raw": 0.9735
+        },
+        "4": {
+          "attempts": 207,
+          "success": 154,
+          "failure": 15,
+          "neutral": 38,
+          "decided": 169,
+          "success_rate": 0.9064,
+          "success_rate_raw": 0.9112
+        },
+        "5": {
+          "attempts": 208,
+          "success": 142,
+          "failure": 14,
+          "neutral": 52,
+          "decided": 156,
+          "success_rate": 0.9051,
+          "success_rate_raw": 0.9103
+        },
+        "6": {
+          "attempts": 161,
+          "success": 104,
+          "failure": 32,
+          "neutral": 25,
+          "decided": 136,
+          "success_rate": 0.7609,
+          "success_rate_raw": 0.7647
+        },
+        "7": {
+          "attempts": 124,
+          "success": 87,
+          "failure": 5,
+          "neutral": 32,
+          "decided": 92,
+          "success_rate": 0.9362,
+          "success_rate_raw": 0.9457
+        },
+        "8": {
+          "attempts": 179,
+          "success": 111,
+          "failure": 3,
+          "neutral": 65,
+          "decided": 114,
+          "success_rate": 0.9655,
+          "success_rate_raw": 0.9737
+        },
+        "9": {
+          "attempts": 145,
+          "success": 92,
+          "failure": 18,
+          "neutral": 35,
+          "decided": 110,
+          "success_rate": 0.8304,
+          "success_rate_raw": 0.8364
+        },
+        "11": {
+          "attempts": 133,
+          "success": 87,
+          "failure": 4,
+          "neutral": 42,
+          "decided": 91,
+          "success_rate": 0.9462,
+          "success_rate_raw": 0.956
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 469,
+          "success": 332,
+          "failure": 27,
+          "neutral": 110,
+          "decided": 359,
+          "success_rate": 0.9224,
+          "success_rate_raw": 0.9248
+        },
+        "mid": {
+          "attempts": 913,
+          "success": 629,
+          "failure": 69,
+          "neutral": 215,
+          "decided": 698,
+          "success_rate": 0.9,
+          "success_rate_raw": 0.9011
+        }
+      }
+    },
+    "expert:E3": {
+      "attempts": 1254,
+      "success": 956,
+      "failure": 297,
+      "neutral": 1,
+      "decided": 1253,
+      "success_rate": 0.7625,
+      "success_rate_raw": 0.763,
+      "by_race": {
+        "2": {
+          "attempts": 1254,
+          "success": 956,
+          "failure": 297,
+          "neutral": 1,
+          "decided": 1253,
+          "success_rate": 0.7625,
+          "success_rate_raw": 0.763
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 117,
+          "success": 117,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 117,
+          "success_rate": 0.9916,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 456,
+          "success": 328,
+          "failure": 128,
+          "neutral": 0,
+          "decided": 456,
+          "success_rate": 0.7183,
+          "success_rate_raw": 0.7193
+        },
+        "mid": {
+          "attempts": 681,
+          "success": 511,
+          "failure": 169,
+          "neutral": 1,
+          "decided": 680,
+          "success_rate": 0.7507,
+          "success_rate_raw": 0.7515
+        }
+      }
+    },
+    "race:liz-aggressive-v1": {
+      "attempts": 1254,
+      "success": 956,
+      "failure": 297,
+      "neutral": 1,
+      "decided": 1253,
+      "success_rate": 0.7625,
+      "success_rate_raw": 0.763,
+      "by_race": {
+        "2": {
+          "attempts": 1254,
+          "success": 956,
+          "failure": 297,
+          "neutral": 1,
+          "decided": 1253,
+          "success_rate": 0.7625,
+          "success_rate_raw": 0.763
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 117,
+          "success": 117,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 117,
+          "success_rate": 0.9916,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 456,
+          "success": 328,
+          "failure": 128,
+          "neutral": 0,
+          "decided": 456,
+          "success_rate": 0.7183,
+          "success_rate_raw": 0.7193
+        },
+        "mid": {
+          "attempts": 681,
+          "success": 511,
+          "failure": 169,
+          "neutral": 1,
+          "decided": 680,
+          "success_rate": 0.7507,
+          "success_rate_raw": 0.7515
+        }
+      }
+    },
+    "heuristic:target-ranking": {
+      "attempts": 1169,
+      "success": 832,
+      "failure": 56,
+      "neutral": 281,
+      "decided": 888,
+      "success_rate": 0.936,
+      "success_rate_raw": 0.9369,
+      "by_race": {
+        "3": {
+          "attempts": 139,
+          "success": 103,
+          "failure": 0,
+          "neutral": 36,
+          "decided": 103,
+          "success_rate": 0.9905,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 181,
+          "success": 141,
+          "failure": 2,
+          "neutral": 38,
+          "decided": 143,
+          "success_rate": 0.9793,
+          "success_rate_raw": 0.986
+        },
+        "5": {
+          "attempts": 191,
+          "success": 132,
+          "failure": 9,
+          "neutral": 50,
+          "decided": 141,
+          "success_rate": 0.9301,
+          "success_rate_raw": 0.9362
+        },
+        "6": {
+          "attempts": 152,
+          "success": 104,
+          "failure": 24,
+          "neutral": 24,
+          "decided": 128,
+          "success_rate": 0.8077,
+          "success_rate_raw": 0.8125
+        },
+        "7": {
+          "attempts": 95,
+          "success": 63,
+          "failure": 0,
+          "neutral": 32,
+          "decided": 63,
+          "success_rate": 0.9846,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 142,
+          "success": 111,
+          "failure": 3,
+          "neutral": 28,
+          "decided": 114,
+          "success_rate": 0.9655,
+          "success_rate_raw": 0.9737
+        },
+        "9": {
+          "attempts": 142,
+          "success": 91,
+          "failure": 18,
+          "neutral": 33,
+          "decided": 109,
+          "success_rate": 0.8288,
+          "success_rate_raw": 0.8349
+        },
+        "11": {
+          "attempts": 127,
+          "success": 87,
+          "failure": 0,
+          "neutral": 40,
+          "decided": 87,
+          "success_rate": 0.9888,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 379,
+          "success": 272,
+          "failure": 17,
+          "neutral": 90,
+          "decided": 289,
+          "success_rate": 0.9381,
+          "success_rate_raw": 0.9412
+        },
+        "mid": {
+          "attempts": 790,
+          "success": 560,
+          "failure": 39,
+          "neutral": 191,
+          "decided": 599,
+          "success_rate": 0.9334,
+          "success_rate_raw": 0.9349
+        }
+      }
+    },
+    "heuristic:friendly-code": {
+      "attempts": 1034,
+      "success": 0,
+      "failure": 0,
+      "neutral": 1034,
+      "decided": 0,
+      "success_rate": 0.5,
+      "success_rate_raw": null,
+      "by_race": {
+        "2": {
+          "attempts": 61,
+          "success": 0,
+          "failure": 0,
+          "neutral": 61,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "3": {
+          "attempts": 77,
+          "success": 0,
+          "failure": 0,
+          "neutral": 77,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "4": {
+          "attempts": 118,
+          "success": 0,
+          "failure": 0,
+          "neutral": 118,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "5": {
+          "attempts": 142,
+          "success": 0,
+          "failure": 0,
+          "neutral": 142,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "6": {
+          "attempts": 205,
+          "success": 0,
+          "failure": 0,
+          "neutral": 205,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "7": {
+          "attempts": 87,
+          "success": 0,
+          "failure": 0,
+          "neutral": 87,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "8": {
+          "attempts": 80,
+          "success": 0,
+          "failure": 0,
+          "neutral": 80,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "9": {
+          "attempts": 107,
+          "success": 0,
+          "failure": 0,
+          "neutral": 107,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "10": {
+          "attempts": 61,
+          "success": 0,
+          "failure": 0,
+          "neutral": 61,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "11": {
+          "attempts": 96,
+          "success": 0,
+          "failure": 0,
+          "neutral": 96,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 139,
+          "success": 0,
+          "failure": 0,
+          "neutral": 139,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "late": {
+          "attempts": 415,
+          "success": 0,
+          "failure": 0,
+          "neutral": 415,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "mid": {
+          "attempts": 480,
+          "success": 0,
+          "failure": 0,
+          "neutral": 480,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        }
+      }
+    },
+    "heuristic:native-tax": {
+      "attempts": 1034,
+      "success": 964,
+      "failure": 67,
+      "neutral": 3,
+      "decided": 1031,
+      "success_rate": 0.9342,
+      "success_rate_raw": 0.935,
+      "by_race": {
+        "2": {
+          "attempts": 61,
+          "success": 56,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9048,
+          "success_rate_raw": 0.918
+        },
+        "3": {
+          "attempts": 77,
+          "success": 77,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 77,
+          "success_rate": 0.9873,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 118,
+          "success": 112,
+          "failure": 6,
+          "neutral": 0,
+          "decided": 118,
+          "success_rate": 0.9417,
+          "success_rate_raw": 0.9492
+        },
+        "5": {
+          "attempts": 142,
+          "success": 142,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 142,
+          "success_rate": 0.9931,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 205,
+          "success": 173,
+          "failure": 29,
+          "neutral": 3,
+          "decided": 202,
+          "success_rate": 0.8529,
+          "success_rate_raw": 0.8564
+        },
+        "7": {
+          "attempts": 87,
+          "success": 87,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 87,
+          "success_rate": 0.9888,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 80,
+          "success": 80,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 80,
+          "success_rate": 0.9878,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 107,
+          "success": 88,
+          "failure": 19,
+          "neutral": 0,
+          "decided": 107,
+          "success_rate": 0.8165,
+          "success_rate_raw": 0.8224
+        },
+        "10": {
+          "attempts": 61,
+          "success": 61,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9841,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 96,
+          "success": 88,
+          "failure": 8,
+          "neutral": 0,
+          "decided": 96,
+          "success_rate": 0.9082,
+          "success_rate_raw": 0.9167
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 139,
+          "success": 139,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 139,
+          "success_rate": 0.9929,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 415,
+          "success": 385,
+          "failure": 28,
+          "neutral": 2,
+          "decided": 413,
+          "success_rate": 0.9301,
+          "success_rate_raw": 0.9322
+        },
+        "mid": {
+          "attempts": 480,
+          "success": 440,
+          "failure": 39,
+          "neutral": 1,
+          "decided": 479,
+          "success_rate": 0.9168,
+          "success_rate_raw": 0.9186
+        }
+      }
+    },
+    "heuristic:tax-policy": {
+      "attempts": 1034,
+      "success": 960,
+      "failure": 68,
+      "neutral": 6,
+      "decided": 1028,
+      "success_rate": 0.933,
+      "success_rate_raw": 0.9339,
+      "by_race": {
+        "2": {
+          "attempts": 61,
+          "success": 56,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9048,
+          "success_rate_raw": 0.918
+        },
+        "3": {
+          "attempts": 77,
+          "success": 77,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 77,
+          "success_rate": 0.9873,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 118,
+          "success": 112,
+          "failure": 6,
+          "neutral": 0,
+          "decided": 118,
+          "success_rate": 0.9417,
+          "success_rate_raw": 0.9492
+        },
+        "5": {
+          "attempts": 142,
+          "success": 142,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 142,
+          "success_rate": 0.9931,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 205,
+          "success": 169,
+          "failure": 30,
+          "neutral": 6,
+          "decided": 199,
+          "success_rate": 0.8458,
+          "success_rate_raw": 0.8492
+        },
+        "7": {
+          "attempts": 87,
+          "success": 87,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 87,
+          "success_rate": 0.9888,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 80,
+          "success": 80,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 80,
+          "success_rate": 0.9878,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 107,
+          "success": 88,
+          "failure": 19,
+          "neutral": 0,
+          "decided": 107,
+          "success_rate": 0.8165,
+          "success_rate_raw": 0.8224
+        },
+        "10": {
+          "attempts": 61,
+          "success": 61,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9841,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 96,
+          "success": 88,
+          "failure": 8,
+          "neutral": 0,
+          "decided": 96,
+          "success_rate": 0.9082,
+          "success_rate_raw": 0.9167
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 139,
+          "success": 139,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 139,
+          "success_rate": 0.9929,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 415,
+          "success": 380,
+          "failure": 29,
+          "neutral": 6,
+          "decided": 409,
+          "success_rate": 0.927,
+          "success_rate_raw": 0.9291
+        },
+        "mid": {
+          "attempts": 480,
+          "success": 441,
+          "failure": 39,
+          "neutral": 0,
+          "decided": 480,
+          "success_rate": 0.917,
+          "success_rate_raw": 0.9187
+        }
+      }
+    },
+    "mech:chappy": {
+      "attempts": 1034,
+      "success": 960,
+      "failure": 68,
+      "neutral": 6,
+      "decided": 1028,
+      "success_rate": 0.933,
+      "success_rate_raw": 0.9339,
+      "by_race": {
+        "2": {
+          "attempts": 61,
+          "success": 56,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9048,
+          "success_rate_raw": 0.918
+        },
+        "3": {
+          "attempts": 77,
+          "success": 77,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 77,
+          "success_rate": 0.9873,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 118,
+          "success": 112,
+          "failure": 6,
+          "neutral": 0,
+          "decided": 118,
+          "success_rate": 0.9417,
+          "success_rate_raw": 0.9492
+        },
+        "5": {
+          "attempts": 142,
+          "success": 142,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 142,
+          "success_rate": 0.9931,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 205,
+          "success": 169,
+          "failure": 30,
+          "neutral": 6,
+          "decided": 199,
+          "success_rate": 0.8458,
+          "success_rate_raw": 0.8492
+        },
+        "7": {
+          "attempts": 87,
+          "success": 87,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 87,
+          "success_rate": 0.9888,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 80,
+          "success": 80,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 80,
+          "success_rate": 0.9878,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 107,
+          "success": 88,
+          "failure": 19,
+          "neutral": 0,
+          "decided": 107,
+          "success_rate": 0.8165,
+          "success_rate_raw": 0.8224
+        },
+        "10": {
+          "attempts": 61,
+          "success": 61,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9841,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 96,
+          "success": 88,
+          "failure": 8,
+          "neutral": 0,
+          "decided": 96,
+          "success_rate": 0.9082,
+          "success_rate_raw": 0.9167
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 139,
+          "success": 139,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 139,
+          "success_rate": 0.9929,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 415,
+          "success": 380,
+          "failure": 29,
+          "neutral": 6,
+          "decided": 409,
+          "success_rate": 0.927,
+          "success_rate_raw": 0.9291
+        },
+        "mid": {
+          "attempts": 480,
+          "success": 441,
+          "failure": 39,
+          "neutral": 0,
+          "decided": 480,
+          "success_rate": 0.917,
+          "success_rate_raw": 0.9187
+        }
+      }
+    },
+    "mech:nhappy": {
+      "attempts": 1034,
+      "success": 964,
+      "failure": 67,
+      "neutral": 3,
+      "decided": 1031,
+      "success_rate": 0.9342,
+      "success_rate_raw": 0.935,
+      "by_race": {
+        "2": {
+          "attempts": 61,
+          "success": 56,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9048,
+          "success_rate_raw": 0.918
+        },
+        "3": {
+          "attempts": 77,
+          "success": 77,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 77,
+          "success_rate": 0.9873,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 118,
+          "success": 112,
+          "failure": 6,
+          "neutral": 0,
+          "decided": 118,
+          "success_rate": 0.9417,
+          "success_rate_raw": 0.9492
+        },
+        "5": {
+          "attempts": 142,
+          "success": 142,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 142,
+          "success_rate": 0.9931,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 205,
+          "success": 173,
+          "failure": 29,
+          "neutral": 3,
+          "decided": 202,
+          "success_rate": 0.8529,
+          "success_rate_raw": 0.8564
+        },
+        "7": {
+          "attempts": 87,
+          "success": 87,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 87,
+          "success_rate": 0.9888,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 80,
+          "success": 80,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 80,
+          "success_rate": 0.9878,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 107,
+          "success": 88,
+          "failure": 19,
+          "neutral": 0,
+          "decided": 107,
+          "success_rate": 0.8165,
+          "success_rate_raw": 0.8224
+        },
+        "10": {
+          "attempts": 61,
+          "success": 61,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9841,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 96,
+          "success": 88,
+          "failure": 8,
+          "neutral": 0,
+          "decided": 96,
+          "success_rate": 0.9082,
+          "success_rate_raw": 0.9167
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 139,
+          "success": 139,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 139,
+          "success_rate": 0.9929,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 415,
+          "success": 385,
+          "failure": 28,
+          "neutral": 2,
+          "decided": 413,
+          "success_rate": 0.9301,
+          "success_rate_raw": 0.9322
+        },
+        "mid": {
+          "attempts": 480,
+          "success": 440,
+          "failure": 39,
+          "neutral": 1,
+          "decided": 479,
+          "success_rate": 0.9168,
+          "success_rate_raw": 0.9186
+        }
+      }
+    },
+    "expert:E0": {
+      "attempts": 653,
+      "success": 629,
+      "failure": 21,
+      "neutral": 3,
+      "decided": 650,
+      "success_rate": 0.9663,
+      "success_rate_raw": 0.9677,
+      "by_race": {
+        "2": {
+          "attempts": 24,
+          "success": 24,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 24,
+          "success_rate": 0.9615,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 66,
+          "success": 66,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 66,
+          "success_rate": 0.9853,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 70,
+          "success": 70,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 70,
+          "success_rate": 0.9861,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 78,
+          "success": 77,
+          "failure": 1,
+          "neutral": 0,
+          "decided": 78,
+          "success_rate": 0.975,
+          "success_rate_raw": 0.9872
+        },
+        "6": {
+          "attempts": 109,
+          "success": 95,
+          "failure": 13,
+          "neutral": 1,
+          "decided": 108,
+          "success_rate": 0.8727,
+          "success_rate_raw": 0.8796
+        },
+        "7": {
+          "attempts": 54,
+          "success": 54,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 54,
+          "success_rate": 0.9821,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 60,
+          "success": 60,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 60,
+          "success_rate": 0.9839,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 68,
+          "success": 60,
+          "failure": 7,
+          "neutral": 1,
+          "decided": 67,
+          "success_rate": 0.8841,
+          "success_rate_raw": 0.8955
+        },
+        "10": {
+          "attempts": 61,
+          "success": 61,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9841,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 63,
+          "success": 62,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 62,
+          "success_rate": 0.9844,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 131,
+          "success": 131,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 131,
+          "success_rate": 0.9925,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 197,
+          "success": 182,
+          "failure": 13,
+          "neutral": 2,
+          "decided": 195,
+          "success_rate": 0.9289,
+          "success_rate_raw": 0.9333
+        },
+        "mid": {
+          "attempts": 325,
+          "success": 316,
+          "failure": 8,
+          "neutral": 1,
+          "decided": 324,
+          "success_rate": 0.9724,
+          "success_rate_raw": 0.9753
+        }
+      }
+    },
+    "expert:E6": {
+      "attempts": 653,
+      "success": 466,
+      "failure": 187,
+      "neutral": 0,
+      "decided": 653,
+      "success_rate": 0.713,
+      "success_rate_raw": 0.7136,
+      "by_race": {
+        "2": {
+          "attempts": 653,
+          "success": 466,
+          "failure": 187,
+          "neutral": 0,
+          "decided": 653,
+          "success_rate": 0.713,
+          "success_rate_raw": 0.7136
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 456,
+          "success": 328,
+          "failure": 128,
+          "neutral": 0,
+          "decided": 456,
+          "success_rate": 0.7183,
+          "success_rate_raw": 0.7193
+        },
+        "mid": {
+          "attempts": 197,
+          "success": 138,
+          "failure": 59,
+          "neutral": 0,
+          "decided": 197,
+          "success_rate": 0.6985,
+          "success_rate_raw": 0.7005
+        }
+      }
+    },
+    "heuristic:factory-first": {
+      "attempts": 653,
+      "success": 629,
+      "failure": 21,
+      "neutral": 3,
+      "decided": 650,
+      "success_rate": 0.9663,
+      "success_rate_raw": 0.9677,
+      "by_race": {
+        "2": {
+          "attempts": 24,
+          "success": 24,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 24,
+          "success_rate": 0.9615,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 66,
+          "success": 66,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 66,
+          "success_rate": 0.9853,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 70,
+          "success": 70,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 70,
+          "success_rate": 0.9861,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 78,
+          "success": 77,
+          "failure": 1,
+          "neutral": 0,
+          "decided": 78,
+          "success_rate": 0.975,
+          "success_rate_raw": 0.9872
+        },
+        "6": {
+          "attempts": 109,
+          "success": 95,
+          "failure": 13,
+          "neutral": 1,
+          "decided": 108,
+          "success_rate": 0.8727,
+          "success_rate_raw": 0.8796
+        },
+        "7": {
+          "attempts": 54,
+          "success": 54,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 54,
+          "success_rate": 0.9821,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 60,
+          "success": 60,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 60,
+          "success_rate": 0.9839,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 68,
+          "success": 60,
+          "failure": 7,
+          "neutral": 1,
+          "decided": 67,
+          "success_rate": 0.8841,
+          "success_rate_raw": 0.8955
+        },
+        "10": {
+          "attempts": 61,
+          "success": 61,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 61,
+          "success_rate": 0.9841,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 63,
+          "success": 62,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 62,
+          "success_rate": 0.9844,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 131,
+          "success": 131,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 131,
+          "success_rate": 0.9925,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 197,
+          "success": 182,
+          "failure": 13,
+          "neutral": 2,
+          "decided": 195,
+          "success_rate": 0.9289,
+          "success_rate_raw": 0.9333
+        },
+        "mid": {
+          "attempts": 325,
+          "success": 316,
+          "failure": 8,
+          "neutral": 1,
+          "decided": 324,
+          "success_rate": 0.9724,
+          "success_rate_raw": 0.9753
+        }
+      }
+    },
+    "heuristic:intercept": {
+      "attempts": 569,
+      "success": 235,
+      "failure": 127,
+      "neutral": 207,
+      "decided": 362,
+      "success_rate": 0.6484,
+      "success_rate_raw": 0.6492,
+      "by_race": {
+        "2": {
+          "attempts": 46,
+          "success": 36,
+          "failure": 10,
+          "neutral": 0,
+          "decided": 46,
+          "success_rate": 0.7708,
+          "success_rate_raw": 0.7826
+        },
+        "3": {
+          "attempts": 42,
+          "success": 0,
+          "failure": 0,
+          "neutral": 42,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "4": {
+          "attempts": 16,
+          "success": 7,
+          "failure": 2,
+          "neutral": 7,
+          "decided": 9,
+          "success_rate": 0.7273,
+          "success_rate_raw": 0.7778
+        },
+        "5": {
+          "attempts": 153,
+          "success": 45,
+          "failure": 40,
+          "neutral": 68,
+          "decided": 85,
+          "success_rate": 0.5287,
+          "success_rate_raw": 0.5294
+        },
+        "6": {
+          "attempts": 106,
+          "success": 68,
+          "failure": 16,
+          "neutral": 22,
+          "decided": 84,
+          "success_rate": 0.8023,
+          "success_rate_raw": 0.8095
+        },
+        "9": {
+          "attempts": 6,
+          "success": 6,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 6,
+          "success_rate": 0.875,
+          "success_rate_raw": 1.0
+        },
+        "10": {
+          "attempts": 128,
+          "success": 41,
+          "failure": 54,
+          "neutral": 33,
+          "decided": 95,
+          "success_rate": 0.433,
+          "success_rate_raw": 0.4316
+        },
+        "11": {
+          "attempts": 72,
+          "success": 32,
+          "failure": 5,
+          "neutral": 35,
+          "decided": 37,
+          "success_rate": 0.8462,
+          "success_rate_raw": 0.8649
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 83,
+          "success": 79,
+          "failure": 1,
+          "neutral": 3,
+          "decided": 80,
+          "success_rate": 0.9756,
+          "success_rate_raw": 0.9875
+        },
+        "late": {
+          "attempts": 214,
+          "success": 46,
+          "failure": 82,
+          "neutral": 86,
+          "decided": 128,
+          "success_rate": 0.3615,
+          "success_rate_raw": 0.3594
+        },
+        "mid": {
+          "attempts": 272,
+          "success": 110,
+          "failure": 44,
+          "neutral": 118,
+          "decided": 154,
+          "success_rate": 0.7115,
+          "success_rate_raw": 0.7143
+        }
+      }
+    },
+    "heuristic:hull-score": {
+      "attempts": 540,
+      "success": 481,
+      "failure": 48,
+      "neutral": 11,
+      "decided": 529,
+      "success_rate": 0.9077,
+      "success_rate_raw": 0.9093,
+      "by_race": {
+        "2": {
+          "attempts": 60,
+          "success": 55,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 60,
+          "success_rate": 0.9032,
+          "success_rate_raw": 0.9167
+        },
+        "3": {
+          "attempts": 60,
+          "success": 55,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 60,
+          "success_rate": 0.9032,
+          "success_rate_raw": 0.9167
+        },
+        "4": {
+          "attempts": 60,
+          "success": 55,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 60,
+          "success_rate": 0.9032,
+          "success_rate_raw": 0.9167
+        },
+        "5": {
+          "attempts": 59,
+          "success": 54,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 59,
+          "success_rate": 0.9016,
+          "success_rate_raw": 0.9153
+        },
+        "6": {
+          "attempts": 43,
+          "success": 32,
+          "failure": 3,
+          "neutral": 8,
+          "decided": 35,
+          "success_rate": 0.8919,
+          "success_rate_raw": 0.9143
+        },
+        "7": {
+          "attempts": 45,
+          "success": 40,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 45,
+          "success_rate": 0.8723,
+          "success_rate_raw": 0.8889
+        },
+        "8": {
+          "attempts": 46,
+          "success": 41,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 46,
+          "success_rate": 0.875,
+          "success_rate_raw": 0.8913
+        },
+        "9": {
+          "attempts": 58,
+          "success": 50,
+          "failure": 5,
+          "neutral": 3,
+          "decided": 55,
+          "success_rate": 0.8947,
+          "success_rate_raw": 0.9091
+        },
+        "10": {
+          "attempts": 60,
+          "success": 55,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 60,
+          "success_rate": 0.9032,
+          "success_rate_raw": 0.9167
+        },
+        "11": {
+          "attempts": 49,
+          "success": 44,
+          "failure": 5,
+          "neutral": 0,
+          "decided": 49,
+          "success_rate": 0.8824,
+          "success_rate_raw": 0.898
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 136,
+          "success": 136,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 136,
+          "success_rate": 0.9928,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 121,
+          "success": 108,
+          "failure": 5,
+          "neutral": 8,
+          "decided": 113,
+          "success_rate": 0.9478,
+          "success_rate_raw": 0.9558
+        },
+        "mid": {
+          "attempts": 283,
+          "success": 237,
+          "failure": 43,
+          "neutral": 3,
+          "decided": 280,
+          "success_rate": 0.844,
+          "success_rate_raw": 0.8464
+        }
+      }
+    },
+    "heuristic:beam-transfer-code": {
+      "attempts": 416,
+      "success": 303,
+      "failure": 64,
+      "neutral": 49,
+      "decided": 367,
+      "success_rate": 0.8238,
+      "success_rate_raw": 0.8256,
+      "by_race": {
+        "2": {
+          "attempts": 13,
+          "success": 13,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 13,
+          "success_rate": 0.9333,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 30,
+          "success": 30,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 30,
+          "success_rate": 0.9688,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 45,
+          "success": 37,
+          "failure": 3,
+          "neutral": 5,
+          "decided": 40,
+          "success_rate": 0.9048,
+          "success_rate_raw": 0.925
+        },
+        "5": {
+          "attempts": 59,
+          "success": 42,
+          "failure": 13,
+          "neutral": 4,
+          "decided": 55,
+          "success_rate": 0.7544,
+          "success_rate_raw": 0.7636
+        },
+        "6": {
+          "attempts": 57,
+          "success": 21,
+          "failure": 24,
+          "neutral": 12,
+          "decided": 45,
+          "success_rate": 0.4681,
+          "success_rate_raw": 0.4667
+        },
+        "7": {
+          "attempts": 29,
+          "success": 29,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 29,
+          "success_rate": 0.9677,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 60,
+          "success": 45,
+          "failure": 3,
+          "neutral": 12,
+          "decided": 48,
+          "success_rate": 0.92,
+          "success_rate_raw": 0.9375
+        },
+        "9": {
+          "attempts": 63,
+          "success": 27,
+          "failure": 20,
+          "neutral": 16,
+          "decided": 47,
+          "success_rate": 0.5714,
+          "success_rate_raw": 0.5745
+        },
+        "10": {
+          "attempts": 23,
+          "success": 22,
+          "failure": 1,
+          "neutral": 0,
+          "decided": 23,
+          "success_rate": 0.92,
+          "success_rate_raw": 0.9565
+        },
+        "11": {
+          "attempts": 37,
+          "success": 37,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 37,
+          "success_rate": 0.9744,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 154,
+          "success": 107,
+          "failure": 20,
+          "neutral": 27,
+          "decided": 127,
+          "success_rate": 0.8372,
+          "success_rate_raw": 0.8425
+        },
+        "mid": {
+          "attempts": 262,
+          "success": 196,
+          "failure": 44,
+          "neutral": 22,
+          "decided": 240,
+          "success_rate": 0.814,
+          "success_rate_raw": 0.8167
+        }
+      }
+    },
+    "heuristic:mine-second": {
+      "attempts": 126,
+      "success": 105,
+      "failure": 14,
+      "neutral": 7,
+      "decided": 119,
+      "success_rate": 0.876,
+      "success_rate_raw": 0.8824,
+      "by_race": {
+        "2": {
+          "attempts": 3,
+          "success": 2,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 2,
+          "success_rate": 0.75,
+          "success_rate_raw": 1.0
+        },
+        "3": {
+          "attempts": 11,
+          "success": 11,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 11,
+          "success_rate": 0.9231,
+          "success_rate_raw": 1.0
+        },
+        "4": {
+          "attempts": 8,
+          "success": 8,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 8,
+          "success_rate": 0.9,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 38,
+          "success": 34,
+          "failure": 4,
+          "neutral": 0,
+          "decided": 38,
+          "success_rate": 0.875,
+          "success_rate_raw": 0.8947
+        },
+        "6": {
+          "attempts": 23,
+          "success": 15,
+          "failure": 7,
+          "neutral": 1,
+          "decided": 22,
+          "success_rate": 0.6667,
+          "success_rate_raw": 0.6818
+        },
+        "7": {
+          "attempts": 25,
+          "success": 25,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 25,
+          "success_rate": 0.963,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 4,
+          "success": 4,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 4,
+          "success_rate": 0.8333,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 10,
+          "success": 3,
+          "failure": 3,
+          "neutral": 4,
+          "decided": 6,
+          "success_rate": 0.5,
+          "success_rate_raw": 0.5
+        },
+        "11": {
+          "attempts": 4,
+          "success": 3,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 3,
+          "success_rate": 0.8,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 8,
+          "success": 8,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 8,
+          "success_rate": 0.9,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 58,
+          "success": 50,
+          "failure": 7,
+          "neutral": 1,
+          "decided": 57,
+          "success_rate": 0.8644,
+          "success_rate_raw": 0.8772
+        },
+        "mid": {
+          "attempts": 60,
+          "success": 47,
+          "failure": 7,
+          "neutral": 6,
+          "decided": 54,
+          "success_rate": 0.8571,
+          "success_rate_raw": 0.8704
+        }
+      }
+    },
+    "heuristic:unload-cargo": {
+      "attempts": 101,
+      "success": 42,
+      "failure": 8,
+      "neutral": 51,
+      "decided": 50,
+      "success_rate": 0.8269,
+      "success_rate_raw": 0.84,
+      "by_race": {
+        "4": {
+          "attempts": 12,
+          "success": 6,
+          "failure": 1,
+          "neutral": 5,
+          "decided": 7,
+          "success_rate": 0.7778,
+          "success_rate_raw": 0.8571
+        },
+        "5": {
+          "attempts": 11,
+          "success": 3,
+          "failure": 4,
+          "neutral": 4,
+          "decided": 7,
+          "success_rate": 0.4444,
+          "success_rate_raw": 0.4286
+        },
+        "6": {
+          "attempts": 24,
+          "success": 12,
+          "failure": 0,
+          "neutral": 12,
+          "decided": 12,
+          "success_rate": 0.9286,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 24,
+          "success": 12,
+          "failure": 0,
+          "neutral": 12,
+          "decided": 12,
+          "success_rate": 0.9286,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 28,
+          "success": 8,
+          "failure": 3,
+          "neutral": 17,
+          "decided": 11,
+          "success_rate": 0.6923,
+          "success_rate_raw": 0.7273
+        },
+        "11": {
+          "attempts": 2,
+          "success": 1,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 1,
+          "success_rate": 0.6667,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 60,
+          "success": 30,
+          "failure": 2,
+          "neutral": 28,
+          "decided": 32,
+          "success_rate": 0.9118,
+          "success_rate_raw": 0.9375
+        },
+        "mid": {
+          "attempts": 41,
+          "success": 12,
+          "failure": 6,
+          "neutral": 23,
+          "decided": 18,
+          "success_rate": 0.65,
+          "success_rate_raw": 0.6667
+        }
+      }
+    },
+    "mech:cargo": {
+      "attempts": 101,
+      "success": 42,
+      "failure": 8,
+      "neutral": 51,
+      "decided": 50,
+      "success_rate": 0.8269,
+      "success_rate_raw": 0.84,
+      "by_race": {
+        "4": {
+          "attempts": 12,
+          "success": 6,
+          "failure": 1,
+          "neutral": 5,
+          "decided": 7,
+          "success_rate": 0.7778,
+          "success_rate_raw": 0.8571
+        },
+        "5": {
+          "attempts": 11,
+          "success": 3,
+          "failure": 4,
+          "neutral": 4,
+          "decided": 7,
+          "success_rate": 0.4444,
+          "success_rate_raw": 0.4286
+        },
+        "6": {
+          "attempts": 24,
+          "success": 12,
+          "failure": 0,
+          "neutral": 12,
+          "decided": 12,
+          "success_rate": 0.9286,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 24,
+          "success": 12,
+          "failure": 0,
+          "neutral": 12,
+          "decided": 12,
+          "success_rate": 0.9286,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 28,
+          "success": 8,
+          "failure": 3,
+          "neutral": 17,
+          "decided": 11,
+          "success_rate": 0.6923,
+          "success_rate_raw": 0.7273
+        },
+        "11": {
+          "attempts": 2,
+          "success": 1,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 1,
+          "success_rate": 0.6667,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 60,
+          "success": 30,
+          "failure": 2,
+          "neutral": 28,
+          "decided": 32,
+          "success_rate": 0.9118,
+          "success_rate_raw": 0.9375
+        },
+        "mid": {
+          "attempts": 41,
+          "success": 12,
+          "failure": 6,
+          "neutral": 23,
+          "decided": 18,
+          "success_rate": 0.65,
+          "success_rate_raw": 0.6667
+        }
+      }
+    },
+    "heuristic:freighter-recall": {
+      "attempts": 98,
+      "success": 97,
+      "failure": 1,
+      "neutral": 0,
+      "decided": 98,
+      "success_rate": 0.98,
+      "success_rate_raw": 0.9898,
+      "by_race": {
+        "2": {
+          "attempts": 41,
+          "success": 41,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 41,
+          "success_rate": 0.9767,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 1,
+          "success_rate": 0.6667,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 14,
+          "success": 14,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 14,
+          "success_rate": 0.9375,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 2,
+          "success_rate": 0.75,
+          "success_rate_raw": 1.0
+        },
+        "10": {
+          "attempts": 40,
+          "success": 39,
+          "failure": 1,
+          "neutral": 0,
+          "decided": 40,
+          "success_rate": 0.9524,
+          "success_rate_raw": 0.975
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 55,
+          "success": 54,
+          "failure": 1,
+          "neutral": 0,
+          "decided": 55,
+          "success_rate": 0.9649,
+          "success_rate_raw": 0.9818
+        },
+        "mid": {
+          "attempts": 43,
+          "success": 43,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 43,
+          "success_rate": 0.9778,
+          "success_rate_raw": 1.0
+        }
+      }
+    },
+    "heuristic:hold-position": {
+      "attempts": 60,
+      "success": 1,
+      "failure": 8,
+      "neutral": 51,
+      "decided": 9,
+      "success_rate": 0.1818,
+      "success_rate_raw": 0.1111,
+      "by_race": {
+        "4": {
+          "attempts": 6,
+          "success": 0,
+          "failure": 1,
+          "neutral": 5,
+          "decided": 1,
+          "success_rate": 0.3333,
+          "success_rate_raw": 0.0
+        },
+        "5": {
+          "attempts": 8,
+          "success": 0,
+          "failure": 4,
+          "neutral": 4,
+          "decided": 4,
+          "success_rate": 0.1667,
+          "success_rate_raw": 0.0
+        },
+        "6": {
+          "attempts": 12,
+          "success": 0,
+          "failure": 0,
+          "neutral": 12,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "8": {
+          "attempts": 12,
+          "success": 0,
+          "failure": 0,
+          "neutral": 12,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "9": {
+          "attempts": 21,
+          "success": 1,
+          "failure": 3,
+          "neutral": 17,
+          "decided": 4,
+          "success_rate": 0.3333,
+          "success_rate_raw": 0.25
+        },
+        "11": {
+          "attempts": 1,
+          "success": 0,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 30,
+          "success": 0,
+          "failure": 2,
+          "neutral": 28,
+          "decided": 2,
+          "success_rate": 0.25,
+          "success_rate_raw": 0.0
+        },
+        "mid": {
+          "attempts": 30,
+          "success": 1,
+          "failure": 6,
+          "neutral": 23,
+          "decided": 7,
+          "success_rate": 0.2222,
+          "success_rate_raw": 0.1429
+        }
+      }
+    },
+    "mech:minesweep": {
+      "attempts": 58,
+      "success": 34,
+      "failure": 5,
+      "neutral": 19,
+      "decided": 39,
+      "success_rate": 0.8537,
+      "success_rate_raw": 0.8718,
+      "by_race": {
+        "11": {
+          "attempts": 58,
+          "success": 34,
+          "failure": 5,
+          "neutral": 19,
+          "decided": 39,
+          "success_rate": 0.8537,
+          "success_rate_raw": 0.8718
+        }
+      },
+      "by_phase": {
+        "mid": {
+          "attempts": 58,
+          "success": 34,
+          "failure": 5,
+          "neutral": 19,
+          "decided": 39,
+          "success_rate": 0.8537,
+          "success_rate_raw": 0.8718
+        }
+      }
+    },
+    "heuristic:defense-value": {
+      "attempts": 39,
+      "success": 36,
+      "failure": 0,
+      "neutral": 3,
+      "decided": 36,
+      "success_rate": 0.9737,
+      "success_rate_raw": 1.0,
+      "by_race": {
+        "2": {
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 1,
+          "success_rate": 0.6667,
+          "success_rate_raw": 1.0
+        },
+        "5": {
+          "attempts": 6,
+          "success": 6,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 6,
+          "success_rate": 0.875,
+          "success_rate_raw": 1.0
+        },
+        "6": {
+          "attempts": 13,
+          "success": 12,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 12,
+          "success_rate": 0.9286,
+          "success_rate_raw": 1.0
+        },
+        "7": {
+          "attempts": 7,
+          "success": 7,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 7,
+          "success_rate": 0.8889,
+          "success_rate_raw": 1.0
+        },
+        "8": {
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 2,
+          "success_rate": 0.75,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 2,
+          "success": 0,
+          "failure": 0,
+          "neutral": 2,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "11": {
+          "attempts": 8,
+          "success": 8,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 8,
+          "success_rate": 0.9,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 20,
+          "success": 18,
+          "failure": 0,
+          "neutral": 2,
+          "decided": 18,
+          "success_rate": 0.95,
+          "success_rate_raw": 1.0
+        },
+        "mid": {
+          "attempts": 19,
+          "success": 18,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 18,
+          "success_rate": 0.95,
+          "success_rate_raw": 1.0
+        }
+      }
+    },
+    "heuristic:cheapest-tech": {
+      "attempts": 23,
+      "success": 21,
+      "failure": 2,
+      "neutral": 0,
+      "decided": 23,
+      "success_rate": 0.88,
+      "success_rate_raw": 0.913,
+      "by_race": {
+        "6": {
+          "attempts": 14,
+          "success": 12,
+          "failure": 2,
+          "neutral": 0,
+          "decided": 14,
+          "success_rate": 0.8125,
+          "success_rate_raw": 0.8571
+        },
+        "8": {
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 2,
+          "success_rate": 0.75,
+          "success_rate_raw": 1.0
+        },
+        "9": {
+          "attempts": 2,
+          "success": 2,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 2,
+          "success_rate": 0.75,
+          "success_rate_raw": 1.0
+        },
+        "11": {
+          "attempts": 5,
+          "success": 5,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 5,
+          "success_rate": 0.8571,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "early": {
+          "attempts": 3,
+          "success": 3,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 3,
+          "success_rate": 0.8,
+          "success_rate_raw": 1.0
+        },
+        "late": {
+          "attempts": 8,
+          "success": 8,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 8,
+          "success_rate": 0.9,
+          "success_rate_raw": 1.0
+        },
+        "mid": {
+          "attempts": 12,
+          "success": 10,
+          "failure": 2,
+          "neutral": 0,
+          "decided": 12,
+          "success_rate": 0.7857,
+          "success_rate_raw": 0.8333
+        }
+      }
+    },
+    "heuristic:base-site": {
+      "attempts": 5,
+      "success": 0,
+      "failure": 0,
+      "neutral": 5,
+      "decided": 0,
+      "success_rate": 0.5,
+      "success_rate_raw": null,
+      "by_race": {
+        "5": {
+          "attempts": 2,
+          "success": 0,
+          "failure": 0,
+          "neutral": 2,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "6": {
+          "attempts": 1,
+          "success": 0,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "7": {
+          "attempts": 1,
+          "success": 0,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "9": {
+          "attempts": 1,
+          "success": 0,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 4,
+          "success": 0,
+          "failure": 0,
+          "neutral": 4,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        },
+        "mid": {
+          "attempts": 1,
+          "success": 0,
+          "failure": 0,
+          "neutral": 1,
+          "decided": 0,
+          "success_rate": 0.5,
+          "success_rate_raw": null
+        }
+      }
+    },
+    "heuristic:base-defense": {
+      "attempts": 1,
+      "success": 1,
+      "failure": 0,
+      "neutral": 0,
+      "decided": 1,
+      "success_rate": 0.6667,
+      "success_rate_raw": 1.0,
+      "by_race": {
+        "6": {
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 1,
+          "success_rate": 0.6667,
+          "success_rate_raw": 1.0
+        }
+      },
+      "by_phase": {
+        "late": {
+          "attempts": 1,
+          "success": 1,
+          "failure": 0,
+          "neutral": 0,
+          "decided": 1,
+          "success_rate": 0.6667,
+          "success_rate_raw": 1.0
+        }
+      }
+    }
+  }
+}

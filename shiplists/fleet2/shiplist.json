@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "fleet2",
+  "name": "Fleet 2",
+  "version": "2",
+  "author": "Bob Duchesneau, Ed Hawkes",
+  "era": "1994-09, HOST 3.0",
+  "description": "Fleet 2 (HOST ship list, 1994-09, HOST 3.0). Author: Bob Duchesneau, Ed Hawkes.",
+  "source": "FLEET2",
+  "dat_set_sha256": "d722cdac1ddea1271e1c0cc308de1e4a41ca7f60dcd8e1cc0cdf588ea61de00b",
+  "status": "repaired",
+  "category": "B",
+  "repair_notes": "TRUEHULL.DAT 940 -> 440: keep first 440 bytes (validated); tail is disk-sector garbage (AUTOEXECBAT, CONFIG SYS, dates)",
+  "warnings": [
+    "TRUEHULL.DAT 940 bytes in all copies",
+    "no RACE.NM/PLANET.NM",
+    "full docs live in ALIST/FLT2_TXT.ZIP, FLT2_DOC.ZIP, FLT2_WRI.ZIP"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

@@ -1,0 +1,49 @@
+{
+  "id": "liz-aggressive-v1",
+  "version": 1,
+  "race": 2,
+  "archetype": "aggressive",
+  "description": "Lizard Alliance: 200% mining, early blitz capture, best ground combat.",
+  "phases": {
+    "early": {
+      "turns": [1, 20],
+      "objectives": {"expand": 6, "fleet": 7, "deny": 4, "defend": 2, "tech": 2},
+      "economy": {
+        "tax_policy": "growth",
+        "build_priority": ["factories", "warship", "colony_freighter"],
+        "colonize": "nearest"
+      },
+      "fleet": {"roles": {"warship_medium": 3, "transport": 2}, "doctrine": "raid"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 15 or enemy_fleet_ratio > 1.0"
+    },
+    "mid": {
+      "turns": [21, 60],
+      "objectives": {"expand": 5, "fleet": 8, "capture": 5, "deny": 5, "defend": 3},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "base", "factories"]},
+      "fleet": {"roles": {"capital": 2, "transport": 2}, "doctrine": "siege"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 50 or planets_owned >= 8"
+    },
+    "late": {
+      "objectives": {"fleet": 9, "capture": 7, "deny": 6, "defend": 4, "score": 5},
+      "economy": {"tax_policy": "max", "build_priority": ["warship", "tech", "base"]},
+      "fleet": {"roles": {"capital": 3, "carrier": 1}, "doctrine": "siege"},
+      "diplomacy": {"stance": "hostile"}
+    }
+  },
+  "counters": [
+    {
+      "when": "neighbor_race in [7]",
+      "then": {"fleet": {"roles": {"sweeper": 2}, "doctrine": "sweep"}}
+    },
+    {
+      "when": "neighbor_race in [5]",
+      "then": {"fleet": {"roles": {"escort": 2}}}
+    },
+    {
+      "when": "neighbor_race in [1]",
+      "then": {"fleet": {"doctrine": "raid"}}
+    }
+  ]
+}

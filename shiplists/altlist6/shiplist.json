@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "altlist6",
+  "name": "Alt-Shiplist",
+  "version": "1.2",
+  "author": "L. Schoonhoven",
+  "era": "1995-01, HOST 3.1",
+  "description": "Alt-Shiplist 1.2 (HOST ship list, 1995-01, HOST 3.1). Author: L. Schoonhoven.",
+  "source": "ALTLIST6",
+  "dat_set_sha256": "643f07d73c0ebb0e6f227b3b9cb17e180e443f58592b6d8a78fff3f74abe3fef",
+  "status": "repaired",
+  "category": "B",
+  "repair_notes": "TRUEHULL.DAT 940 -> 440: keep first 440 bytes (validated: 220 words, max 105); tail is 500 zero bytes",
+  "warnings": [
+    "TRUEHULL.DAT 940 bytes in all copies",
+    "no RACE.NM/PLANET.NM (substitute standard assets/specs)"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

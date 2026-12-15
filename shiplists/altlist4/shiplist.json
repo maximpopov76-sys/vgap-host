@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "altlist4",
+  "name": "Altlist 4",
+  "version": "4",
+  "author": "Jan Peter Dijkstra (Sysma Automatisering)",
+  "era": "1994-08, HOST 3.x",
+  "description": "Altlist 4 (HOST ship list, 1994-08, HOST 3.x). Author: Jan Peter Dijkstra (Sysma Automatisering).",
+  "source": "ALTLIST4",
+  "dat_set_sha256": "8f1bb556d50d0232d82e1408f7ffe828f3fddeeff316e991164c50265bb9fdd4",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "HOST-only",
+    "includes XYPLAN.DAT and HCONFIG.HST"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

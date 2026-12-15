@@ -1,0 +1,28 @@
+{
+  "case": "a4_artificial",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "settings": {
+    "universe_type_index": 5,
+    "universe_type_value_in_MAP": 16,
+    "type_name": "Artificial",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": "not_applicable_type"
+  },
+  "artifacts": {"map":"a4.map","screenshot":null,"xyplan_dat":null,"homes_lst":null,"bmp":null},
+  "map_header_words": [16,800,11,247,424,490,458,162,220,169,265,262,388,100,0,1],
+  "map_size": 2032,
+  "header_len": 32,
+  "trailer_len": 0,
+  "trailer_words_u16_le": [],
+  "trailer_raw_hex": "",
+  "homes_1based": [248,425,491,459,163,221,170,266,263,389,101],
+  "geometry": {"n":500,"sumX":989228,"sumY":1001710,"minX":1005,"maxX":2993,"minY":1005,"maxY":2993,"cx":1978.5,"cy":2003.4,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI flags check"]
+}

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "plist-32-std",
+  "name": "PLIST 3.2 Standard",
+  "version": "3.2",
+  "author": "PLIST team / Vagabund-Team",
+  "era": "2009, PHost 4",
+  "description": "PLIST 3.2 Standard (PHOST ship list, 2009, PHost 4). Author: PLIST team / Vagabund-Team.",
+  "source": "PLIST/v3/pl32_std.zip::plist3.2",
+  "dat_set_sha256": "5815113a63324e3d0acf18e87d9de0fa34504d81b2bbda99d1f15d8e85adc2ae",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "this DAT set is identical to the project's assets/specs baseline"
+  ],
+  "client_hullfunc": "shiplist.txt",
+  "combat": "alternative"
+}

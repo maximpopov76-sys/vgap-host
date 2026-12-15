@@ -1,0 +1,725 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html>
+ <head>
+  <title>PHost - Technical Information</title>
+  <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+  <link rel="icon" href="../favicon.ico">
+  <link rel="stylesheet" href="../phost.css" type="text/css" title="PHost main style">
+  <link rel="chapter" href="../" title="Main">
+  <link rel="chapter" href="../articles.html" title="Articles">
+  <link rel="chapter" href="../download.html" title="Download Index">
+  <link rel="chapter" href="../dox/toc.htm" title="Docs v3.x">
+  <link rel="chapter" href="../docs.html" title="Docs v4.x">
+  <link rel="chapter" href="../links.html" title="Links">
+<!-- This poor little file was generated from XML source and then pumped
+     through a zoo of perl scripts, so do not edit. -->
+<link rel="top" href="#TOP" title="Top of page"><link rel="copyright" href="readme.html#legal" title="Legal Information"><link rel="glossary" href="glossary.html" title="Glossary"><link rel="bookmark" href="index.html" title="PHost: Documentation, Table of Contents"><link rel="bookmark" href="http://www.phost.de/" title="PHost: Main Web Site"><link rel="next" href="diffs.html" title="PHost 4.1h - Differences between HOST and PHost"><link rel="prev" href="utildata.html" title="PHost 4.1h - Utility Data Files (util.dat)"><link rel="up" href="index.html"><link rel="toc" href="index.html"><link rel="section" href="#intro" title="Introduction"><link rel="section" href="#trn" title="Turn Files"><link rel="section" href="#vcr" title="VCR Files"><link rel="section" href="#files" title="Other Files">
+ </head>
+ <body text="#303000" bgcolor="#CCCCCC" link="#0000C0" vlink="#300090" background="../image/phosthex.gif">
+  <table border="0" cellspacing="0" cellpadding="0" width="100%">
+    <tr>
+     <td class="logo" style="background-color:#000000" width="130" bgcolor="#000000" align="center" valign="middle">
+      <a href="../"><img src="../image/logo-small.gif" border="0" alt="[PHost logo © John W. Smith]"></a>
+     </td>
+     <td class="heading">
+      <h1>PHost - Technical Information</h1>
+      <p>PHost 4.1h</p>
+      <hr style="display: none;"><!-- spacer for non-CSS browsers -->
+     </td>
+    </tr>
+    <tr valign="top">
+     <td class="nav" width="130">
+      <div><a href="../">Main</a></div>
+      <div><a href="../articles.html">Articles</a></div>
+      <div><a href="../download.html">Download Index</a></div>
+      <div><a href="../dox/toc.htm">Docs v3.x</a></div>
+      <div class="current">
+       <a href="../docs.html">Docs v4.x</a>
+       <table><tr><td>&nbsp;</td><td>Technical Information</td></tr></table>
+      </div>
+      <div><a href="../links.html">Links</a></div>
+     </td>
+     <td class="con">
+<h2 class="heading"><a name="INDEX">Index</a></h2>
+<ul>
+<li>
+<a href="#intro">Introduction</a><ul><li><a href="#general">General Tips</a></li></ul>
+</li>
+<li>
+<a href="#trn">Turn Files</a><ul>
+<li><a href="#taccom">TacCom</a></li>
+<li><a href="#trncmds">Command ordering</a></li>
+<li><a href="#trnbuild">Build Orders</a></li>
+<li><a href="#xmodem">Error Recovery</a></li>
+<li><a href="#trn-sendback">SendBack</a></li>
+<li><a href="#costs">Modified Costs</a></li>
+</ul>
+</li>
+<li>
+<a href="#vcr">VCR Files</a><ul>
+<li><a href="#vcrid">Identification</a></li>
+<li><a href="#playerrace">PlayerRace</a></li>
+<li><a href="#vcrhulls">Hulls</a></li>
+<li><a href="#experience">Experience</a></li>
+<li><a href="#vcrfmt">Summary</a></li>
+</ul>
+</li>
+<li>
+<a href="#files">Other Files</a><ul>
+<li><a href="#util">utilx.dat</a></li>
+<li><a href="#utiltmp">util.tmp</a></li>
+<li><a href="#tons">tons.hst</a></li>
+<li><a href="#plang">plang4.hst</a></li>
+<li><a href="#shipscan">shipscan.ext</a></li>
+<li><a href="#combatlog">combat.log</a></li>
+<li><a href="#hullfuncdat">hullfunc.dat</a></li>
+<li><a href="#additional">Additional Files</a></li>
+<li><a href="#unused">Unused Files</a></li>
+<li><a href="#filenames">A Word about File Names</a></li>
+</ul>
+</li>
+</ul>
+ 
+ <h2 class="heading"><a name="intro"><b>Introduction</b></a></h2>
+  <p>This document is intended for programmers. It describes the known
+   technical differences between HOST and PHost. People who are
+   writing client-side or host-side programs will get useful hints
+   from this file for making their program PHost-aware and use PHost
+   features optimally. Players usually do not need the information
+   from this file.</p>
+
+  <h3 class="heading"><a name="general"><b>General Tips</b></a></h3>
+   <p>When you are writing a host-side add-on for PHost, you should
+    definitely have a look at the <a href="http://phost-contrib.sourceforge.net/">PHost Development Kit
+     (PDK)<img src="remote.gif" alt="[Remote]" border=0 height=11 width=11></a>. The PDK encapsulates all the logic of accessing host
+    data files, so you can start concentrating on your add-on, not on
+    boring things like file I/O. The PDK's goal is to be compatible
+    with Tim's host, but probably does not yet deliver 100%
+    compatibility. Another goal is to provide full access to all PHost
+    specialties, but that goal has not been reached yet as well.</p>
+   <p>In any case, you should have a look at the <a href="http://phost.de/~stefan/filefmt.html">File
+     Format List<img src="remote.gif" alt="[Remote]" border=0 height=11 width=11></a>. This list contains a complete description of
+    almost all Planets-related file formats, for HOST and PHost. It
+    was compiled by Stefan Reuther (now a PHost author) mostly by
+    reverse-engineering, so it generally provides you with a more
+    critical view than official PHost docs <tt>;-)</tt>
+</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ <h2 class="heading"><a name="trn"><b>Turn Files</b></a></h2>
+  <p>There are some differences between PHost's and HOST's turn file
+   handling. Essentially, PHost accepts everything
+   <tt class="file">maketurn.exe</tt> and Winplan make, so if your program does
+   the same, all is fine.</p>
+
+  <h3 class="heading"><a name="taccom"><b>TacCom</b></a></h3>
+   <p>PHost does not support <em>TacCom-enhanced turns</em> (turns
+    with attachments). Actually, these are turn files embedded in a
+    special container, along with TacCom's files, which HOST will
+    unpack before using. PHost does not include such an unpacker,
+    hence it will reject TacCom-enhanced TRN files as being stale or
+    damaged.</p>
+  
+
+  <h3 class="heading"><a name="trncmds"><b>Command ordering</b></a></h3>
+   <p>PHost needs turn files to be tightly packed, without gaps
+    between commands. Essentially, it ignores the command pointers in
+    the TRN header. If you send commands with gaps, PHost will get
+    confused. (Note that this is considered to be a misfeature and
+    will probably be changed someday. Still, it doesn't have high
+    priority - why? the system works <tt>:-)</tt> There's only one
+    small problem: the <tt>PlanetBuildBase</tt> command (34) has an
+    irregular format, some people simplify their Maketurns by making
+    it regular and including an additional data word. This works with
+    HOST, but does not work with PHost!</p>
+
+   <p>PHost versions below 3.3b could get confused when you don't send
+    commands in the canonical order (ships in Id order, planets in Id
+    order, bases in Id order, messages, password; commands for each
+    object in command Id order). PHost versions above that can recover
+    from this problem, but up to 3.4a, they might shuffle messages
+    around in return. Version 3.4b and later use The Right
+    Way(tm).</p>
+  
+
+  <h3 class="heading"><a name="trnbuild"><b>Build Orders</b></a></h3>
+   <p>Normally, a Maketurn program sends a <tt>BaseBuildShip</tt>
+    command (53) whenever the build order on a starbase changes. Some
+    Winplan versions, however, send the command if (and only if) a build order
+    is present, no matter whether it changed; they do
+    not send any command when the player cancels the build order.</p>
+   <p>PHost includes a workaround for this bug: whenever it detects a
+    registered Winplan client, and there is no <tt>BaseBuildShip</tt>
+    command for a starbase, PHost assumes that the ship build order on
+    that starbase was canceled and cancels it in the host files,
+    too (with HOST, these Winplan versions can not cancel build orders
+    at all).</p>
+   <p>Your maketurn must therefore, if it generates Winplan-style turn
+    files, send a <tt>BaseBuildShip</tt> command for every active
+    build order to keep it active and prevent PHost from canceling
+    it. The best solution which works with every existent host is to
+    send a <tt>BaseBuildShip</tt> for every active order, and for
+    every changed (or canceled) order.</p>
+  
+
+  <h3 class="heading"><a name="xmodem"><b>Error Recovery</b></a></h3>
+   <p>Unlike HOST, PHost does not include heuristics for recovering
+    from Xmodem transfers.</p>
+  
+
+  <h3 class="heading"><a name="trn-sendback"><b>SendBack</b></a></h3>
+   <p>PHost 4.0 includes a new TRN command, <tt>SendBack</tt> (62).</p>
+<center><table class="ex" width="50%" align="center"><tr><td><pre> +0     WORD    Receiver race
+ +2     WORD    Record Type
+ +4     WORD    Data Size
+ +6   n BYTEs   Data</pre></td></tr></table></center>
+   <p>This will copy the specified data (including record type and data
+    size) verbatim into your <tt class="file">util.dat</tt>. The receiver race
+    must currently be 0 or identical to the TRN file sender, both
+    meaning that the data is being sent back to the sender. This
+    feature may be expanded to allow you to send data to other players
+    someday. The main use of this command is to allow clients to
+    &quot;store&quot; their auxiliary files in the TRN, using
+    <a href="utildata.html#34">file transfer records (type 34)</a>.
+    PHost does not interpret the data in any way.
+    The upper limit for the size is 32000.</p>
+  
+
+  <h3 class="heading"><a name="costs"><b>Modified Costs</b></a></h3>
+   <p>PHost 4.0k and later allows hosts to configure certain costs
+    that were previously hardwired (for example,
+    <tt class="cfg"><a href="config.html#StarbaseCost">StarbaseCost</a></tt>). These costs are also hardwired in
+    current Planets clients. To submit a correct turn, the client must
+    use the changed costs when it performs an action affected by this
+    change.</p>
+   <p>PHost implements <em>no</em> error recovery for these cases. If
+    the configured starbase costs are higher than the standard
+    402T/120D/340M/900$, players receive a red status when handing in
+    their turn. PHost does not try to detect and correct this mistake.</p>
+   <p>Essentially, this is the same behaviour as if you were using a
+    modified ship list. It brings a new quality of the problem,
+    though, because players cannot fix these problems by merely
+    installing the correct data files - they have to get an updated
+    client.</p>
+   <p>For protection, we have added the
+    <tt class="cfg"><a href="config.html#AllowIncompatibleConfiguration">AllowIncompatibleConfiguration</a></tt> option. Hosts must
+    explicitly enable this option before being allowed to configure a
+    game incompatible this way.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ <h2 class="heading"><a name="vcr"><b>VCR Files</b></a></h2>
+  <p>This chapter describes how VCR files created by PHost differ from
+   those of HOST. Basic knowledge with the VCR file format is
+   assumed.</p>
+  <p>Note that the files differ not only in contents, but also the
+   algorithm required to play them is different.</p>
+
+  <h3 class="heading"><a name="vcrid"><b>Identification</b></a></h3>
+   <p>To distinguish PHost and HOST VCR files, PHost files contain a
+    magic number. In HOST, the first word of a battle record is the
+    initial random seed (ranging from 1..111) and the second one is
+    zero. In PHost, the first word is the seed (full 64k allowed),
+    and the sum of the first and second word is 48879 (mod 65536).
+    This is called the <em>PHost signature</em> and is present on at
+    least the first battle in a file.</p>
+
+   <p>In PHost 1.x and 2.x, all VCR files that contain combat
+    recordings will also contain a configuration record. The exact
+    format is documented in the PHost 1.x/2.x documentation and in the
+    File Format List. Programs should not try to interpret this record
+    as an actual battle. This configuration record is not sent by
+    PHost 3.x and 4.x.</p>
+
+   <p>Because VPA misidentifies <tt class="file">vcrX.dat</tt> files with only
+    one battle, there is a program <tt>Corr</tt> that corrects the
+    situation by adding a dummy battle. You probably want to detect
+    that, too.</p>
+
+   <ul>
+    <li>If the first battle does not bear the PHost signature, it is
+     HOST combat.</li>
+    <li>If the file contains only one battle, it is PHost 3.x/4.x.</li>
+    <li>If the file contains two battles, and the owner fields of
+     battle 2 are zero, user has used <tt>Corr</tt>. The file contains
+     one PHost 3.x/4.x battle, and one dummy record.</li>
+    <li>If the file contains two or more battles, and the last battle
+     contains the PHost signature:<br>
+     If the <tt>BattleType</tt> field is one or zero, it is a
+     <tt class="file">vcr.hst</tt> file. You can't tell the version from those.<br>
+     If the <tt>BattleType</tt> field is larger than one, it is a player-side
+     <tt class="file">vcrX.dat</tt> file from PHost 1.x/2.x.</li>
+    <li>Everything else is PHost 3.x/4.x.</li>
+   </ul>
+
+   <p>For upward compatibility, PHost 4 reports a set of capabilities
+    which a player program needs to replay the VCR. The capability
+    flags are stored in the first record, in the field commonly called
+    &quot;planet temperature&quot; which is not used otherwise by PHost.</p>
+   <ul>
+    <li>bit 15 is set to indicate the field is valid.</li>
+    <li>bits 14..3 are clear. If they are not clear, the recording
+     needs a feature not yet known and can't be played.</li>
+    <li>bit 2 is set if the game is configured in a way that it is
+     played differently between PHost 4.0k and later, and previous
+     versions.</li>
+    <li>bit 1 is set if the recording needs
+     <a href="exp.html">Experience</a> support.</li>
+    <li>bit 0 is set if the recording needs support for Death Ray
+     weapons or <tt class="cfg"><a href="config.html#ShieldKillScaling">ShieldKillScaling</a></tt>.</li>
+   </ul>
+   <p>If bit 15 is clear, treat this word as all-zero. When none of
+    bits 0 to 14 are set, the recording is 100% compatible to PHost
+    3.x.</p>
+  
+
+  <h3 class="heading"><a name="playerrace"><b>PlayerRace</b></a></h3>
+   <p>In games with nonstandard <tt class="cfg"><a href="config.html#PlayerRace">PlayerRace</a></tt> setting, the
+    <tt>Owner</tt> fields contain the race number in the high byte of
+    the owner field, if it differs from the owner. That is, player 2
+    playing Lizards will be reported normally as &quot;owner 2&quot;; if he
+    plays Privateers, he will be reported as &quot;owner 0x502&quot;.</p>
+  
+
+  <h3 class="heading"><a name="vcrhulls"><b>Hulls</b></a></h3>
+   <p>A shortcoming of the VCR file format is that the hull number is
+    not included, so you don't know immediately whether you're
+    fighting a Merlin or a Super Freighter. PHost transmits the hull
+    number in the high byte of the picture number. For example, the
+    Merlin (hull 105 = 0x69, picture 33 = 0x21) will be reported as
+    &quot;picture 0x6921&quot;.</p>
+  
+
+  <h3 class="heading"><a name="experience"><b>Experience</b></a></h3>
+   <p>Experienced ships and planets have their experience level reported in the
+    high byte of the <tt>beam count</tt> field. Possible values range
+    from 0 to the value of <tt class="cfg"><a href="config.html#NumExperienceLevels">NumExperienceLevels</a></tt>. Note that
+    the experience reported in the VCR might differ from the one
+    reported in <a href="utildata.html#49">util.dat</a>; the ship might have
+    got promoted after the fight.</p>
+  
+
+  <h3 class="heading"><a name="vcrfmt"><b>Summary</b></a></h3>
+   <p>Putting it all together, a VCR record looks like this:</p>
+   <center><table class="ex" width="50%" align="center"><tr><td><pre>WORD      Random number seed
+WORD      PHost: signature; HOST: 0
+WORD      PHost: capabilities; HOST: planet temperature
+WORD      Battle type (0=s/s, 1=s/p)
+WORD[2]   Left and right mass
+OBJ[2]    Left and right object, see below
+WORD[2]   Left and right shields</pre></td></tr></table></center>
+   <p>Each object has the following format:</p>
+   <center><table class="ex" width="50%" align="center"><tr><td><pre>BYTE[20]  Name
+WORD      Initial damage
+WORD      Crew
+WORD      Id
+BYTE      Player number
+BYTE      PHost: Race, 0 if same as player [*]
+BYTE      Picture number
+BYTE      PHost: Hull number [*]
+WORD      Beam type
+BYTE      Beam count
+BYTE      PHost: experience level [*]
+WORD      Fighter bays
+WORD      Torpedo type
+WORD      Torpedo/Fighter count [**]
+BYTE      Torpedo launcher count
+BYTE      PHost: Torpedo count [**]</pre></td></tr></table></center>
+   <p>[*] = These fields are 0 if HOST or an older version of PHost
+    are used</p>
+   <p>[**] = When the object is a planet, and
+    <tt class="cfg"><a href="config.html#PlanetsHaveTubes">PlanetsHaveTubes</a></tt> is enabled, the first field contains
+    the number of fighters and the second one the number of torps. In
+    all other cases, the unit has only one secondary weapons, so the
+    first field contains the number of torps/fighters and the second
+    one is zero.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ <h2 class="heading"><a name="files"><b>Other Files</b></a></h2>
+  <h3 class="heading"><a name="util"><b>utilx.dat</b></a></h3>
+   <p>This file is described in great detail in
+    <a href="utildata.html">its own documentation file</a>.</p>
+   <p>New programs should definitely support <tt class="file">util.dat</tt>
+    instead of just doing message scanning; <tt class="file">util.dat</tt> is
+    much more reliable and flexible.</p>
+  
+
+  <h3 class="heading"><a name="utiltmp"><b>util.tmp</b></a></h3>
+   <p>This file exists only during a host run. It contains the future
+    <tt class="file">util.dat</tt> files' contents, just like
+    <tt class="file">mess.tmp</tt> contains messages that will be in the
+    RSTs.</p>
+   <p>Like <tt class="file">util.dat</tt>, this file is structured in records.
+    In PHost 3.4 and above, the format is as follows:</p>
+   <center><table class="ex" width="50%" align="center"><tr><td><pre> +0     WORD    Player Id (whose UTILx.DAT file will contain this data)
+ +2     WORD    Record Type (like in UTILx.DAT)
+ +4     WORD    Record Length
+ +6   n BYTEs   Data</pre></td></tr></table></center>
+  
+
+  <h3 class="heading"><a name="tons"><b>tons.hst</b></a></h3>
+   <p>In PHost 3.4b and later, this file contains 4x11 longs, not just
+    2x11 like before.</p>
+   <center><table class="ex" width="50%" align="center"><tr><td><pre> +0  11 DWORDs  Sum of sunk ships (total masses destroyed by player)
++44  11 DWORDs  Sunk tonnage this turn
++88  11 DWORDs  Sum of lost ships (total masses lost by player)
++132 11 DWORDs  Lost tonnage this turn</pre></td></tr></table></center>
+  
+
+  <h3 class="heading"><a name="plang"><b>plang4.hst</b></a></h3>
+   <p>Since PHost version 4.1/3.5, The file <tt>plang4.hst</tt> is a
+    file in standard <tt>ar(1)</tt> file format. <tt>ar(1)</tt> is the
+    Unix librarian, generally used to generate software libraries, but
+    also used to generate Debian packages. <tt>ar(1)</tt> was chosen
+    for its low space and complexity overhead.</p>
+   <p>
+<tt>plang4.hst</tt> contains files with the names
+    <tt><em>language</em>.phl</tt>. The <em>language</em> part is
+    limited to 8 characters, that is, the &quot;NewEnglish&quot; language is
+    stored in a file <tt>newengli.phl</tt>. When looking for a
+    language, PHost first looks in the game and root directories, then
+    in <tt>plang4.hst</tt>.</p>
+   <p>This allows easy extension to new languages: if someone requests
+    his language be changed to Kisuaheli, PHost looks for a file
+    <tt>kisuahel.phl</tt>.</p>
+   <p>For backward-compatibility, PHost accepts a few abbreviations
+    for language names. This list of abbreviations is fixed, new
+    languages do not have abbreviations. See the description of the
+    <a href="commands.html#language">language command</a> for details.</p>
+   <p>If you are short on disk space, you can extract the languages
+    you want to use, and delete <tt>plang4.hst</tt>. Alternatively,
+    remove the unused languages from <tt>plang4.hst</tt> using a command such
+    as <tt>ar d</tt>. The English language, <tt>english.phl</tt>,
+    must always be available, either within <tt>plang4.hst</tt>, or
+    as a separate file.</p>
+
+   <p>
+<font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font> Earlier PHost versions look for their language database
+    also under the names <tt>plang.hst</tt> and <tt>plangeng.hst</tt>;
+    PHost 4.1 only looks for one file name. The old language database
+    also had a very different, heavily encrypted format.</p>
+  
+
+  <h3 class="heading"><a name="shipscan"><b>shipscan.ext</b></a></h3>
+   <p>PHost 3 and later write a file named <tt class="file">shipscan.ext</tt>
+    during <a href="pcontrol.html#phase3">hosting phase 3</a>. This
+    file is generated by PHost but is not otherwise used by PHost. It
+    is meant to benefit add-on programs by indicating which ships were
+    scanned by whom during the current turn. It is a plain-text file
+    with the following format:</p>
+   <ul>
+    <li>The first line contains the turn number as a decimal integer,
+     a space, and an 18-character time stamp for the current turn. The
+     purpose of this information is to allow add-on programs to check
+     that the <tt class="file">shipscan.ext</tt> file does indeed correspond to
+     the current turn (the time stamp and turn number should match the
+     information in the <tt class="file">lastturn.hst</tt> file).<br>
+     <font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font>  Note that PHost versions before 4.0k/3.4m write the
+     <em>previous</em> turn number and timestamp to the file,
+     especially the timestamp is useless because it is at that time
+     not stored anywhere else. Since 4.0k/3.4m, PHost uses the same
+     turn number and timestamp as stored in
+     <tt class="file">lastturn.hst</tt>. In addition, PHost before 4.0 updates
+     <tt class="file">lastturn.hst</tt> too early, causing the number to be
+     off by two during the host run.</li>
+    <li>Following the first line is one line per ship slot (i.e. 999 in
+     PHost 4, 500 in PHost 3, independently of the <tt class="cfg"><a href="config.html#NumShips">NumShips</a></tt>
+     configuration option). Each of these lines contains two decimal
+     numbers separated by a space.
+     <ul>
+      <li>The first number is a bitfield of players who see the ship
+       regularly via <tt class="cfg"><a href="config.html#ScanRange">ScanRange</a></tt>, or via the
+       <a href="commands.html#show">show</a> command.</li>
+      <li>The second number is a bitfield of players who see the ship
+       by means of a <a href="alliances.html#s">ship level alliance</a> granted
+       by the ship owner (or, because he actually <em>is</em> the ship
+       owner).</li>
+     </ul>
+     In each of the values, bit 1 means player 1, bit 2 means player 2,
+     and so on. Bit 0 is unused. The two bitfields are mutually
+     exclusive. If someone sees the ship regularly and because of an
+     alliance, only the alliance bit is set.</li>
+   </ul>
+   <p>If a ship does not exist, its line contains <tt>0 0</tt>.
+    No existing ship can have a second value of 0.</p>
+  
+
+  <h3 class="heading"><a name="combatlog"><b>combat.log</b></a></h3>
+   <p>When the <tt>-C</tt> <a href="hosting.html#options">command line
+     option</a> was specified, PHost will generate a file
+    <tt class="file">combat.log</tt>. This file is intended for use by
+    combat simulation programs. Programs can set up a game universe,
+    run PHost on it, and read <tt class="file">combat.log</tt> to obtain useful
+    information.</p>
+   <p>The file contains three lines for each battle in
+    <tt class="file">vcr.hst</tt>. For example:</p>
+   <center><table class="ex" width="50%" align="center"><tr><td><pre>15 s 22
+d 40 0 9 100 0 51 0 0.0 0.0 0.0 33.5 102.9 44.2 36.4 0.0 55.4 0 0
+v 1300 84 6 0 0 255 0 0.0 0.0 0.0 0.0 4.9 0.0 0.0 11.1 0.0 0 0</pre></td></tr></table></center>
+   <p>The first line identifies the battle, by stating the Id number
+    of the left object, the type of the right object (s=ship,
+    p=planet), and the Id number of the right object. The left object
+    always is a ship.</p>
+   <p>The following two lines state useful information on the left and
+    right objects. In order:</p>
+   <ul>
+    <li>Status: v=victory, c=captured, d=destroyed, n=out of ammo</li>
+    <li>Crew (at end of battle)</li>
+    <li>Shields (at end of battle)</li>
+    <li>Owner (original)</li>
+    <li>Damage (at end of battle)</li>
+    <li>Number of surviving fighters</li>
+    <li>Number of remaining torpedoes</li>
+    <li>Minimum fighters aboard the unit during the fight</li>
+    <li>Three fractional numbers: crew killed, shield damage, and hull
+     damage caused by enemy fighters</li>
+    <li>Three fractional numbers: crew killed, shield damage, and hull
+     damage caused by enemy torpedo hits</li>
+    <li>Three fractional numbers: crew killed, shield damage, and hull
+     damage caused by enemy beam weapons</li>
+    <li>Number of fighters lost through enemy's fighters</li>
+    <li>Number of fighters lost through enemy's beam weapons</li>
+   </ul>
+   <p>Note that, due to rounding effects, the &quot;damage caused by...&quot;
+    values may not sum up to the respective integer values. In our
+    example, the left ship got 102.9% shield damage through torpedo
+    hits (which translates into 100% shield damage plus some hull
+    damage), and 44.2%+55.4% = 99.6% hull damage from
+    torpedoes and beams (which is rounded to 100%).</p>
+  
+
+  <h3 class="heading"><a name="hullfuncdat"><b>hullfunc.dat</b></a></h3>
+   <p>The file <tt class="file">hullfunc.dat</tt> is generated by PHost when
+    you use the <a href="hosting.html#options">option -l (print ship
+     list)</a> to invoke PHost. It contains the
+    <a href="hullfunc.html">special ship functions</a> in an easily
+    machine-readable binary format. Utility programs such as
+    <a href="glossary.html#echoview">EchoView</a> use this file instead of
+    having to parse <a href="hullfunc.html#format">shiplist.txt resp.
+     hullfunc.txt</a>.</p>
+
+   <p>The file consists of the following parts:</p>
+   <ol>
+    <li>Header</li>
+    <li>Functions assigned to hulls</li>
+    <li>Level-restricted ship functions (optional)</li>
+    <li>Functions assigned to ships (optional)</li>
+    <li>Trailer</li>
+   </ol>
+   <p>The parts are packed tightly together, without gaps. The header
+    contains pointers to the optional parts to make it easier to find
+    them. Up to PHost 4.0k, only the three mandatory parts are written.
+    Future PHost versions may add more data before the trailer, so you
+    should locate the trailer's position from the end of the file.</p>
+
+   <p>
+<b class="prefix">Format of Header:</b> </p>
+   <pre class="exl"> +0     DWORD   Magic Number 0xB1297F35
+ +4     BYTE    PHost Minor Version (e.g. 0)
+ +5     BYTE    PHost Major Version (e.g. 4)
+ +6  32 BYTEs   Game Name (space-padded)
++38     DWORD   Pointer to <em>Level-restricted ship functions</em>
++42     DWORD   Pointer to <em>Functions assigned to Ships</em>
++46   8 BYTEs   Reserved, always zero</pre>
+   <p>The &quot;Pointer&quot; fields are zero if the respective sections do not
+    exist. This is the default in all versions of PHost up to 4.0k.</p>
+
+   <p>
+<b class="prefix">Format of Functions assigned to Hulls:</b> This section
+    describes the functions which are assigned to hulls
+    (<a href="hullfunc.html#AssignTo">AssignTo=Hull</a>). For example, if a ship
+    is reported as being cloakable if it belongs to Lizards, it will
+    only be cloakable when it actually belongs to the Lizards.</p>
+   <pre class="exl"> +0     WORD    Number of Records following
+ +2   n RECORDs of variable length:
+                 +0     WORD    Hull Number
+                 +2     WORD    Number of special functions assigned
+                                to this hull
+                 +4   n RECORDs of 4 bytes each:
+                                 +0     WORD    Special Function.
+                                 +2     WORD    Player bitfield. Bits 1 to
+                                                11 mark players who can use
+                                                this function. Bits 0 and
+                                                12..15 are undefined</pre>
+   <p>The <tt>Special Function</tt> field contains one of the
+    following:</p>
+   <ul>
+    <li>a function number (field <em>Numeric Value</em> in the
+     <a href="hullfunc.html#list">Hull Function Descriptions</a>)</li>
+    <li>the identifier of a level-restricted ship function, as described
+     in the next section</li>
+    <li>a not-yet-defined value from a future PHost version or add-on
+     program</li>
+   </ul>
+
+   <p>
+<b class="prefix">Format of Level-restricted ship functions:</b> This section describes
+    functions modified with a <a href="hullfunc.html#Level">Level</a> statement.</p>
+    <pre class="exl"> +0     WORD    Number of functions
+ +2     WORD    Size of each record
+ +4   n RECORDs of the size specified above:
+                 +0     WORD    Function Id
+                 +2     WORD    Basic Function
+                 +4     WORD    Experience Level Mask</pre>
+   <p>The format of the definition records is the same as
+    <a href="utildata.html#57">util.dat record 57</a>, see there for more
+    information. Its size may increase in the future with new data
+    appended at the end. Note that the Function Ids reported in
+    <tt>hullfunc.dat</tt> may differ from those in <tt>utilX.dat</tt>,
+    because <tt>hullfunc.dat</tt> is generally generated only once at
+    the beginning of the game, whereas <tt>utilX.dat</tt> represents
+    the current state. The Function Ids reported here are valid only
+    to interpret the Special Function fields in the <em>Functions
+     assigned to Hulls</em> and <em>Functions assigned to Ships</em>
+    sections in this file.</p>
+
+   <p>
+<b class="prefix">Format of Functions assigned to Ships:</b>  The format of
+    this section is the same as the <em>Functions assigned to
+     Hulls</em> field. It describes functions assigned to ships when
+    they are built (<a href="hullfunc.html#AssignTo">AssignTo=Ship</a>). For
+    example, if a ship type is reported as being cloakable if it is
+    built by the Lizards, all these ships built by the Lizards are
+    cloakable, no matter who currently owns them.</p>
+   <p>
+<font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font> This field is only
+    useful to predict what abilities a newly-built ship will have. The
+    current assignments for existing ships are reported in
+    <a href="utildata.html#52">util.dat record 52</a>.</p>
+
+   <p>
+<b class="prefix">Format of Trailer:</b> </p>
+    <pre class="exl"> +0     DWORD   Signature 0x1F0C219A
+ +4     DWORD   Checksum</pre>
+   <p>The Checksum is the word-wise sum (16-bit little-endian words)
+    of all words in the file, excluding the checksum field itself. For
+    example, the Magic Number field has the value 0xB1297F35, and thus
+    consists of the words 0xB129 and 0x7F35, giving a checksum of
+    0x1305E.</p>
+  
+
+  <h3 class="heading"><a name="additional"><b>Additional Files</b></a></h3>
+   <ul>
+    <li>
+<tt>pconfig.src</tt>: <a href="config.html">main configuration
+      file</a>.</li>
+    <li>
+<tt>shiplist.txt</tt>, <tt>hullfunc.txt</tt>: ship list
+     configuration file, see <a href="hullfunc.html#format">Setting up Hull
+      Functions</a>. If <tt class="file">shiplist.txt</tt> exists,
+     <tt class="file">hullfunc.txt</tt> is not read.</li>
+    <li>
+<tt>wormhole.txt</tt>: <a href="rules.html#worm">Wormhole</a> data.</li>
+    <li>
+<tt>auxdata.hst</tt>: stores additional data, like
+     <a href="alliances.html">alliances</a>, <a href="advanced.html#remote">remote
+      control</a>, cheat check information.</li>
+    <li>
+<tt>check.log</tt>: log file of last turn check (<tt>-c</tt>).
+     This file is intended to be given to players.</li>
+    <li>
+<tt>check2.log</tt>: like <tt class="file">check.log</tt>, but this one
+     includes the result of the host data file check, too.</li>
+    <li>
+<tt>extmines.hst</tt>: stores minefields #501 .. #10000, in
+     the same format as <tt class="file">mines.hst</tt>.</li>
+    <li>
+<tt>shipscan.ext</tt>: <a href="#shipscan">ship scan
+      information</a>.</li>
+    <li>
+<tt>turnstat.log</tt>: turn status log. A human-readable text
+     file listing the turn submission status over the whole game.</li>
+    <li>
+<tt>xterncmd.ext</tt>: <a href="commands.html#xtern">add-on command
+      messages</a>.</li>
+    <li>
+<tt>xtrfcode.txt</tt>: <a href="fcodes.html#format">special
+      friendly codes definition file</a>.</li>
+   </ul>
+  
+
+  <h3 class="heading"><a name="unused"><b>Unused Files</b></a></h3>
+   <ul>
+    
+    <li>
+<tt>tons2.hst</tt>: a tons-like score which PHost does not
+     use.</li>
+    <li>
+<tt>hconfig.hst</tt>: PHost uses <tt class="file">pconfig.src</tt> for
+     its configuration. Some add-ons may need a valid
+     <tt>hconfig.hst</tt>, though. See <a href="faq.html#swcompat">this
+      FAQ entry</a>.</li>
+    <li>
+<tt>pconfig.hst</tt>: PHost 3.0 and later do no longer need
+     the compiled version of the configuration file.</li>
+    <li>
+<tt>leechX.dat</tt>: this is the companion to the
+     &quot;TacCom-enhanced&quot; TRN file format. HOST would include this file
+     in result files; PHost does not support that.</li>
+    <li>
+<tt>auxbatt.ini</tt>: PHost does not use this file. If you
+     wish to replace the combat sequence, you can
+     use <a href="pcontrol.html#cfg">PControl</a> to do that.</li>
+    <li>
+<tt>auxhostX.exe</tt>, <tt>auxhostX.bat</tt>: PHost only
+     recognizes <tt class="file">auxhostX.ini</tt>. If you wish to run an
+     <tt>.exe</tt> or <tt>.bat</tt> file, call it explicitly from the
+     respective <tt class="file">auxhostX.ini</tt> file.</li>
+   </ul>
+  
+
+  <h3 class="heading"><a name="filenames"><b>A Word about File Names</b></a></h3>
+   <p>VGA Planets originally ran under MS-DOS, which does not
+    distinguish between upper-case and lower-case letters in file
+    names.
+    When PHost is run on Unix or another platform that distinguishes
+    case, one has to decide for one form of file names.</p>
+   <p>PHost strongly prefers file names in all-lowercase.
+    It contains some provisions to handle all-uppercase names, but
+    this is much underdeveloped and less tested. In particular, PHost
+    does not prevent creating a file with a lower-case name when the
+    upper-case name already exists.
+    Mixed-case names such as <tt>HullSpec.Dat</tt> are not supported
+    at all.</p>
+   <p>
+<b class="prefix">Hint:</b> Even under Unix-like operating systems such as
+    Linux, partitions formatted with the FAT file-system often behave
+    case-insensitive like under DOS or Windows.
+    You can thus easily avoid all file-name case problems by storing
+    your game directories on a FAT partition.</p>
+   <p>For compatibility across platforms, PHost uses only 8.3 file
+    names for files it reads or creates by itself.
+    At places where you specify the a directory or file name (for
+    example, when passing PHost a game directory name, or in an
+    <a href="pcontrol.html#addon">Addon</a> statement), you can use
+    longer file names if your environment supports them.
+    However, PHost does not contain any provision for quoting file
+    names for the shell when invoking add-ons (e.g. when you're
+    using a <tt>%d</tt> placeholder in a
+    <a href="pcontrol.html#commands">PControl command</a>), so you should
+    avoid shell meta-characters and spaces in file names.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+<p>Last updated 31 May 2015.</p>
+
+     </td>
+    </tr>
+    <tr>
+     <td class="nav">&nbsp;</td>
+     <td>
+      <hr style="display: none;"><!-- spacer for non-CSS browsers -->
+      <address style="text-align: right; padding-top: 2em;">
+       Mail <a href="mailto:support@phost.de">support@phost.de</a> for
+       support, ideas, bug reports, questions.
+       <a href="../contact.html">Contact Details</a></address>
+     </td>
+    </tr>
+  </table>
+ </body>
+</html>

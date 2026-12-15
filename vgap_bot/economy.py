@@ -1,0 +1,1682 @@
+"""Economic planning for a VGA Planets client bot.
+
+The planner works on :class:`vgap_bot.world.World` and produces an
+:class:`EconomyPlan`: per-planet production and tax orders, starbase orders,
+supply/demand lists for freighter logistics and a ranked list of
+colonisation targets.
+
+The heuristics are adapted from the classic host-side bots (VPC
+``PlanetEcon``/``PCheck``) and Romulus (``PLANETS.PAS``/``BASES.PAS``),
+restricted to what a client may legally do through a TRN file: the bot
+never edits host data, it only sets planet fields, tax rates, base orders
+and ship cargo transfers.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from . import hull_roles
+from .world import World, WorldPlanet
+
+#: Native species bonuses, adapted from VPC's ``PCheck``.
+_NATIVE_BONUS = {
+    1: 200,   # humanoid: tech 10 hull
+    2: 900,   # bovinoid: supplies
+    3: 200,   # reptilian: double mining
+    4: 100,   # avian: happiness
+    5: -300,  # amorphous: eats colonists
+    6: 300,   # insectoid: double taxes
+    7: 200,   # amphibious: tech 10 beams
+    8: 200,   # ghipsoldal: tech 10 engines
+    9: 200,   # silicoid: tech 10 torpedoes
+}
+
+#: Tax margin handed to :func:`_desired_tax`: happiness change we aim for.
+_TAX_MARGIN = {"growth": 2.0, "balanced": 0.0, "max": -1.0}
+
+#: Happiness above which the ``max`` policy may aim at a negative margin.
+TAX_MARGIN_MAX_HAPPINESS = 60
+
+#: PHost ``HissEffectRate``: happiness one Hissssss ship adds per turn, and
+#: the special mission number (9).  The bonus applies to colonists and
+#: natives alike and is counted before taxation.
+HISS_EFFECT_RATE = 5
+HISS_MISSION = 9
+
+#: Happiness can never exceed 100 (PHost), and below 30 no tax is collected.
+#: A planet under hissers keeps at least this much happiness so its tax is
+#: never wiped out by the tax rate the hissers allowed.
+_HISS_HAPPINESS_FLOOR = 40
+
+#: PHost default of ``MaxPlanetaryIncome``: the most credits one planet can
+#: make in a turn from colonist and native taxes together (PHost 4.x
+#: ``config.html``).  A game may override it in its own ``pconfig.src``.
+#: G1 does not set the key (host.log: "default value used:
+#: 'MaxPlanetaryIncome = 5000'"), so 5000 is its effective limit.  The 8000
+#: in ``assets/phost/pconfig.src`` is the PLIST 3.2 ship-list setting, not
+#: the game's configuration.
+DEFAULT_MAX_PLANETARY_INCOME = 5000
+
+#: Name of the PHost configuration file in a game directory.
+PCONFIG_NAME = "pconfig.src"
+
+#: Build costs (supplies, credits) per unit, as charged by PHost.
+FACTORY_COST = (1, 3)
+MINE_COST = (1, 4)
+DEFENSE_COST = (1, 10)
+#: Wave-2 bootstrap: the first structures a colony builds before any
+#: further growth (see ``expansion.bootstrap_need``).
+BOOTSTRAP_FACTORIES = 100
+BOOTSTRAP_MINES = 100
+#: Starbase defence costs (credits, duranium) per point.
+BASE_DEFENSE_COST = (10, 1)
+#: A new starbase costs credits and mined minerals.
+BASE_COST_CREDITS = 900
+BASE_COST_MINERALS = {"T": 402, "D": 120, "M": 340}
+
+#: Cargo command codes used when paying for construction.
+CARGO_T = 0x1A
+CARGO_D = 0x1B
+CARGO_M = 0x1C
+CARGO_SUPPLIES = 0x1E
+CARGO_CREDITS = 0x1F
+
+#: Smallest colonist population that pays tax, in clans.  The RST stores
+#: clans and one clan is 100 colonists (FORMULAS.DOC: "Colonist_clans is
+#: the clan count (e.g. 32), Colonists is the people count (e.g. 3200)"),
+#: so one million colonists is 10,000 clans.  Below it the tax stays at 0:
+#: an untaxed colony grows fastest, and a small population pays almost
+#: nothing anyway (user rule).
+MIN_TAXABLE_COLONIST_CLANS = 10_000
+
+
+def _extend_unique(values: list[str], *items: str) -> None:
+    """Append *items* to *values* without duplicates."""
+    for item in items:
+        if item not in values:
+            values.append(item)
+
+
+# ---------------------------------------------------------------------------
+# Settings and plan objects
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class EconomySettings:
+    """Knobs of the economy planner.
+
+    The defaults are a conservative, growth-oriented baseline: keep
+    happiness positive, build factories before mines before defences and
+    only spend money on starbases when there is a healthy reserve.
+    """
+
+    tax_policy: str = "growth"          # growth | balanced | max
+    max_tax_step: int = 3              # never raise a tax by more than this
+    defense_value_threshold: float = 300.0
+    base_min_value: float = 500.0
+    base_reserve: int = 1200            # credits kept before base spending
+    max_new_bases: int = 1
+    #: Empire credits above which a second production centre is worth a
+    #: merely decent world: the value bar drops to *surplus_base_min_value*
+    #: while fewer than *surplus_base_target* bases exist.  Hoarding six
+    #: figures at one base (credit-hoard-single-base) is worse than a second
+    #: base on a mid-value planet that can already pay for it.
+    surplus_base_credits: int = 20_000
+    surplus_base_min_value: float = 250.0
+    surplus_base_target: int = 2
+    supply_reserve: int = 100
+    mineral_reserve: int = 300
+    credit_reserve: int = 500
+    colony_min_climate: int = 1000
+    colony_targets: int = 5
+    keep_friendly_code: bool = True
+    #: Engine tech a base buys before weapons/torpedoes.  A scout or
+    #: colonist hull on the starting drive (engine tech 1) cannot reach its
+    #: targets, so expansion stalls (user rule).
+    engine_tech_floor: int = 7
+
+
+@dataclass(frozen=True)
+class AlchemyGoal:
+    """Hard imperative: one alchemy ship by *deadline*.
+
+    Assessed by ``military.alchemy_goal`` from the actual ship list and
+    HULLFUNC, then handed to both planners.  The hub base buys hull tech
+    first, keeps its minerals and builds no warships while the goal is
+    active; the military planner saves for (or stores parts of) the hull.
+    """
+
+    hull_id: int
+    hull_tech: int
+    deadline: int
+    hub_planet_id: int
+    hub_base_id: int
+    htech: int
+    turn: int
+
+    @property
+    def tech_missing(self) -> bool:
+        return self.htech < self.hull_tech
+
+    @property
+    def past_deadline(self) -> bool:
+        return self.turn > self.deadline
+
+
+@dataclass
+class PlanetPlan:
+    """Production and tax orders for one owned planet.
+
+    ``cargo`` maps a TRN command code (``0x1A`` T, ``0x1B`` D, ``0x1C`` M,
+    ``0x1E`` supplies, ``0x1F`` credits) to the value that must be written so
+    the host can charge for the ordered construction.  PHost flags a turn as
+    RED (and ignores it) when a build is not "paid" for this way.
+    """
+
+    planet_id: int
+    factories: int
+    mines: int
+    defposts: int
+    colonist_tax: int
+    native_tax: int
+    build_base: bool = False
+    friendly_code: bytes | None = None
+    value: float = 0.0
+    cargo: dict[int, int] = field(default_factory=dict)
+    reasons: list[str] = field(default_factory=list)
+    #: Rule sources for the decision log (see ``decisions.py``).
+    reason_refs: list[str] = field(default_factory=list)
+
+
+@dataclass
+class BasePlan:
+    """Orders for one owned starbase.
+
+    ``defense`` is ``None`` when the base defence is left alone; ``tech``
+    maps a TRN command code (``0x29`` E, ``0x2A`` H, ``0x2B`` W, ``0x36`` T)
+    to the requested new level.
+    """
+
+    base_id: int
+    planet_id: int
+    defense: int | None = None
+    tech: dict[int, int] = field(default_factory=dict)
+    reasons: list[str] = field(default_factory=list)
+    reason_refs: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Cargo:
+    """A supply or demand entry used by freighter logistics."""
+
+    planet_id: int
+    tritanium: int = 0
+    duranium: int = 0
+    molybdenum: int = 0
+    colonists: int = 0
+    supplies: int = 0
+    credits: int = 0
+
+    @property
+    def empty(self) -> bool:
+        return not (
+            self.tritanium
+            or self.duranium
+            or self.molybdenum
+            or self.colonists
+            or self.supplies
+            or self.credits
+        )
+
+
+@dataclass
+class ColonyTarget:
+    """A planet worth colonising, with the score that ranked it."""
+
+    planet_id: int
+    score: float
+    value: float
+    climate_limit: int
+    distance: float | None = None
+
+
+@dataclass
+class ShipPlan:
+    """A cargo transfer for one ship.
+
+    Only safe transfers are generated: a ship that sits on a planet whose
+    position is known unloads its non-fuel cargo there and is told to hold
+    position.  Fuel is kept so the ship can still move next turn.
+    """
+
+    ship_id: int
+    unload_planet: int
+    unload: dict[str, int] = field(default_factory=dict)
+    hold: bool = True
+
+
+@dataclass
+class EconomyPlan:
+    """Everything the economy planner decided for one turn."""
+
+    planets: list[PlanetPlan] = field(default_factory=list)
+    bases: list[BasePlan] = field(default_factory=list)
+    supply: list[Cargo] = field(default_factory=list)
+    demand: list[Cargo] = field(default_factory=list)
+    colony_targets: list[ColonyTarget] = field(default_factory=list)
+    ships: list[ShipPlan] = field(default_factory=list)
+    #: Effective ``MaxPlanetaryIncome`` of the game (pconfig.src or the
+    #: PHost default); the military planner reuses it for hisser moves.
+    max_planetary_income: int = DEFAULT_MAX_PLANETARY_INCOME
+    #: Tax policy the rates were chosen with (``growth``/``balanced``/``max``);
+    #: the decision log quotes its margin when a rate is lowered.
+    tax_policy: str = "growth"
+    #: Mineral stock the economy keeps on every planet
+    #: (``EconomySettings.mineral_reserve``); the alchemy pass reads it to
+    #: tell a scarce mineral from a surplus one.
+    mineral_reserve: int = 300
+
+    def planet(self, planet_id: int) -> PlanetPlan | None:
+        for plan in self.planets:
+            if plan.planet_id == planet_id:
+                return plan
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Planet evaluation
+# ---------------------------------------------------------------------------
+def planet_value(planet: WorldPlanet) -> float:
+    """Heuristic value of a planet, adapted from VPC's ``PCheck``.
+
+    Higher is better: mineral stock and reserves, money, supplies, existing
+    industry, a good climate, population and useful natives all add up.
+    """
+    value = 0.0
+
+    # Short-term stock already mined.
+    if planet.mined("N") > 500:
+        value += 150
+    if planet.mined("M") > 500:
+        value += 200
+    if planet.mined("D") > 500:
+        value += 100
+    if planet.mined("T") > 500:
+        value += 50
+
+    # Medium-term reserves still in the ground.
+    if planet.ground("N") > 1000:
+        value += 300
+    if planet.ground("M") > 1000:
+        value += 400
+    if planet.ground("T") > 1000:
+        value += 100
+    if planet.ground("D") > 1000:
+        value += 200
+
+    # Man-made value.
+    if planet.credits > 2000:
+        value += 400
+    elif planet.credits > 550:
+        value += 50
+    if planet.supplies > 2000:
+        value += 200
+    elif planet.supplies > 100:
+        value += 30
+    value += 30 * sum(1 for t in (100, 200, 300, 400) if planet.factories > t)
+    value += 30 * sum(1 for t in (100, 200, 300) if planet.defposts > t)
+
+    # Climate: temperate worlds are the best colonisation targets.
+    temperature = planet.temperature
+    if 35 < temperature < 65:
+        value += 75
+    elif temperature < 15 or temperature > 85:
+        value -= 100
+    else:
+        value -= 25
+
+    # Existing population and natives.
+    value += min(500.0, planet.colonists / 20.0)
+    if planet.natives > 500:
+        # ``Ngov`` is the SPI word of the planet record (see model.py).
+        spi = max(1, planet.planet.Ngov)
+        weight = max(0.5, planet.natives / 20000.0)
+        weight *= max(0.5, (1.2 * spi) / 4.0)
+        weight = min(10.0, max(0.5, weight))
+        value += _NATIVE_BONUS.get(planet.species, 0) * weight
+    return value
+
+
+# ---------------------------------------------------------------------------
+# Taxes
+# ---------------------------------------------------------------------------
+def tax_margin(policy: str, happiness: int) -> float:
+    """Happiness margin of *policy* for a population at *happiness*.
+
+    Only the ``max`` policy aims below a flat happiness change.  Its -1.0
+    margin is accepted only while the population is comfortable
+    (happiness > 60): a one point drop there cannot push the colony below
+    PHost's tax floor, and the decision log states the expected loss.  A
+    less happy colony gets the neutral 0.0 margin instead.
+    """
+    margin = _TAX_MARGIN.get(policy, 0.0)
+    if margin < 0 and happiness <= TAX_MARGIN_MAX_HAPPINESS:
+        return 0.0
+    return margin
+
+
+def _colonist_delta(planet: WorldPlanet, tax: int) -> float:
+    """Expected CHAPPY change (PHost formula without race target temp)."""
+    return (
+        10
+        - math.sqrt(max(0, planet.colonists) / 10000)
+        - abs(planet.temperature - 50) / 100
+        - (planet.mines + planet.factories) / 300
+        - tax * 0.8
+    )
+
+
+def _native_delta(planet: WorldPlanet, tax: int) -> float:
+    """Expected NHAPPY change (PHost formula without native government)."""
+    return (
+        5
+        - math.sqrt(max(0, planet.natives) / 10000)
+        - (planet.mines + planet.factories) / 200
+        - tax * 0.85
+    )
+
+
+# ---------------------------------------------------------------------------
+# Income prediction and the MaxPlanetaryIncome cap
+# ---------------------------------------------------------------------------
+def read_max_planetary_income(
+    path: str | Path, *, player: int = 0
+) -> int | None:
+    """``MaxPlanetaryIncome`` from a PHost ``pconfig.src``, or ``None``.
+
+    The file is a list of ``Key = Value`` assignments (``#`` starts a
+    comment; values may be arrays such as ``100,200,...``).  For an arrayized
+    value the entry of *player* (1-based) is used when given and present,
+    otherwise the first entry.  A missing key or unreadable file returns
+    ``None`` so the caller can fall back to the PHost default.
+    """
+    try:
+        text = Path(path).read_text(encoding="latin1", errors="replace")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        if key.strip().lower() != "maxplanetaryincome":
+            continue
+        tokens = [
+            part.strip().split()[0]
+            for part in value.split(",")
+            if part.strip()
+        ]
+        try:
+            values = [max(0, int(token)) for token in tokens]
+        except ValueError:
+            return None
+        if not values:
+            return None
+        if player and 1 <= player <= len(values):
+            return values[player - 1]
+        return values[0]
+    return None
+
+
+def max_planetary_income(
+    directory: str | Path | None = None, *, player: int = 0
+) -> int:
+    """Effective planet income cap of a game directory.
+
+    *directory* may be the game directory or its ``pconfig.src``.  The
+    game's own configuration wins; without the key (or file) PHost's
+    default :data:`DEFAULT_MAX_PLANETARY_INCOME` applies.  *player* selects
+    the entry of an arrayized per-player value.
+    """
+    if directory is not None:
+        directory = Path(directory)
+        if directory.is_file():
+            value = read_max_planetary_income(directory, player=player)
+            if value is not None:
+                return value
+            return DEFAULT_MAX_PLANETARY_INCOME
+        try:
+            entries = list(directory.iterdir())
+        except OSError:
+            entries = []
+        for entry in entries:
+            if entry.is_file() and entry.name.lower() == PCONFIG_NAME:
+                value = read_max_planetary_income(entry, player=player)
+                if value is not None:
+                    return value
+    return DEFAULT_MAX_PLANETARY_INCOME
+
+
+def world_income_limit(world: World) -> int:
+    """Income cap of the game *world* was read from (pconfig or default)."""
+    path = world.rst.path
+    return max_planetary_income(
+        path.parent if path is not None else None, player=world.player
+    )
+
+
+#: A fleet is fuel-starved from this size on (a single dry scout on turn 1
+#: is not a reason to stop building).
+FUEL_SHORTAGE_MIN_SHIPS = 4
+
+#: At least this many dry ships are needed: one stranded hull is normal.
+FUEL_SHORTAGE_MIN_DRY = 2
+
+#: One ship in this many dry means the fleet cannot pay for another warship.
+#: The third self-play iteration had 113 dry of 489 ships (23 %).
+FUEL_SHORTAGE_DRY_SHARE = 5
+
+
+def fleet_fuel_state(world: World) -> tuple[int, int]:
+    """(dry ships, owned ships): the simple fuel audit of the fleet."""
+    ships = [entry.ship for entry in world.owned_ships]
+    return sum(1 for ship in ships if ship.eleN < 1), len(ships)
+
+
+def fleet_fuel_scarce(world: World) -> bool:
+    """True when too much of the fleet is dry to pay for another warship.
+
+    A simple rule, not a logistics model: with at least
+    :data:`FUEL_SHORTAGE_MIN_SHIPS` ships, :data:`FUEL_SHORTAGE_MIN_DRY`
+    dry ships and one dry ship in :data:`FUEL_SHORTAGE_DRY_SHARE`, new
+    warships would only add to the stranded fleet.  Freighters (tankers,
+    colony runs) are still built.
+    """
+    dry, total = fleet_fuel_state(world)
+    return (
+        total >= FUEL_SHORTAGE_MIN_SHIPS
+        and dry >= FUEL_SHORTAGE_MIN_DRY
+        and dry * FUEL_SHORTAGE_DRY_SHARE >= total
+    )
+
+
+def colonist_tax_income(
+    planet: WorldPlanet, tax: int, *, tax_rate: int = 100
+) -> int:
+    """PHost colonist tax in MC.
+
+    ``Round(Round(Colonist_clans * Colonist_tax / 1000) *
+    ColonistTaxRate / 100)``; zero below happiness 30.
+    """
+    if tax <= 0 or planet.colonists <= 0 or planet.happiness < 30:
+        return 0
+    base = (planet.colonists * tax + 500) // 1000
+    return (base * tax_rate + 50) // 100
+
+
+def native_tax_income(
+    planet: WorldPlanet, tax: int, *, tax_rate: int = 100
+) -> int:
+    """PHost native tax in MC (0 for amorphous or unhappy natives).
+
+    ``Round(Min(Colonist_clans, Natives_due) * IF * NativeTaxRate / 100)``
+    with ``Natives_due = Round(Native_clans * Native_gov_number * Native_tax
+    / 5000)`` and ``IF = 2`` for insectoids, 1 otherwise.
+    """
+    if tax <= 0 or planet.natives <= 0 or planet.species == 5:
+        return 0
+    if planet.native_happiness < 30:
+        return 0
+    government = max(1, planet.planet.Ngov)
+    due = (planet.natives * government * tax + 2500) // 5000
+    insectoid = 2 if planet.species == 6 else 1
+    base = min(planet.colonists, due)
+    return (base * insectoid * tax_rate + 50) // 100
+
+
+def planet_tax_income(
+    planet: WorldPlanet,
+    colonist_tax: int,
+    native_tax: int,
+    *,
+    tax_rate: int = 100,
+    limit: int | None = None,
+) -> int:
+    """Total tax of one planet in MC, capped at *limit* like PHost."""
+    total = colonist_tax_income(
+        planet, colonist_tax, tax_rate=tax_rate
+    ) + native_tax_income(planet, native_tax, tax_rate=tax_rate)
+    if limit is not None:
+        total = min(total, max(0, limit))
+    return total
+
+
+def _income_cap_tax(tax: int, income_at, limit: int | None) -> int:
+    """Lower *tax* to the largest rate whose income stays within *limit*.
+
+    PHost caps a planet's taxes at ``MaxPlanetaryIncome``: tax above that
+    point raises no income but keeps lowering happiness (expert rule E8).
+    Returning the largest admissible rate also keeps more happiness than
+    going all the way to the cap would.  A tax below the cap is never raised
+    here -- the happiness policy owns that choice.
+    """
+    if limit is None:
+        return tax
+    if limit <= 0:
+        return 0
+    if tax <= 0:
+        return tax
+    if income_at(tax) <= limit:
+        return tax
+    low, high, best = 0, tax, 0
+    while low <= high:
+        mid = (low + high) // 2
+        if income_at(mid) <= limit:
+            best = mid
+            low = mid + 1
+        else:
+            high = mid - 1
+    return best
+
+
+def _happiness_saturated(planet: WorldPlanet) -> bool:
+    """True when a hisser's +5 happiness would be wasted.
+
+    Each part of the population counts as saturated only when it exists
+    and its happiness is already at PHost's maximum of 100.
+    """
+    colonist_full = planet.colonists < 50 or planet.happiness >= 100
+    native_full = planet.natives < 100 or planet.native_happiness >= 100
+    return colonist_full and native_full
+
+
+def hisser_gain(
+    planet: WorldPlanet,
+    hissers: int,
+    settings: EconomySettings | None = None,
+    *,
+    limit: int | None = None,
+    tax_rate: int = 100,
+) -> int:
+    """Income one more Hissssss ship adds to *planet* (0 when useless).
+
+    A hisser is only useful while the planet can still gain happiness and
+    its income is below the cap: at 100 happiness, or at
+    ``MaxPlanetaryIncome``, its +5 happiness buys no extra credits (E9).
+    The gradual per-turn tax step is ignored: this is the steady-state
+    value of the ship, not this turn's order.
+    """
+    settings = settings or EconomySettings()
+    if _happiness_saturated(planet):
+        return 0
+    fast = replace(settings, max_tax_step=100)
+    c0 = choose_colonist_tax(
+        planet, fast, hissers, limit=limit, tax_rate=tax_rate
+    )
+    n0 = choose_native_tax(
+        planet,
+        fast,
+        hissers,
+        limit=limit,
+        colonist_tax=c0,
+        tax_rate=tax_rate,
+    )
+    c1 = choose_colonist_tax(
+        planet, fast, hissers + 1, limit=limit, tax_rate=tax_rate
+    )
+    n1 = choose_native_tax(
+        planet,
+        fast,
+        hissers + 1,
+        limit=limit,
+        colonist_tax=c1,
+        tax_rate=tax_rate,
+    )
+    before = planet_tax_income(planet, c0, n0, limit=limit, tax_rate=tax_rate)
+    after = planet_tax_income(planet, c1, n1, limit=limit, tax_rate=tax_rate)
+    return max(0, after - before)
+
+
+def hisser_capacity(
+    planet: WorldPlanet,
+    hissers: int,
+    settings: EconomySettings | None = None,
+    *,
+    limit: int | None = None,
+    max_extra: int = 20,
+) -> int:
+    """How many more hissers can raise *planet*'s income before saturation."""
+    extra = 0
+    while (
+        extra < max_extra
+        and hisser_gain(planet, hissers + extra, settings, limit=limit) > 0
+    ):
+        extra += 1
+    return extra
+
+
+def _desired_tax(
+    current: int,
+    base_delta: float,
+    slope: float,
+    margin: float,
+    max_step: int,
+) -> int:
+    """Largest tax whose predicted happiness change is at least *margin*.
+
+    Increases are gradual (at most *max_step* per turn) while decreases are
+    quick, so a wrong estimate can never keep a colony unhappy for long.
+    """
+    target = int(math.floor((base_delta - margin) / slope))
+    target = max(0, min(100, target))
+    if target > current:
+        return min(target, current + max_step)
+    return max(target, current - 10)
+
+
+def hisser_count(world: World, planet: WorldPlanet) -> int:
+    """Number of Hissssss ships with fuel in orbit of *planet*.
+
+    Mission 9 is the Lizard racial Hissssss mission; PHost adds
+    ``HissEffectRate`` happiness for every ship on it, but a dry ship does
+    nothing, so at least one kt of fuel is required.
+    """
+    position = planet.position or world.map.planet_position(planet.id)
+    if position is None:
+        return 0
+    count = 0
+    for ship in world.owned_ships:
+        record = ship.ship
+        if record.mission != HISS_MISSION or record.eleN < 1:
+            continue
+        if ship.position == position:
+            count += 1
+    return count
+
+
+def _with_hissers(
+    target: int,
+    hissers: int,
+    *,
+    happiness: int,
+    base_delta: float,
+    slope: float,
+) -> int:
+    """Raise *target* by ``HISS_EFFECT_RATE`` per hisser and keep it safe.
+
+    Hisss is an economic boost: a planet under hissers must keep producing
+    income, never drop to a zero tax just because the base formula is
+    pessimistic (expert rule E6).  Happiness is capped at 100 by PHost and
+    is raised by the hissers before the tax is subtracted, so the real bonus
+    is ``min(5*H, 100 - happiness)``.  The tax is lowered when the naive
+    ``+5*H`` target would push happiness below the floor where PHost stops
+    collecting taxes.
+    """
+    if hissers <= 0:
+        return target
+    target = min(100, target + HISS_EFFECT_RATE * hissers)
+    current = max(0, min(100, happiness))
+    raised = min(100, current + HISS_EFFECT_RATE * hissers)
+    projected = raised + base_delta - slope * target
+    if projected < _HISS_HAPPINESS_FLOOR:
+        safe = int(
+            math.floor(
+                (raised + base_delta - _HISS_HAPPINESS_FLOOR) / slope
+            )
+        )
+        target = max(0, min(target, safe))
+    return target
+
+
+def choose_colonist_tax(
+    planet: WorldPlanet,
+    settings: EconomySettings,
+    hissers: int = 0,
+    *,
+    limit: int | None = None,
+    native_tax: int = 0,
+    tax_rate: int = 100,
+) -> int:
+    """Tax rate for the colonists of *planet*.
+
+    *hissers* is the number of fuelled Hissssss ships over the planet; each
+    one allows the tax to be five points higher for the same happiness.
+    *limit* (``MaxPlanetaryIncome``) lowers the rate to the point where more
+    tax would no longer raise the planet's income (E8).
+    """
+    if planet.colonists < MIN_TAXABLE_COLONIST_CLANS:
+        # Below one million colonists (10,000 clans) the colony grows
+        # fastest untaxed; the few credits are not worth the happiness.
+        return 0
+    margin = tax_margin(settings.tax_policy, planet.happiness)
+    base_delta = _colonist_delta(planet, 0)
+    target = _desired_tax(
+        planet.planet.Ctax,
+        base_delta,
+        0.8,
+        margin,
+        settings.max_tax_step,
+    )
+    target = _with_hissers(
+        target,
+        hissers,
+        happiness=planet.happiness,
+        base_delta=base_delta,
+        slope=0.8,
+    )
+    return _income_cap_tax(
+        target,
+        lambda tax: planet_tax_income(
+            planet,
+            tax,
+            native_tax,
+            tax_rate=tax_rate,
+        ),
+        limit,
+    )
+
+
+def choose_native_tax(
+    planet: WorldPlanet,
+    settings: EconomySettings,
+    hissers: int = 0,
+    *,
+    limit: int | None = None,
+    colonist_tax: int = 0,
+    tax_rate: int = 100,
+) -> int:
+    """Tax rate for the natives of *planet* (0 if none or amorphous).
+
+    *colonist_tax* is the already chosen colonist rate: both taxes share
+    the planet's ``MaxPlanetaryIncome`` cap, so natives are only taxed when
+    they add income on top of the colonists (E8).
+    """
+    if planet.natives <= 0 or planet.species == 5:
+        return 0
+    margin = tax_margin(settings.tax_policy, planet.native_happiness)
+    base_delta = _native_delta(planet, 0)
+    target = _desired_tax(
+        planet.planet.Ntax,
+        base_delta,
+        0.85,
+        margin,
+        settings.max_tax_step,
+    )
+    target = _with_hissers(
+        target,
+        hissers,
+        happiness=planet.native_happiness,
+        base_delta=base_delta,
+        slope=0.85,
+    )
+    return _income_cap_tax(
+        target,
+        lambda tax: planet_tax_income(
+            planet,
+            colonist_tax,
+            tax,
+            tax_rate=tax_rate,
+        ),
+        limit,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Production
+# ---------------------------------------------------------------------------
+def production_targets(
+    planet: WorldPlanet, *, value: float, settings: EconomySettings
+) -> tuple[int, int, int]:
+    """Requested (factories, mines, defence posts) for one planet.
+
+    Structures are requested one category at a time: while factories are
+    below their cap the mine and defence requests stay at the current level,
+    so the host cannot spend the planet's resources in the wrong order.  A
+    colony without a base is the exception once it has its first 100
+    factories: mines come next (fuel/minerals) before factories above 100.
+    """
+    factory_cap = planet.factory_cap
+    mine_cap = planet.mine_cap
+    defense_cap = planet.defense_cap
+
+    factories = factory_cap
+    mines = planet.mines
+    defposts = planet.defposts
+
+    # Wave-2 bootstrap priority: the first 100 factories and 100 mines come
+    # before any further growth.  With 100 factories already running, the
+    # next supplies go to mines (fuel/minerals) instead of pushing factories
+    # to the population cap first.
+    bootstrap_factories = min(factory_cap, BOOTSTRAP_FACTORIES)
+    bootstrap_mines = min(mine_cap, BOOTSTRAP_MINES)
+    if (
+        not planet.has_base
+        and planet.factories >= bootstrap_factories
+        and planet.factories < factory_cap
+        and planet.mines < bootstrap_mines
+    ):
+        return planet.factories, bootstrap_mines, defposts
+
+    if planet.factories >= factory_cap:
+        mines = mine_cap
+        if planet.mines >= mine_cap:
+            if planet.has_base or value >= settings.defense_value_threshold:
+                defposts = defense_cap
+            else:
+                defposts = min(defense_cap, max(planet.defposts, 50))
+    return factories, mines, defposts
+
+
+#: Smallest hold that makes a hull useful for expansion (colonists/supplies).
+MIN_EXPANSION_CARGO = 20
+
+
+@dataclass(frozen=True)
+class FallbackHull:
+    """Cheapest useful hull a base can build while the alchemy ship waits."""
+
+    hull_id: int
+    cargo: int
+    name: str
+    price: int
+    reason: str
+
+
+def choose_fallback_hull(
+    hulls: Mapping[int, object],
+    allowed: Iterable[int],
+    *,
+    max_hull_tech: int,
+    max_cargo: int = 1000,
+    profile: hull_roles.HullProfile | None = None,
+    race: int = 0,
+) -> FallbackHull | None:
+    """Cheapest useful hull the base can assemble right now.
+
+    User rule: the alchemy imperative must never leave a base idle.  While
+    the alchemy hull is not affordable every turn builds the cheapest
+    expansion ship instead -- a freighter carries colonists and supplies to
+    the next colony and grows the economy that pays for the alchemy ship.
+    Only hulls at or below *max_hull_tech* are considered and nothing above
+    *max_cargo* hold.  An unarmed hull with a real hold always wins; an
+    armed hull is only the last resort when the race has nothing else.
+    The price (hull plus mineral elements) breaks the remaining ties.
+
+    With a *profile* the transport hulls of the logistics phase are tried
+    before the rest (still cheapest first among them), so a custom ship
+    list that lacks the usual freighter moves the fallback to its own
+    transport.  Without a usable profile the plain cheapest-useful rule
+    above is unchanged.  Returns ``None`` when nothing legal is available.
+    """
+    logistics_rank: dict[int, int] = {}
+    if profile is not None:
+        try:
+            choices = hull_roles.hulls_for_phase(
+                "logistics", profile=profile, race=race
+            )
+        except (hull_roles.HullProfileError, ValueError):
+            choices = []
+        for index, choice in enumerate(choices):
+            if choice.role_score("transport") > 0:
+                logistics_rank.setdefault(choice.hull_id, index)
+    best_key: tuple[int, int, int, int, int, int] | None = None
+    best: tuple[object, int, int, int] | None = None
+    for hull_id in allowed:
+        spec = hulls.get(hull_id)
+        if spec is None:
+            continue
+        if int(getattr(spec, "tech", 0) or 0) > max_hull_tech:
+            continue
+        cargo = int(getattr(spec, "cargo", 0) or 0)
+        if cargo > max_cargo:
+            continue
+        armed = 1 if (
+            getattr(spec, "weapon", 0)
+            or getattr(spec, "torp", 0)
+            or getattr(spec, "bays", 0)
+        ) else 0
+        price = (
+            int(getattr(spec, "cost", 0) or 0)
+            + int(getattr(spec, "ele_t", 0) or 0)
+            + int(getattr(spec, "ele_d", 0) or 0)
+            + int(getattr(spec, "ele_m", 0) or 0)
+        )
+        useful = 0 if cargo >= MIN_EXPANSION_CARGO else 1
+        key = (
+            armed,
+            useful,
+            logistics_rank.get(hull_id, len(logistics_rank) + 1),
+            price,
+            -cargo,
+            hull_id,
+        )
+        if best_key is None or key < best_key:
+            best_key = key
+            best = (spec, hull_id, cargo, price)
+    if best is None:
+        return None
+    spec, hull_id, cargo, price = best
+    name = str(getattr(spec, "name", f"hull {hull_id}"))
+    return FallbackHull(
+        hull_id=hull_id,
+        cargo=max(1, min(cargo, max_cargo)),
+        name=name,
+        price=price,
+        reason=(
+            "the alchemy ship is not affordable yet, so the base builds "
+            f"something instead of idling: {name} is the cheapest useful "
+            f"hull ({price} mc of hull and minerals, {cargo} kt hold) it "
+            f"can assemble at hull tech {max_hull_tech}"
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Starbases
+# ---------------------------------------------------------------------------
+def can_build_base(planet: WorldPlanet) -> bool:
+    """True when the planet can pay for a starbase right now."""
+    if planet.has_base or planet.credits < BASE_COST_CREDITS:
+        return False
+    return all(
+        planet.mined(mineral) >= amount
+        for mineral, amount in BASE_COST_MINERALS.items()
+    )
+
+
+def choose_base_sites(
+    world: World,
+    values: dict[int, float],
+    settings: EconomySettings,
+    *,
+    notes: list[str] | None = None,
+) -> set[int]:
+    """Planet ids that should build (or keep building) a starbase.
+
+    A queued base (``buildbase`` set in the RST) is always kept.  New bases
+    are only requested on planets that can already pay for one -- the host
+    charges the starbase to the planet's own credits and minerals -- and at
+    most ``max_new_bases`` are started in a turn.
+
+    A large empire credit surplus lowers the value bar
+    (:attr:`EconomySettings.surplus_base_credits`): when one base cannot
+    spend the income any more, a mid-value world that can pay is a better
+    sink than another turn of hoarding.  *notes* receives one line per
+    rejected would-be site naming the actual bottleneck (value, credits,
+    minerals), so the decision log explains why no second base was started.
+    """
+    sites: set[int] = set()
+    candidates: list[tuple[float, int]] = []
+    bases = sum(1 for planet in world.owned_planets if planet.has_base)
+    empire_credits = sum(planet.credits for planet in world.owned_planets)
+    min_value = settings.base_min_value
+    if (
+        empire_credits >= settings.surplus_base_credits
+        and bases < settings.surplus_base_target
+    ):
+        min_value = min(min_value, settings.surplus_base_min_value)
+    for planet in world.owned_planets:
+        if planet.has_base:
+            continue
+        if planet.planet.buildbase > 0:
+            sites.add(planet.id)
+            continue
+        if values[planet.id] < min_value:
+            if notes is not None and can_build_base(planet):
+                notes.append(
+                    f"planet #{planet.id}: value {values[planet.id]:.0f} "
+                    f"below the {min_value:.0f} bar "
+                    f"(empire credits {empire_credits})"
+                )
+            continue
+        if can_build_base(planet):
+            candidates.append((values[planet.id], planet.id))
+        elif notes is not None:
+            missing: list[str] = []
+            if planet.credits < BASE_COST_CREDITS:
+                missing.append(
+                    f"credits {planet.credits}/{BASE_COST_CREDITS}"
+                )
+            for mineral, amount in BASE_COST_MINERALS.items():
+                if planet.mined(mineral) < amount:
+                    missing.append(
+                        f"{mineral} {planet.mined(mineral)}/{amount}"
+                    )
+            notes.append(
+                f"planet #{planet.id}: cannot pay a base "
+                f"({', '.join(missing) or 'no reason'})"
+            )
+    candidates.sort(reverse=True)
+    for _, planet_id in candidates[: settings.max_new_bases]:
+        sites.add(planet_id)
+    return sites
+
+
+def plan_base(
+    base_planet: WorldPlanet,
+    value: float,
+    settings: EconomySettings,
+    alchemy: AlchemyGoal | None = None,
+) -> BasePlan:
+    """Defence and technology orders for one owned starbase.
+
+    ``alchemy`` is the hard imperative on its hub base: hull tech is the
+    tech order there until the alchemy hull exists (NOW-4).  The order is
+    paid from the surplus after the hub's factories and mines (see
+    :func:`_pay_for_builds`), so Merlin never freezes the hub economy.
+    Defence and secondary tech wait.
+    """
+    base = base_planet.base
+    assert base is not None
+    plan = BasePlan(base_id=base.baseID, planet_id=base_planet.id)
+
+    reserve = settings.base_reserve
+    credits = base_planet.credits
+
+    def note_tech_spend() -> None:
+        """Record what the surplus bought, so the reason names the sink."""
+        if not plan.tech:
+            return
+        spent = 0
+        for code, target in plan.tech.items():
+            current = int(getattr(base, _BASE_TECH.get(code, ""), 1) or 1)
+            spent += _tech_cost(current, target)
+        plan.reasons.append(
+            f"tech with the surplus: {spent} mc of {credits} mc at base "
+            f"#{base.baseID}, {max(0, credits - spent)} mc left"
+        )
+
+    if alchemy is not None:
+        plan.reasons.append("alchemy imperative")
+        _extend_unique(
+            plan.reason_refs, "expert:E2", "heuristic:alchemy-imperative"
+        )
+        # The imperative must not freeze the drive: a base stuck at Etech 1
+        # can only mount the starting drive, every hull order is deferred
+        # and the fleet never grows.  Buy the engine floor from the surplus
+        # first, then push hull tech toward the alchemy hull.
+        if base.Etech < settings.engine_tech_floor:
+            budget = credits - reserve - 1000
+            target = settings.engine_tech_floor
+            if _tech_cost(base.Etech, target) <= budget:
+                plan.tech[0x29] = target
+            elif _tech_cost(base.Etech, base.Etech + 1) <= budget:
+                plan.tech[0x29] = base.Etech + 1
+        if base.Htech < alchemy.hull_tech:
+            # PHost accepts any jump the base can pay for: go straight to
+            # the hull's tech instead of one level per turn.  _pay_for_builds
+            # drops it only when the planet truly cannot pay.
+            plan.tech[0x2A] = min(10, alchemy.hull_tech)
+        if plan.tech:
+            note_tech_spend()
+        return plan
+
+    # Base defence is expensive (10 mc + 1 D each); only raise it when the
+    # planet is rich enough to keep growing at the same time.
+    if credits > reserve + 500:
+        target = 50 if value < 1000 else 100
+        if base.defense < target:
+            plan.defense = target
+
+    # Hull tech first: it gates every hull in the list (and the Htech-10
+    # alchemy hull of the NOW-4 imperative), while engine/beam/torpedo
+    # components have legal low-tech stand-ins, so balanced cheapest-first
+    # growth left Htech behind for tens of turns (FIX-108).  PHost accepts a
+    # multi-level jump when the base can pay, so Htech goes as far as the
+    # surplus covers instead of one level per turn.  Structures are paid
+    # before tech in ``_pay_for_builds``, so this only spends the surplus.
+    if credits > reserve + 3000:
+        # Engine floor first: expansion and logistics hulls built below it
+        # can only mount the starting drive, which makes them useless (user
+        # rule).  The alchemy imperative returned above, so the hub keeps
+        # its hull-tech priority.
+        if base.Etech < settings.engine_tech_floor:
+            budget = credits - reserve - 1000
+            target = settings.engine_tech_floor
+            if _tech_cost(base.Etech, target) <= budget:
+                plan.tech[0x29] = target
+            elif _tech_cost(base.Etech, base.Etech + 1) <= budget:
+                plan.tech[0x29] = base.Etech + 1
+            if plan.tech:
+                note_tech_spend()
+                return plan
+        if base.Htech < 10:
+            code, level = 0x2A, base.Htech
+            surplus = credits - reserve - 1000
+            target = level
+            for candidate in range(10, level, -1):
+                if _tech_cost(level, candidate) <= surplus:
+                    target = candidate
+                    break
+            if target > level:
+                plan.tech[code] = target
+            note_tech_spend()
+            return plan
+        levels = [
+            (0x2B, base.Wtech),  # weapons
+            (0x36, base.Ttech),  # torpedoes
+            (0x29, base.Etech),  # engines
+        ]
+        levels = [(code, level) for code, level in levels if level < 10]
+        if levels:
+            code, level = min(levels, key=lambda item: item[1])
+            budget = credits - reserve - 1000
+            target = level
+            # A hoarding base buys the whole next block, not one level per
+            # turn: PHost accepts a multi-level jump and the surplus is
+            # otherwise dead weight (credit-hoard-single-base).
+            for candidate in range(10, level, -1):
+                if _tech_cost(level, candidate) <= budget:
+                    target = candidate
+                    break
+            if target > level:
+                plan.tech[code] = target
+    if plan.tech:
+        note_tech_spend()
+    elif (
+        credits > reserve + 10_000
+        and base.defense >= 100
+        and all(
+            int(getattr(base, attr, 10) or 10) >= 10
+            for attr in ("Htech", "Wtech", "Ttech", "Etech")
+        )
+    ):
+        plan.reasons.append(
+            f"{credits} mc surplus at base #{base.baseID}: tech and defence "
+            "are maxed and one base builds one hull per turn -- a second "
+            "base is the only remaining sink"
+        )
+    return plan
+
+
+def _affordable(
+    count: int, budget_a: int, budget_b: int, cost_a: int, cost_b: int
+) -> tuple[int, int, int]:
+    """Build as many units as both budgets allow.
+
+    Returns ``(built, budget_a_left, budget_b_left)``.
+    """
+    if count <= 0:
+        return 0, budget_a, budget_b
+    if cost_a:
+        count = min(count, budget_a // cost_a)
+    if cost_b:
+        count = min(count, budget_b // cost_b)
+    count = max(0, count)
+    return count, budget_a - count * cost_a, budget_b - count * cost_b
+
+
+#: Base tech code -> attribute of the starbase's current level.
+_BASE_TECH = {0x29: "Etech", 0x2A: "Htech", 0x2B: "Wtech", 0x36: "Ttech"}
+
+
+def _tech_cost(old: int, new: int) -> int:
+    """Credits PHost charges for a tech jump (BaseTechCost = 100).
+
+    PHost documents ``BaseTechCost`` as "upgrading from tech level N to
+    N+1 costs N * BaseTechCost megacredits" (config.html, Starbases), so
+    a jump from *old* to *new* costs the sum of the levels actually
+    raised: ``100 * ((new-1)*new - (old-1)*old) / 2``.  1 -> 10 costs
+    4500 credits; the previous ``new(new+1)`` form overcharged by 100 per
+    level and made PHost report the difference as vanished credits.
+    """
+    if new <= old:
+        return 0
+    return 100 * ((new - 1) * new - (old - 1) * old) // 2
+
+
+def _pay_tech(base_plan: BasePlan, credits: int, base=None) -> int:
+    """Charge the requested tech levels, dropping those that cannot pay."""
+    for code in list(base_plan.tech):
+        level = base_plan.tech[code]
+        current = 1
+        if base is not None:
+            current = int(getattr(base, _BASE_TECH.get(code, ""), 1) or 1)
+        cost = _tech_cost(current, level)
+        if credits >= cost:
+            credits -= cost
+        else:
+            del base_plan.tech[code]
+    return credits
+
+
+def _pay_for_builds(
+    planet: WorldPlanet,
+    plan: PlanetPlan,
+    base_plan: BasePlan | None,
+    *,
+    tech_first: bool = False,
+) -> None:
+    """Cap requested builds by the planet's stores and record the cargo.
+
+    PHost charges construction from the planet's supplies, credits and
+    minerals.  The TRN has to carry the reduced cargo values: a build that
+    is not paid for is "materialized", which flags the whole turn RED and
+    makes the host ignore it.
+    """
+    supplies = planet.supplies
+    credits = planet.credits
+    tritanium = planet.mined("T")
+    duranium = planet.mined("D")
+    molybdenum = planet.mined("M")
+
+    if tech_first and base_plan is not None:
+        credits = _pay_tech(base_plan, credits, planet.base)
+
+    # Planetary structures, in the same priority order as the targets.
+    built, supplies, credits = _affordable(
+        plan.factories - planet.factories, supplies, credits, *FACTORY_COST
+    )
+    plan.factories = planet.factories + built
+
+    built, supplies, credits = _affordable(
+        plan.mines - planet.mines, supplies, credits, *MINE_COST
+    )
+    plan.mines = planet.mines + built
+
+    built, supplies, credits = _affordable(
+        plan.defposts - planet.defposts, supplies, credits, *DEFENSE_COST
+    )
+    plan.defposts = planet.defposts + built
+
+    base = planet.base
+    if base_plan is not None and base is not None:
+        if base_plan.defense is not None:
+            built, credits, duranium = _affordable(
+                base_plan.defense - base.defense,
+                credits,
+                duranium,
+                *BASE_DEFENSE_COST,
+            )
+            base_plan.defense = base.defense + built if built else None
+
+        if not tech_first:
+            credits = _pay_tech(base_plan, credits, planet.base)
+
+    if plan.build_base:
+        if (
+            credits >= BASE_COST_CREDITS
+            and tritanium >= BASE_COST_MINERALS["T"]
+            and duranium >= BASE_COST_MINERALS["D"]
+            and molybdenum >= BASE_COST_MINERALS["M"]
+        ):
+            credits -= BASE_COST_CREDITS
+            tritanium -= BASE_COST_MINERALS["T"]
+            duranium -= BASE_COST_MINERALS["D"]
+            molybdenum -= BASE_COST_MINERALS["M"]
+        else:
+            # Never cancel a base silently: the planet was chosen as a site,
+            # then the structures/tech above spent what the base needed.
+            # Name every missing input so the decision log explains it.
+            plan.build_base = False
+            missing: list[str] = []
+            if credits < BASE_COST_CREDITS:
+                missing.append(
+                    f"credits {credits}/{BASE_COST_CREDITS}"
+                )
+            for mineral, amount in BASE_COST_MINERALS.items():
+                stock = {"T": tritanium, "D": duranium, "M": molybdenum}[
+                    mineral
+                ]
+                if stock < amount:
+                    missing.append(f"{mineral} {stock}/{amount}")
+            plan.reasons.append(
+                "base cancelled after production spending: "
+                + (", ".join(missing) or "no reason")
+                + " (factories/mines/defence/tech were paid first)"
+            )
+
+    # Only write cargo commands for values the builds actually changed.
+    if supplies != planet.supplies:
+        plan.cargo[CARGO_SUPPLIES] = supplies
+    if credits != planet.credits:
+        plan.cargo[CARGO_CREDITS] = credits
+    if tritanium != planet.mined("T"):
+        plan.cargo[CARGO_T] = tritanium
+    if duranium != planet.mined("D"):
+        plan.cargo[CARGO_D] = duranium
+    if molybdenum != planet.mined("M"):
+        plan.cargo[CARGO_M] = molybdenum
+
+
+# ---------------------------------------------------------------------------
+# Logistics
+# ---------------------------------------------------------------------------
+def build_cargo_plan(
+    world: World, settings: EconomySettings
+) -> tuple[list[Cargo], list[Cargo]]:
+    """Supply and demand lists for freighter logistics.
+
+    Supply is what a planet can give away without hurting itself; demand is
+    what it lacks.  The lists are the interface a future freighter router
+    (or the simple unload rule in :func:`plan_ships`) can consume.
+    """
+    supply: list[Cargo] = []
+    demand: list[Cargo] = []
+    for planet in world.owned_planets:
+        available = Cargo(
+            planet_id=planet.id,
+            tritanium=max(0, planet.mined("T") - settings.mineral_reserve),
+            duranium=max(0, planet.mined("D") - settings.mineral_reserve),
+            molybdenum=max(0, planet.mined("M") - settings.mineral_reserve),
+            supplies=max(0, planet.supplies - settings.supply_reserve),
+            credits=max(0, planet.credits - settings.credit_reserve),
+        )
+        if not available.empty:
+            supply.append(available)
+
+        needed = Cargo(
+            planet_id=planet.id,
+            tritanium=max(0, settings.mineral_reserve - planet.mined("T")),
+            duranium=max(0, settings.mineral_reserve - planet.mined("D")),
+            molybdenum=max(0, settings.mineral_reserve - planet.mined("M")),
+            supplies=max(0, settings.supply_reserve - planet.supplies),
+            colonists=min(1000, planet.colonist_room),
+            # A base pays its builds from the credits on its own planet.
+            # When they sit somewhere else they are dead weight, so the base
+            # asks for them and a freighter has a real 0x1F load to run.
+            credits=(
+                max(
+                    0,
+                    settings.credit_reserve
+                    + BASE_COST_CREDITS
+                    - planet.credits,
+                )
+                if planet.has_base
+                else 0
+            ),
+        )
+        if not needed.empty:
+            demand.append(needed)
+    return supply, demand
+
+
+def plan_ships(world: World) -> list[ShipPlan]:
+    """Generate safe cargo transfers for ships in orbit of known planets.
+
+    The RST only knows a planet's coordinates when it is a scanned target,
+    so on most turns this returns nothing.  When a position is known and a
+    freighter is there, its minerals, colonists and supplies are unloaded
+    onto the planet (fuel is kept) and the ship is told to hold position.
+    """
+    plans: list[ShipPlan] = []
+    for ship in world.owned_ships:
+        if not ship.has_cargo:
+            continue
+        planet = world.planet_at(ship.position)
+        if planet is None:
+            continue
+        unload = {key: value for key, value in ship.cargo.items() if value > 0}
+        if not unload:
+            continue
+        plans.append(
+            ShipPlan(ship_id=ship.id, unload_planet=planet.id, unload=unload)
+        )
+    return plans
+
+
+# ---------------------------------------------------------------------------
+# Colonisation
+# ---------------------------------------------------------------------------
+def choose_colony_targets(
+    world: World, settings: EconomySettings
+) -> list[ColonyTarget]:
+    """Rank unowned planets the RST knows about.
+
+    A planet is only considered when its climate can support a real colony
+    and its natives would not eat the settlers.  Distance lowers the score
+    when a position is known, but never disqualifies a good world.
+    """
+    targets: list[ColonyTarget] = []
+    for planet in world.planets.values():
+        if planet.is_owned:
+            continue
+        if planet.species == 5:
+            continue
+        limit = planet.colonist_capacity
+        if limit < settings.colony_min_climate:
+            continue
+        value = planet_value(planet)
+        score = value + limit / 10000.0
+        distance: float | None = None
+        position = planet.position or world.map.planet_position(planet.id)
+        if position is not None:
+            distance = world.nearest_own_ship_distance(position)
+            if distance is not None:
+                score -= distance / 100.0
+        targets.append(
+            ColonyTarget(
+                planet_id=planet.id,
+                score=score,
+                value=value,
+                climate_limit=limit,
+                distance=distance,
+            )
+        )
+    targets.sort(key=lambda t: (-t.score, t.planet_id))
+    return targets[: settings.colony_targets]
+
+
+# ---------------------------------------------------------------------------
+# Full plan
+# ---------------------------------------------------------------------------
+def plan_economy(
+    world: World,
+    settings: EconomySettings | None = None,
+    alchemy: AlchemyGoal | None = None,
+) -> EconomyPlan:
+    """Build the complete economic plan for *world*.
+
+    ``alchemy`` (from ``military.alchemy_goal``) marks the hub base as the
+    imperative site: hull tech is the base's tech order, paid from the
+    surplus after the structures.  The hub's factories and mines still grow
+    normally -- a frozen hub produced no supplies or credits and Merlin
+    stayed unaffordable for ten turns (user rule).
+    """
+    settings = settings or EconomySettings()
+    income_limit = world_income_limit(world)
+    values = {planet.id: planet_value(planet) for planet in world.owned_planets}
+    base_notes: list[str] = []
+    base_sites = choose_base_sites(
+        world, values, settings, notes=base_notes
+    )
+    alchemy_hub = (
+        alchemy.hub_planet_id
+        if alchemy is not None and not alchemy.past_deadline
+        else None
+    )
+
+    planet_plans: list[PlanetPlan] = []
+    base_plans: list[BasePlan] = []
+    for planet in world.owned_planets:
+        value = values[planet.id]
+        imperative = alchemy if planet.id == alchemy_hub else None
+        # The imperative hub grows like every other planet: freezing its
+        # factories and mines starved the hub of supplies and credits and
+        # Merlin stayed unaffordable for ten turns (user rule: Merlin must
+        # not freeze the hub economy).  The base tech order is still paid
+        # from the surplus after the structures (see _pay_for_builds).
+        factories, mines, defposts = production_targets(
+            planet, value=value, settings=settings
+        )
+        hissers = hisser_count(world, planet)
+        colonist_tax = choose_colonist_tax(
+            planet, settings, hissers, limit=income_limit
+        )
+        native_tax = choose_native_tax(
+            planet,
+            settings,
+            hissers,
+            limit=income_limit,
+            colonist_tax=colonist_tax,
+        )
+        plan = PlanetPlan(
+            planet_id=planet.id,
+            factories=factories,
+            mines=mines,
+            defposts=defposts,
+            colonist_tax=colonist_tax,
+            native_tax=native_tax,
+            build_base=planet.id in base_sites,
+            friendly_code=(
+                planet.planet.fcode
+                if settings.keep_friendly_code and planet.planet.fcode
+                else None
+            ),
+            value=value,
+        )
+        base_plan = (
+            plan_base(planet, value, settings, imperative)
+            if planet.has_base
+            else None
+        )
+        _pay_for_builds(
+            planet,
+            plan,
+            base_plan,
+        )
+
+        if plan.factories > planet.factories:
+            plan.reasons.append("factories")
+            _extend_unique(
+                plan.reason_refs, "expert:E0", "heuristic:factory-first"
+            )
+        if plan.mines > planet.mines:
+            plan.reasons.append("mines")
+            _extend_unique(plan.reason_refs, "heuristic:mine-second")
+        if plan.defposts > planet.defposts:
+            plan.reasons.append("defense")
+            _extend_unique(plan.reason_refs, "heuristic:defense-value")
+        if plan.build_base:
+            plan.reasons.append("base")
+            _extend_unique(
+                plan.reason_refs, "expert:E2", "heuristic:base-site"
+            )
+        if planet.colonists >= 50:
+            _extend_unique(
+                plan.reason_refs, "mech:chappy", "heuristic:tax-policy"
+            )
+        if planet.natives >= 100 and planet.species != 5:
+            _extend_unique(
+                plan.reason_refs, "mech:nhappy", "heuristic:native-tax"
+            )
+        if hissers:
+            _extend_unique(plan.reason_refs, "expert:E6", "mech:hiss")
+        if plan.cargo:
+            _extend_unique(plan.reason_refs, "mech:build-cost")
+        if base_plan is not None:
+            if base_plan.defense is not None:
+                base_plan.reasons.append("base defense")
+                _extend_unique(
+                    base_plan.reason_refs, "heuristic:base-defense"
+                )
+            if base_plan.tech:
+                base_plan.reasons.append("base tech")
+                _extend_unique(
+                    base_plan.reason_refs, "heuristic:cheapest-tech"
+                )
+        planet_plans.append(plan)
+        if base_plan is not None:
+            base_plans.append(base_plan)
+
+    if base_notes and not base_sites and planet_plans:
+        # No second base was started: say why on the planet that holds the
+        # surplus, so a hoarding turn is auditable instead of silent.
+        richest = max(world.owned_planets, key=lambda planet: planet.credits)
+        holder = next(
+            (plan for plan in planet_plans if plan.planet_id == richest.id),
+            None,
+        )
+        if holder is not None:
+            holder.reasons.append(
+                f"keeps {richest.credits} mc at one base: "
+                + "; ".join(base_notes[:2])
+            )
+    supply, demand = build_cargo_plan(world, settings)
+    if alchemy_hub is not None:
+        # The imperative hub is saving for the alchemy hull: it must not
+        # export credits/supplies/minerals to the colonies (the logistics
+        # route drained the exact stock Merlin needed, seed 403 race 3).
+        supply = [cargo for cargo in supply if cargo.planet_id != alchemy_hub]
+    colony_targets = choose_colony_targets(world, settings)
+    economy = EconomyPlan(
+        planets=planet_plans,
+        bases=base_plans,
+        supply=supply,
+        demand=demand,
+        colony_targets=colony_targets,
+        max_planetary_income=income_limit,
+        tax_policy=settings.tax_policy,
+        mineral_reserve=settings.mineral_reserve,
+    )
+    economy.ships = plan_ships(world)
+    if colony_targets:
+        # A loaded colony ship is needed on board for colonisation; the
+        # military planner sends it to a target instead of unloading the
+        # colonists at home.
+        for ship_plan in economy.ships:
+            ship = world.ships.get(ship_plan.ship_id)
+            if ship is not None and ship.ship.col > 0:
+                ship_plan.unload.pop("Col", None)
+        economy.ships = [plan for plan in economy.ships if plan.unload]
+    return economy
+
+
+__all__ = [
+    "AlchemyGoal",
+    "BASE_COST_CREDITS",
+    "BASE_COST_MINERALS",
+    "BASE_DEFENSE_COST",
+    "BasePlan",
+    "CARGO_CREDITS",
+    "CARGO_D",
+    "CARGO_M",
+    "CARGO_SUPPLIES",
+    "CARGO_T",
+    "Cargo",
+    "ColonyTarget",
+    "DEFAULT_MAX_PLANETARY_INCOME",
+    "DEFENSE_COST",
+    "EconomyPlan",
+    "EconomySettings",
+    "FACTORY_COST",
+    "FallbackHull",
+    "FUEL_SHORTAGE_DRY_SHARE",
+    "FUEL_SHORTAGE_MIN_DRY",
+    "FUEL_SHORTAGE_MIN_SHIPS",
+    "HISS_EFFECT_RATE",
+    "HISS_MISSION",
+    "MIN_EXPANSION_CARGO",
+    "MIN_TAXABLE_COLONIST_CLANS",
+    "MINE_COST",
+    "PCONFIG_NAME",
+    "PlanetPlan",
+    "ShipPlan",
+    "build_cargo_plan",
+    "can_build_base",
+    "choose_base_sites",
+    "choose_colonist_tax",
+    "choose_colony_targets",
+    "choose_fallback_hull",
+    "choose_native_tax",
+    "colonist_tax_income",
+    "fleet_fuel_scarce",
+    "fleet_fuel_state",
+    "hisser_capacity",
+    "hisser_count",
+    "hisser_gain",
+    "max_planetary_income",
+    "native_tax_income",
+    "plan_base",
+    "plan_economy",
+    "plan_ships",
+    "planet_tax_income",
+    "planet_value",
+    "production_targets",
+    "read_max_planetary_income",
+    "tax_margin",
+    "world_income_limit",
+]

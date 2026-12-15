@@ -1,0 +1,156 @@
+# Передача дел: VGA Planets Host 0.1 / бот / арена
+
+**Дата:** 2026-12-15  
+**Версия проекта:** **0.1** (новая нумерация с 0.1; семантика — `VERSIONING.md`;
+прежняя история 2.0 — `Archive.md`/`audit.md`)  
+**Состояние:** пре-релиз нового workflow обучения бота. Все тесты ядра зелёные;
+последний кандидат `candidate-v6` — рабочий прорыв (MP в пределах шума, dry/parked/
+fuel_delivered сильно лучше), но формально §7.4 ещё не все критерии закрыты.
+
+> **Приоритет №1 (высокий):** подготовить и запушить релиз `0.1.0` на GitHub
+> по чек-листу `arena/analysis/GITHUB-RELEASE.md`.  
+> **Следующий релиз:** `0.2.0` — интеграция JEV (`arena/analysis/JEV-PLAN.md`,
+> `VERSIONING.md`). До пуша `0.1.0` не начинать `cycle-05` и пилот JEV без
+> отдельного решения; текущие файлы должны позволять продолжить с нуля.
+
+## 1. Что сделано (2026-12-15)
+
+### Новый измерительный и управляющий workflow бота
+- **TaskLedger / ShipIntent**: `vgap_bot/task_ledger.py` + `Decision.task`
+  (`decisions.py`), проводка в `military.py` и `player.py`.
+  - Режимы: `off` (default) / `shadow` / `enforce`; env `VGAP_INTENT_MODE`,
+    CLI `python -m vgap_bot play ... --intent-mode ...` (`bots/INTENT-MODES.md`).
+  - `off`/`shadow` не меняют команды; `enforce` включает узкий набор правил
+    (I1 dedupe/owner-priority, I2 identity, pair-detection/atomic, mutation/
+    downgrade accept; I3/I4/I6 — телеметрия/report-only по итогам v5).
+  - `task_record` содержит mission/target/waypoint/pair_role/pair_strikes/
+    pending_split/pair_grace/last_pair_event/deadline/fuel_budget.
+- **Plan B (топливная логика, core, работает во всех режимах):**
+  - `planet_can_refuel(waive_reserve=True)` для танкеров/one-way;
+  - `_tanker_delivery_plan` при отсутствии home-источника уходит в one-way
+    вместо отказа (tanker «топливный утёс» побеждён);
+  - `_resolve_stall` — только загрузки на своей планете-источнике;
+  - `_enforce_fuel_budget` — report-only; `_finalize_tasks` не продлевает
+    deadline; garrison hold — только конечный deadline на своей планете;
+  - pair continuity/стабильный `pair_id` (`P{min}-{max}`, tow `P0-{min}-{max}`);
+  - `_balanced_fuel_halves` в `_merge_planet_cargo` различает ship-to-ship
+    пару и планетную загрузку (0x19/0x0B), защита от materialized.
+- **Инструменты измерения (готовы, версии/тесты):**
+  - `bots/tools/pattern_probes.py` — 30 проб по архивам; реестр
+    `arena/analysis/patterns.json`; контракт `arena/analysis/MEASUREMENT.md`.
+  - `bots/arena/run_panel.py` — фиксированная панель baseline/candidate
+    (self-play 11 рас, 50 ходов, `--no-vpa-replay`, защита от смешивания версий).
+  - `bots/tools/bot_replay.py` — детерминированный replay/diff/golden;
+    `bots/REPLAY.md`, `arena/golden/README.md`; golden
+    `arena/golden/s6004-r9-t43-50` обновлён под Plan B (T7, 2026-12-15).
+  - `bot_version` (sha256 дерева `vgap_bot/`) пишется в `match.json`;
+    `intent_mode` в `panel.json`/`match.json` пока не пишется (пробел инструментов).
+- **Проектная документация:** `arena/analysis/TASK-LEDGER-SPEC.md` (ТЗ
+  инкремента), `CANDIDATE-REPORT*.md` (v1–v6), `GITHUB-RELEASE.md`,
+  `JEV-PLAN.md`, `VERSIONING.md`.
+
+### Арена / панели
+- Серия `cycle-10x50` (`arena/analysis/cycle-10x50/TRACKER.md`): сделаны 4/10
+  (старый цикл до TaskLedger); серия приостановлена для подготовки workflow.
+- Baseline-панель: `arena/analysis/panels/baseline/` (old code, seeds 6001–6003,
+  MP 16515, bot_version `4d9f422c…`).
+- Панели v1–v5: провалены (host RED/materialized → исправлены; v5 — 0 host
+  ошибок, MP −4.19%, но dry/fuel cliff).
+- **Панель v6:** `arena/analysis/panels/candidate-v6/`, отчёт
+  `arena/analysis/panels/CANDIDATE-REPORT-v6.md`.
+  - bot_version `ad7424e59abc…`; `VGAP_INTENT_MODE=enforce`;
+  - **host:** 0 Red Alert / Turn ignored / materialized / vanished / Yellow;
+  - **MP:** 16515 → 16455 (**−0.36%**): 6001 +365, 6002 −393, 6003 −32;
+  - dry_fleet 24.2→17.6%, deep_parked 53→13.3, fuel_delivered 11081→26504 kt,
+    write_off 1881→99, useful_mission 59.8→70.4, combat ships +29%;
+  - пары: 568→1348, доставлено 382→931 (69%);
+  - хуже: handoff_to_hold 3.1→10.8, zero_speed_with_fuel +0.7 п.п.,
+    churn 26.57 (>25), tanker_idle_overlap 54.6 (definition/fallback),
+    пара P281-492 (1 split), раса 6 −297 при base SD 140;
+  - **вердикт:** формально §7.4 не все критерии (pair_split=1, churn, tanker_idle,
+    целевые пробы, R6), но по существу — рабочий прорыв; **принято с оговорками
+    как рабочий baseline** (решение пользователя 2026-12-15).
+
+### Тесты
+- Полный набор перед v6: **1714 OK, 6 skipped** (~25 с).
+- После обновления версии 0.1 на 2026-12-15: перепроверить `tests.test_web`
+  и полный suite (ожидается то же число, version=0.1).
+- Старый тест `test_delivery_without_a_known_return_source_is_refused` заменён
+  на `..._goes_one_way` (осознанное Plan B изменение).
+
+## 2. Где что лежит
+
+| Путь | Что это |
+|---|---|
+| `vgap_bot/` | бот: `military.py`, `economy.py`, `expansion.py`, `player.py`, `task_ledger.py`, `decisions.py`, `strategy.py`, … |
+| `vgap_host/`, `web/` | хост PHost, FastAPI + Svelte панель; версия 0.1 |
+| `bots/arena/run_panel.py`, `run_series.py`, `run_match.py` | панель/серия/матч |
+| `bots/tools/pattern_probes.py`, `bot_replay.py`, `rule_extract.py`, … | пробы, replay, исследование VPA DB |
+| `arena/analysis/TASK-LEDGER-SPEC.md` | ТЗ TaskLedger/гейта и приёмки §7.4 |
+| `arena/analysis/MEASUREMENT.md`, `patterns.json` | контракт проб и реестр паттернов |
+| `arena/analysis/panels/` | baseline + candidate v1–v6 + отчёты |
+| `arena/golden/` | golden-сценарий replay (обновлён под Plan B) |
+| `arena/matches/`, `arena/analysis/panels/*/matches/` | архивы (в git НЕ коммитить) |
+| `arena/analysis/HANDOFF.md`, `GITHUB-RELEASE.md`, `JEV-PLAN.md`, `VERSIONING.md` | контекст, релиз, JEV, версионность |
+| `bots/STRATEGY-EARLY-GAME.md` | экспертные правила пользователя (стратегия) |
+| `specs/phost-docs/` | формулы PHost 4.1h — источник истины |
+| `.opencode/resilience/` | личная телеметрия/сессии OpenCode — в git НЕ коммитить |
+| `VPA/` | локальный VPA-Linux; проприетарные файлы в git НЕ коммитить |
+
+## 3. Проверка и команды
+
+```bash
+# полный набор тестов
+PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -q
+
+# пробы по архиву
+PYTHONPATH=. .venv/bin/python -m bots.tools.pattern_probes arena/matches/<id> --json
+
+# replay golden / сравнение
+PYTHONPATH=. .venv/bin/python -m bots.tools.bot_replay --check arena/golden/s6004-r9-t43-50
+
+# панель (новая out-директория; режим enforce через env!)
+VGAP_INTENT_MODE=enforce PYTHONPATH=. .venv/bin/python -m bots.arena.run_panel \
+  --seeds 6001,6002,6003 --turns 50 --label candidate-v7 \
+  --out arena/analysis/panels/candidate-v7 \
+  --baseline arena/analysis/panels/baseline
+
+# веб-сборка
+(cd web/frontend && npm run build)
+```
+
+## 4. Правила и грабли (не забыть)
+
+- Архивы immutable: VPA запускать только на RAM-копии; VPA не принимает путь
+  длиннее 66 символов и молча выходит с 0.
+- `0x09` между кораблями одного игрока PHost отвергает; передача топлива —
+  два согласованных абсолютных `0x0B` + корректный `0x19` (поверхность после
+  загрузки; иначе materialized/vanished и Red Alert).
+- Цена теха: переход `N -> N+1` = `N * BaseTechCost`.
+- Бот вызывается отдельным процессом каждый ход: не править `vgap_bot/` во
+  время матча; один агент на файл; не запускать матч во время правок.
+- `off` и `shadow` не должны менять команды; `enforce` проверять на панели
+  и сырых host-логах (warnings в `match.json` неполные — смотреть host-turn*.log).
+- `intent_mode` не пишется в `panel.json`; enforce подтверждать по `task`-полям
+  в decisions и host-логам.
+- Для весов/правил: финальный арбитр — PHost-панель и пробы, не LLM/JEV.
+- Не коммитить проприетарные файлы VPA (`PLANETS.EXE`, `RESOURCE.PLN`,
+  `REG.KEY`, `VPH35.DLL` и т.п.), ключи, архивы матчей, `.opencode`, `.venv`,
+  `games/`, `clients/`, `shiplists/`, `backups/`, логи.
+
+## 5. Что делать дальше (порядок)
+
+1. **GitHub-релиз `0.1.0`:** выполнить чек-лист `GITHUB-RELEASE.md`
+   (версия 0.1 уже выставлена; обновить `.gitignore`, git init/commit,
+   проверить свежий клон, подготовить контекст/доки, после включения GitHub
+   — remote + push + тег `v0.1.0`). Не пушить личные/проприетарные данные.
+2. **После пуша (релиз `0.2.0`):** пилот/интеграция JEV по
+   `arena/analysis/JEV-PLAN.md` — offline-судья/дистилляция правил из топ-баз,
+   суррогат для подбора весов, финальная проверка на панели.
+3. **Потом** возобновить арену: `cycle-05` (seed 6005) и остальные точки
+   серии, либо новый цикл на v6-коде; обновить baseline-панель на новой
+   версии перед сравнением.
+4. **Backlog v7/economy:** шахты на топливных колониях и гейт
+   `fleet_fuel_scarce` (считать только сухие боевые корпуса? обсудить),
+   pair P281-492, handoff_to_hold, churn 26.57, раса 6, `intent_mode` в
+   metadata, актуализация `STATUS.md`/`TRACKER.md` под новый цикл.

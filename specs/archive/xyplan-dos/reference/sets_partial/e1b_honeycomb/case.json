@@ -1,0 +1,54 @@
+{
+  "case": "e1b_honeycomb",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_but_matching_MAP_base_DAT_HOMES_screenshot",
+  "settings": {
+    "universe_type_index": 10,
+    "universe_type_value_in_MAP": 512,
+    "type_name": "Honeycomb",
+    "ring_size_ly": 800,
+    "players": 11,
+    "saved_w14": 1,
+    "saved_w15": 1,
+    "w14_meaning": "candidate Adjust checksum; interpretation not independently verified",
+    "w15_meaning": "candidate Mix up the numbers; interpretation not independently verified",
+    "adjust_checksum": "not_independently_verified; saved w14=1",
+    "mix_up_the_numbers": "not_independently_verified; saved w15=1",
+    "viewer_flags": "not_reconfirmed_per_case",
+    "advanced_options": {
+      "status": "matching viewer screenshot captured; GUI/Advanced values not re-read; type-specific trailer not decoded",
+      "documented_defaults": {"honeycomb_segment_length_ly":180,"honeycomb_pitch_degree":10,"minimal_distance_ly":100},
+      "note": "Do not treat documented defaults as proof of current saved Advanced settings."
+    }
+  },
+  "artifacts": {
+    "raw_map_oversized": "e1b.raw.map",
+    "raw_map_size": 6345,
+    "map": null,
+    "map_valid_base_2032_verified": true,
+    "screenshot": "viewer.png",
+    "screenshot_status": "captured matching generated viewer; content not inspected by this model",
+    "xyplan_dat": "xyplan.dat",
+    "xyplan_dat_status": "3000 B; all 500 X/Y records ordered-match raw .MAP base; owner=0; matching HOMES.LST + screenshot + saved case",
+    "homes_lst": "homes.lst",
+    "homes_lst_status": "11 decimal 1-based CRLF lines; match raw .MAP header homes +1",
+    "bmp": null
+  },
+  "map_header_words": [512,800,11,88,235,201,401,316,160,165,374,443,274,45,1,1],
+  "map_base_size": 2032,
+  "header_len": 32,
+  "points_end": 2032,
+  "trailer_len": null,
+  "trailer_len_note": "raw .MAP file has 4313 trailing bytes in this non-clean save; actual type-specific trailer length/fields not proven",
+  "trailer_prefix_raw_hex_16": "b4 00 0a 00 90 01 7b 00 00 00 00 00 00 40 9f 40",
+  "homes_1based": [89,236,202,402,317,161,166,375,444,275,46],
+  "geometry": {"n":500,"sumX":998681,"sumY":1002633,"minX":1054,"maxX":2953,"minY":1070,"maxY":2954,"cx":1997.4,"cy":2005.3,"sumX_exact":998681,"sumY_exact":1002633,"cx_exact":1997.362,"cy_exact":2005.266,"coordinates_in_0_3000":true},
+  "verified_matches": {
+    "xyplan_dat_ordered_500_coordinates": true,
+    "xyplan_dat_multiset_500_coordinates": true,
+    "homes_lst_matches_MAP_header_plus_1": true,
+    "screenshot_file_exists": true,
+    "screenshot_same_generated_case": true
+  },
+  "missing": ["clean original .MAP with exact type-specific trailer length","decoded type-specific trailer fields","BMP exported by XYPlan for this case","explicit GUI Advanced options + flags check","readable inspection of viewer screenshot panel by this model"]
+}

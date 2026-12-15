@@ -1,0 +1,228 @@
+#============================================================================
+# PHOST CONFIGURATION FILE (Alternative Combat / PLIST)
+#=================================
+# THINK CAREFULLY BEFORE CHANGING THE BATTLE PARAMETERS!!!!
+#
+
+#
+#  GENERAL OPTIONS
+#  ---------------
+
+  AllowRegisteredFunctions   = Yes
+  ScoringMethod              = Compatible
+  DisablePasswords           = No
+
+  CPEnableBigTargets         = Yes
+  AllowMoreThan50Targets     = No,No,No,No,No,No,No,No,No,No,No
+
+  CPEnableLanguage           = Yes
+  Language                   = English,English,English,English,English,English,English,English,English,English,English,English
+  # First element of Language is the host's choice of language
+
+  CPEnableRaceName           = No
+
+  RecycleRate                = 75
+  ScanRange                  = 200
+  SensorRange                = 200
+  AllowNewNatives            = Yes
+
+  AllowAlchemy               = Yes
+  AllowScienceMissions       = Yes
+  TerraformRate              = 2
+
+  CPEnableMessage            = Yes
+  AllowPlayerMessages        = Yes
+  DeleteOldMessages          = Yes
+  CPEnableRumor              = Yes
+
+  CPEnableAllies             = Yes
+  DelayAllianceCommands      = No
+
+  CPEnableGive               = Yes
+
+
+#  MOVEMENT
+#  --------
+
+  AllowGravityWells          = Yes
+  GravityWellRange           = 3
+
+  AllowHyperWarps            = Yes
+
+  AllowNoFuelMovement        = No
+  UseAccurateFuelModel       = No
+
+  AllowOneEngineTowing       = No
+  TowedShipsBreakFree        = Yes
+
+
+#  RACIAL ABILITIES
+#  ----------------
+
+  AllowFedCombatBonus        = Yes
+  AllowSuperRefit            = Yes
+
+  AllowHiss                  = Yes
+  HissEffectRate             = 5
+
+  RobFailureOdds             = 5
+
+  BorgAssimilationRate       = 100
+
+  AllowWebMines              = Yes
+  CrystalsPreferDeserts      = Yes
+  CrystalSinTempBehavior     = Yes
+
+  DarkSenseRange             = 150
+
+  RobotsBuildFighters        = Yes
+
+  RebelsBuildFighters        = Yes
+  AllowRebelGroundAttack     = Yes
+  AllowRGAOnUnowned          = No
+  RGANeedsBeams              = Yes
+
+  ColoniesBuildFighters      = Yes
+
+
+#  PLANETS (COMBAT-POPULATION-ECONOMY)
+#  -----------------------------------
+
+  AllowPlanetAttacks         = Yes
+  PlanetsAttackRebels        = No
+  PlanetsAttackKlingons      = No
+
+  DefenseForUndetectable     = 15
+  FactoriesForDetectable     = 15
+  MinesForDetectable         = 20
+
+  AllowEatingSupplies        = Yes
+  ClimateLimitsPopulation    = Yes
+  ClimateDeathRate           = 3
+  NativeClimateDeathRate     = 0
+  MaxColTempSlope            = 1000
+
+  TransuraniumDecayRate      = 5
+  StructureDecayPerTurn      = 5
+
+  RaceMiningRate             = 70,200,100,100,100,100,100,100,100,100,100
+  RaceTaxRate                = 200,100,100,100,100,100,100,100,100,100,100
+
+  FreeFighters               = 1,1,1,1,1,1,1,10,0,0,0
+
+  PlanetaryTorpsPerTube      = 3
+# 2 will be fine too
+
+#  SPACEMINES
+#  ----------
+
+  AllowMinefields            = Yes
+  MaximumMinefieldRadius     = 200
+  UnitsPerTorpRate           = 100,100,100,100,100,100,100,100,400,100,100
+
+  AllowMinesDestroyMines     = Yes
+  AllowMinesDestroyWebs      = No
+
+  MineScanRange              = 200
+
+  MineHitOdds                = 1
+  MineHitDamageFor100KT      = 100
+  MineDecayRate              = 5
+  MineSweepRate              = 3
+  MineSweepRange             = 10
+
+  WebMineHitOdds             = 5
+  WebMineDecayRate           = 3
+  WebHitDamageFor100KT       = 10
+  WebDrainFuelLoss           = 25
+  WebMineSweepRate           = 3
+  WebMineSweepRange          = 5
+
+  ColonialFighterSweepRange  = 100
+  ColonialFighterSweepRate   = 20
+  AllowColoniesSweepWebs     = No
+
+
+#  METEORS
+#  -------
+
+  RandomMeteorRate           = 2
+  MeteorShowerOdds           = 0
+  MeteorShowerOreRanges      = 10,10,10,10,200,200,200,200
+  LargeMeteorsImpacting      = 0
+  LargeMeteorOreRanges       = 100,100,100,100,10000,9000,9000,7000
+  AllowMeteorMessages        = Yes
+
+
+#  CLOAKING
+#  --------
+
+  CloakFailureRate           = 0
+  RobCloakedShips            = No
+  RobCloakedChance           = 0
+  CloakFuelBurn              = 5
+  MineHitOddsWhenCloakedX10  = 5
+  DamageLevelForCloakFail    = 33
+  AllowTowCloakedShips       = No
+
+
+#  WORMHOLES
+#  ---------
+
+  AllowWormholes             = No
+  WrmDisplacement            = 1
+  WrmRandDisplacement        = 0
+  WrmStabilityAddX10         = 0
+  WrmRandStability           = 0
+  WrmMassAdd                 = 0
+  WrmRandMass                = 0
+  WrmVoluntaryTravel         = Yes
+  WrmTravelDistDivisor       = 100
+  WrmTravelWarpSpeed         = 9
+  WrmTravelCloaked           = No
+  WrmEntryPowerX100          = 25
+
+
+#  COMBAT OPTIONS
+#  --------------
+
+  GroundKillFactor           = 1,30,1,1,1,1,1,1,1,1,1
+  GroundDefenseFactor        = 1,10,1,1,1,1,1,1,1,1,1
+
+  AllowEngineShieldBonus     = No
+  EngineShieldBonusRate      = 0
+
+
+#  COMBAT PARAMETERS
+#  -----------------
+
+  BayRechargeRate            = 40
+  BayRechargeBonus           = 1
+  BeamRechargeRate           = 4
+  BeamRechargeBonus          = 4
+  TubeRechargeRate           = 30
+  BeamHitFighterCharge       = 500
+  BeamHitShipCharge          = 600
+  TorpFiringRange            = 30000
+  BeamFiringRange            = 25000
+  TorpHitOdds                = 50
+  BeamHitOdds                = 70
+  BeamHitBonus               = 12
+  StrikesPerFighter          = 5
+  FighterKillOdds            = 10
+  FighterBeamExplosive       = 8
+  FighterBeamKill            = 8
+  ShipMovementSpeed          = 100
+  FighterMovementSpeed       = 300
+  BayLaunchInterval          = 2
+  MaxFightersLaunched        = 30
+  AllowAlternativeCombat     = YES
+  StandoffDistance           = 10000
+  PlanetsHaveTubes           = Yes
+  FireOnAttackFighters       = Yes
+  TorpHitBonus               = 13
+  TubeRechargeBonus          = 7
+  ShieldDamageScaling        = 40
+  HullDamageScaling          = 20
+  CrewKillScaling            = 30
+

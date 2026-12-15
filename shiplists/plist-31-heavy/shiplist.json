@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "plist-31-heavy",
+  "name": "PLIST 3.1 Heavy",
+  "version": "3.1 Heavy",
+  "author": "PLIST team",
+  "era": "2007, PHost 3.x/4.x",
+  "description": "PLIST 3.1 Heavy (PHOST ship list, 2007, PHost 3.x/4.x). Author: PLIST team.",
+  "source": "PLIST/v3/pl31_hvy.zip::.",
+  "dat_set_sha256": "63d3f2f91c22ff656235898cf7d9099ddd4702e70d877bc7fbd81b165d70e8aa",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "pconfig.src only in zip settings/ (PHost 4-oriented)",
+    "no RACE.NM/PLANET.NM in the version dir itself"
+  ],
+  "client_hullfunc": "shiplist.txt",
+  "combat": "alternative"
+}

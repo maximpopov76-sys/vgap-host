@@ -1,0 +1,2790 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html>
+ <head>
+  <title>PHost - Formulas</title>
+  <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+  <link rel="icon" href="../favicon.ico">
+  <link rel="stylesheet" href="../phost.css" type="text/css" title="PHost main style">
+  <link rel="chapter" href="../" title="Main">
+  <link rel="chapter" href="../articles.html" title="Articles">
+  <link rel="chapter" href="../download.html" title="Download Index">
+  <link rel="chapter" href="../dox/toc.htm" title="Docs v3.x">
+  <link rel="chapter" href="../docs.html" title="Docs v4.x">
+  <link rel="chapter" href="../links.html" title="Links">
+<!-- This poor little file was generated from XML source and then pumped
+     through a zoo of perl scripts, so do not edit. -->
+<link rel="top" href="#TOP" title="Top of page"><link rel="copyright" href="readme.html#legal" title="Legal Information"><link rel="glossary" href="glossary.html" title="Glossary"><link rel="bookmark" href="index.html" title="PHost: Documentation, Table of Contents"><link rel="bookmark" href="http://www.phost.de/" title="PHost: Main Web Site"><link rel="next" href="utildata.html" title="PHost 4.1h - Utility Data Files (util.dat)"><link rel="prev" href="advanced.html" title="PHost 4.1h - Advanced Features"><link rel="up" href="index.html"><link rel="toc" href="index.html"><link rel="section" href="#intro" title="Introduction"><link rel="section" href="#gen" title="General"><link rel="section" href="#planets" title="Planets"><link rel="section" href="#ships" title="Ships"><link rel="section" href="#combat" title="Combat"><link rel="section" href="#minefields" title="Minefields"><link rel="section" href="#wormholes" title="Wormholes"><link rel="section" href="#ion" title="Ion Storms">
+ </head>
+ <body text="#303000" bgcolor="#CCCCCC" link="#0000C0" vlink="#300090" background="../image/phosthex.gif">
+  <table border="0" cellspacing="0" cellpadding="0" width="100%">
+    <tr>
+     <td class="logo" style="background-color:#000000" width="130" bgcolor="#000000" align="center" valign="middle">
+      <a href="../"><img src="../image/logo-small.gif" border="0" alt="[PHost logo © John W. Smith]"></a>
+     </td>
+     <td class="heading">
+      <h1>PHost - Formulas</h1>
+      <p>PHost 4.1h</p>
+      <hr style="display: none;"><!-- spacer for non-CSS browsers -->
+     </td>
+    </tr>
+    <tr valign="top">
+     <td class="nav" width="130">
+      <div><a href="../">Main</a></div>
+      <div><a href="../articles.html">Articles</a></div>
+      <div><a href="../download.html">Download Index</a></div>
+      <div><a href="../dox/toc.htm">Docs v3.x</a></div>
+      <div class="current">
+       <a href="../docs.html">Docs v4.x</a>
+       <table><tr><td>&nbsp;</td><td>Formulas</td></tr></table>
+      </div>
+      <div><a href="../links.html">Links</a></div>
+     </td>
+     <td class="con">
+<h2 class="heading"><a name="INDEX">Index</a></h2>
+<ul>
+<li>
+<a href="#intro">Introduction</a><ul><li><a href="#notation">Notation</a></li></ul>
+</li>
+<li>
+<a href="#gen">General</a><ul><li><a href="#score">Score</a></li></ul>
+</li>
+<li>
+<a href="#planets">Planets</a><ul>
+<li><a href="#planet-flow">Planetary Actions Flowchart</a></li>
+<li><a href="#buildings">Building Limits</a></li>
+<li><a href="#meteor">Meteor Strikes</a></li>
+<li><a href="#groundcombat">Ground Combat</a></li>
+<li><a href="#hiss">Hiss</a></li>
+<li><a href="#sensorsweep">Sensor Sweep</a></li>
+<li><a href="#pillagerga">Special Attacks</a></li>
+<li><a href="#production">Planetary Production</a></li>
+<li><a href="#happiness">Happiness</a></li>
+<li><a href="#taxation">Taxation</a></li>
+<li><a href="#growth">Population Growth</a></li>
+<li><a href="#losses">Planetary Losses</a></li>
+<li><a href="#assimilation">Assimilation</a></li>
+</ul>
+</li>
+<li>
+<a href="#ships">Ships</a><ul>
+<li><a href="#ship-flow">Ship Actions Flowchart</a></li>
+<li><a href="#shipgen">General Ship Formulas</a></li>
+<li><a href="#training">Training</a></li>
+<li><a href="#supplyrepair">Supply Repair</a></li>
+<li><a href="#boarding">Boarding</a></li>
+<li><a href="#tow">Towing</a></li>
+<li><a href="#movement">Movement</a></li>
+<li><a href="#hyp">Hyperjumping</a></li>
+<li><a href="#gd">Glory Device</a></li>
+<li><a href="#colonize">Colonizing</a></li>
+</ul>
+</li>
+<li>
+<a href="#combat">Combat</a><ul>
+<li><a href="#ship-start">Starting Parameters for Ships</a></li>
+<li><a href="#planet-start">Starting Parameters for Planets</a></li>
+<li><a href="#duringcombat">Combat Formulas</a></li>
+<li><a href="#shipcombateffects">Result for Ships</a></li>
+<li><a href="#planetcombateffects">Result for Planets</a></li>
+</ul>
+</li>
+<li>
+<a href="#minefields">Minefields</a><ul>
+<li><a href="#mine-flow">Minefield Action Flowchart</a></li>
+<li><a href="#minegen">General</a></li>
+<li><a href="#minedecay">Mine Decay</a></li>
+<li><a href="#minelay">Mine Laying</a></li>
+<li><a href="#mdm">Overlapping Minefields Explode</a></li>
+<li><a href="#minesweep">Mine Sweeping</a></li>
+<li><a href="#minehit">Mine Hits</a></li>
+</ul>
+</li>
+<li>
+<a href="#wormholes">Wormholes</a><ul>
+<li><a href="#wormspecs">General Specs</a></li>
+<li><a href="#wrs">Scanning for Wormholes</a></li>
+<li><a href="#wrt">Wormhole Travel</a></li>
+</ul>
+</li>
+<li>
+<a href="#ion">Ion Storms</a><ul>
+<li><a href="#ion-move">Storm Movement</a></li>
+<li><a href="#ion-new">New Storms</a></li>
+<li><a href="#ion-grow">Growing Storms</a></li>
+<li><a href="#ion-weaken">Weakening Storms</a></li>
+<li><a href="#ion-merge">Merging storms</a></li>
+<li><a href="#ion-eff">Effects</a></li>
+</ul>
+</li>
+</ul>
+ 
+
+ <h2 class="heading"><a name="intro"><b>Introduction</b></a></h2>
+  <p>This document describes all formulas and processes used in PHost.
+   It is intended for players who do not leave anything to chance. If
+   you believe that some aspect of PHost operation should be
+   documented in this file but is not, send mail to the
+   <a href="mailto:support@phost.de">PHost group</a> and bring this to our
+   attention.</p>
+
+  <p>This document is roughly grouped by the major object of an
+   action. For example, <a href="missions.html#9-4">Pillage</a> is a
+   mission that affects planets, and is therefore documented in the
+   <a href="#planets">Planets</a> section. If possible,
+   formulas are arranged in the order they are needed during host
+   processing. The exact sequence of events is documented on the
+   <a href="pcontrol.html">Host Sequence</a> page.</p>
+
+  <h3 class="heading"><a name="notation"><b>Notation</b></a></h3>
+   <p>Variable names (<tt>Hull_mass</tt>, <tt>Native_race</tt>, ...)
+    should be self-explanatory. We use common arithmetic notation. In
+    particular, <tt>/</tt> is a fractional division.</p>
+   <p>Configuration options are specified verbatim, with links to
+    their description. <tt>Eff_ConfigOption</tt> denotes the value of
+    the <tt>ConfigOption</tt> modified by experience modifiers
+    <tt>EModConfigOption</tt>.</p>
+   <p>Internally, PHost often uses <em>people</em> counts for
+    populations, which were also used in the older documentation.
+    For this document, numbers have most of the time been converted to
+    the the more familiar <em>clans</em>. Since VGA Planets does not
+    support fractional clans, PHost truncates after each step
+    anyway. Some formulas still use people counts. For those,
+    <tt>Colonist_clans</tt> is the clan count (e.g. 32),
+    <tt>Colonists</tt> is the people count (e.g. 3200).</p>
+   <p>When a series of &quot;if...&quot; sentences is given, take the first
+    applicable one.</p>
+   <center><table class="t" border="border">
+    <tr valign="top">
+<td>Abs(X)</td>
+<td>Absolute value of X</td>
+</tr>
+    <tr valign="top">
+<td>ArcTan(X,Y)</td>
+<td>Arc-tangent of X/Y (four-quadrant),
+      angle in radiant<br>
+      With X, Y being X/Y displacements, this will produce an angle
+      which, when converted to degrees, corresponds to the one
+      reported in scanner reports (0=North, 90=East, 180=South,
+      270=West).
+      Note that the conventional mathematical definition of the
+      <tt>ArcTan</tt> function gives it Y/X as a parameter, not X/Y,
+      which produces different angles (0=East, counterclockwise).</td>
+</tr>
+    <tr valign="top">
+<td>Ceil(X)</td>
+<td>Next-larger integer, preserving the sign
+      (round up if there is <em>any</em> fractional part). For
+      example, <tt>Ceil(10.0)</tt> = 10, <tt>Ceil(10.1)</tt> = 11,
+      <tt>Ceil(-5.2)</tt> = -6</td>
+</tr>
+    <tr valign="top">
+<td>Cos(X)</td>
+<td>Cosine of X, argument is in
+      radiants</td>
+</tr>
+    <tr valign="top">
+<td>ERnd(X)</td>
+<td>Round X to integer (round towards nearest
+      integer; round towards nearest even number if ends in .5
+      exactly)</td>
+</tr>
+    <tr valign="top">
+<td>Exp(X)</td>
+<td>Exponential of X (2.7182^X)</td>
+</tr>
+    <tr valign="top">
+<td>Ln(X)</td>
+<td>Natural logarithm of X</td>
+</tr>
+    <tr valign="top">
+<td>Max(X,Y,...)</td>
+<td>Maximum</td>
+</tr>
+    <tr valign="top">
+<td>Min(X,Y,...)</td>
+<td>Minimum</td>
+</tr>
+    <tr valign="top">
+<td>PI</td>
+<td>The number &#960; =
+      3.14159265358979323846</td>
+</tr>
+    <tr valign="top">
+<td>Random(X)</td>
+<td>Random integer, between 0 (inclusive) up
+      to X (not inclusive). For example, <tt>Random(3)</tt> yields one
+      of 0, 1, 2.</td>
+</tr>
+    <tr valign="top">
+<td>Round(X)</td>
+<td>Round X to integer (round towards nearest
+      integer; round up if ends in .5 exactly)</td>
+</tr>
+    <tr valign="top">
+<td>Sgn(X)</td>
+<td>Sign of X (+1 if positive, -1 if negative,
+      0 if zero)</td>
+</tr>
+    <tr valign="top">
+<td>Sin(X)</td>
+<td>Sine of X, argument is in radiant</td>
+</tr>
+    <tr valign="top">
+<td>Sqrt(X)</td>
+<td>Square-root of X</td>
+</tr>
+    <tr valign="top">
+<td>Trunc(X)</td>
+<td>Truncate X to integer (remove fractional
+      part). For example, <tt>Trunc(10.0)</tt> = 10, <tt>Trunc(10.1)</tt> = 10,
+      <tt>Trunc(-5.2)</tt> = -5</td>
+</tr>
+    <tr valign="top">
+<td>X^N</td>
+<td>X to the Nth power</td>
+</tr>
+   </table></center>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ <h2 class="heading"><a name="gen"><b>General</b></a></h2>
+  <h3 class="heading"><a name="score"><b>Score</b></a></h3>
+   <p>PHost creates a file, <tt class="file">score.log</tt>, which logs the
+    standard score. This is a very simple score computed as follows:</p>
+   <pre class="exl">Score =
+   Num_planets * 10
+   + Num_capital_ships * 10
+   + Num_freighters
+   + Num_starbases * 120</pre>
+   <p>A capital ship is one having at least one weapon (could be an
+    Outrider with a Laser, or a Death Star armed up to the teeth).</p>
+   <p>Many client programs can also display this score. They compute
+    it from the <tt>Num_planets</tt> etc. values reported within the
+    result files. If <tt class="cfg"><a href="config.html#ScoringMethod">ScoringMethod</a></tt> is set to <tt>None</tt>,
+    PHost does not send all these values, causing clients to report
+    incorrect scores. The following values will still be sent if
+    <tt>ScoringMethod=None</tt>:</p>
+   <ul>
+    <li>your own unit counts</li>
+    <li>the <tt>Num_capital_ships</tt> and <tt>Num_freighters</tt> of
+     your allies offering <a href="alliances.html#s">ship level</a>
+</li>
+    <li>the <tt>Num_planets</tt> and <tt>Num_starbases</tt> of
+     your allies offering <a href="alliances.html#p">planet level</a>
+</li>
+   </ul>
+   <p>These values take <a href="advanced.html#remote">Remote Control</a> into
+    account, and can thus differ from the number of units you actually
+    see. For example, when you have 20 ships and remote-control 5
+    others, your RST will contain 25 ships, but your
+    <tt>Num_ships</tt> will be reported as 20 only.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+  
+ <h2 class="heading"><a name="planets"><b>Planets</b></a></h2>
+  <h3 class="heading"><a name="planet-flow"><b>Planetary Actions Flowchart</b></a></h3>
+   <p>This table shows all actions involving planets. The left column
+    shows the <a href="pcontrol.html">PControl</a> stages, in
+    chronological order. The middle column contains all actions
+    affecting happiness or population (like &quot;taxation happens before
+    growth&quot;), the right-most column contains all actions affecting
+    minerals and buildings (like &quot;<a href="missions.html#35">beam-up-multiple</a>
+    happens before <a href="fcodes.html#lfm">lfm</a>&quot; (hint, hint)). The
+    &quot;Details&quot; column contains a link to the relevant section of this
+    document, if there is one.</p>
+
+   <center><table class="t" border="border">
+    <tr valign="top">
+     <th align="center">Stage</th>
+     <th align="center">Happiness/Population</th>
+     <th align="center">Minerals/Industry</th>
+     <th align="center">Details</th>
+    </tr>
+    <tr valign="top">
+     <td>Turn Processing (<a href="pcontrol.html#phase1">Phase 1</a>)</td>
+     <td>Colonists transferred to/from own ships</td>
+     <td>Resources transferred to/from own ships. Resources spent
+      for planetary buildings, starbases, starship parts, ammunition
+      (starbases are built at this time, everything else already
+      appeared at clientside).</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td>
+<a href="pcontrol.html#LargeMeteors">LargeMeteors</a>,
+     <a href="pcontrol.html#MeteorShowers">MeteorShowers</a>
+</td>
+     <td>Meteors might bring down happiness and kill people.</td>
+     <td>Meteors and meteor showers add minerals to planet core.</td>
+     <td><a href="#meteor">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#DeluxeSuperSpy">DeluxeSuperSpy</a></td>
+     <td></td>
+     <td>Ionic pulse triggered by <a href="missions.html#9-3">Super Spy
+       Deluxe</a> may kill defenses</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#CargoDump">CargoDump</a></td>
+     <td><a href="oob.html#groundcombat">Ground combat</a></td>
+     <td></td>
+     <td><a href="#groundcombat">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Training">Training</a></td>
+     <td></td>
+     <td>Ships gather supplies for <a href="missions.html#38">training</a>
+</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#GatherMission">GatherMission</a></td>
+     <td></td>
+     <td>Ships <a href="missions.html#11">gather</a> stuff</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SpecialMissions_1">SpecialMissions_1</a></td>
+     <td>Lizards <a href="missions.html#9-2">Hiss</a>
+</td>
+     <td></td>
+     <td><a href="#hiss">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td>
+<a href="pcontrol.html#BuildFighters">BuildFighters</a>,
+      <a href="pcontrol.html#BuildTorpedoes">BuildTorpedoes</a>
+</td>
+     <td></td>
+     <td>Ships gather stuff</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#ShipBuilding_1">ShipBuilding_1</a></td>
+     <td></td>
+     <td>
+<a href="fcodes.html#cln">Cloning</a> might consume minerals.</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#DumpOldBaseParts">DumpOldBaseParts</a></td>
+     <td></td>
+     <td>Starbases recycle old starship parts</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BaseMissions_1">BaseMissions_1</a></td>
+     <td></td>
+     <td>Starbases first recycle ships, then
+      <a href="base.html#sbm-2">maximize defense</a> or
+      <a href="base.html#sbm-3">load torps onto ships</a>
+</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#FreeFighters">FreeFighters</a></td>
+     <td></td>
+     <td>Starbases build &quot;free&quot; fighters</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#GloryDevices">GloryDevices</a></td>
+     <td>Glory devices kill people and toast Amorphous natives</td>
+     <td>Glory devices damage planet</td>
+     <td><a href="#gd">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#ColonizeMission">ColonizeMission</a></td>
+     <td>
+<a href="missions.html#6">Colonize</a> ships bring clans</td>
+     <td>Colonize ships bring minerals</td>
+     <td><a href="#colonize">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BaseMissions_2">BaseMissions_2</a></td>
+     <td></td>
+     <td>Starbases <a href="base.html#sbm-1">refuel ships</a> or
+      <a href="base.html#sbm-4">unload</a> them</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Combat">Combat</a></td>
+     <td>Population might be killed in combat.<br>
+      Happiness changes if planet is captured.</td>
+     <td>Defense might be destroyed</td>
+     <td>
+<a href="#planetcombateffects">Effects on planet</a>,
+      <a href="#combat">Combat</a>
+</td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Terraforming">Terraforming</a></td>
+     <td>
+<a href="hullfunc.html#heatsto50">Terraforming</a> makes
+      environment more pleasant for inhabitants.</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SensorSweep">SensorSweep</a></td>
+     <td></td>
+     <td>
+<a href="missions.html#5">Sensor Sweep</a> might
+      discover planets according to their industry</td>
+     <td><a href="#sensorsweep">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SpecialMissions_2">SpecialMissions_2</a></td>
+     <td>
+<a href="missions.html#9-4">Pillage</a> /
+      <a href="missions.html#9-10">RGA</a> might make people unhappy</td>
+     <td>Pillage / RGA will destroy stuff,
+      <a href="missions.html#9-8">Dark Sense</a> reports amounts
+      afterwards</td>
+     <td><a href="#pillagerga">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#PlanetaryProduction">PlanetaryProduction</a></td>
+     <td></td>
+     <td>Mining, supply production, then trans-uranium decay</td>
+     <td><a href="#production">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#PlanetaryHappiness">PlanetaryHappiness</a></td>
+     <td>if planet is unowned or happiness is 29 or lower, taxes are set to 0.
+      Then, happiness changes</td>
+     <td></td>
+     <td><a href="#happiness">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#PlanetaryTaxation">PlanetaryTaxation</a></td>
+     <td></td>
+     <td>Tax collection</td>
+     <td><a href="#taxation">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#PlanetaryGrowth">PlanetaryGrowth</a></td>
+     <td>Growth</td>
+     <td></td>
+     <td><a href="#growth">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#PlanetaryLosses">PlanetaryLosses</a></td>
+     <td>Climate deaths, then losses through riots</td>
+     <td>Overpopulation eat supplies, then structure decay, then
+      losses through riots, then Amorphs eating colonists</td>
+     <td><a href="#losses">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#ShipBuilding_2">ShipBuilding_2</a></td>
+     <td></td>
+     <td>
+<a href="fcodes.html#cln">Cloning</a> might consume minerals.</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Assimilation">Assimilation</a></td>
+     <td>Cyborgs assimilate natives</td>
+     <td></td>
+     <td><a href="#assimilation">Formulas</a></td>
+    </tr>
+   </table></center>
+  
+
+  <h3 class="heading"><a name="buildings"><b>Building Limits</b></a></h3>
+   <p>
+<b class="prefix">Maximum Number of Buildings:</b> The maximum number of
+    structures you can build on a planet depends on the population of
+    the planet.</p>
+   <pre class="exl">Maximum_mines =
+   Colonist_clans    ...<span class="ext">if</span> Colonist_clans &lt; 200
+   Round(200 + Sqrt(Colonist_clans - 200))
+                     ...<span class="ext">if</span> Colonist_clans &gt;= 200
+
+Maximum_factories =
+   Colonist_clans    ...<span class="ext">if</span> Colonist_clans &lt; 100
+   Round(100 + Sqrt(Colonist_clans - 100))
+                     ...<span class="ext">if</span> Colonist_clans &gt;= 100
+
+Maximum_defense_posts =
+   Colonist_clans    ...<span class="ext">if</span> Colonist_clans &lt; 50
+   Round(50 + Sqrt(Colonist_clans - 50))
+                     ...<span class="ext">if</span> Colonist_clans &gt;= 50</pre>
+   <p>Note that you need not permanently fulfill these conditions. You
+    can build factories and beam off clans to a ship. PHost will
+    consider this possibility when checking turn files. However,
+    buildings over the limit as determined from the planetary
+    population will decay at a rate of
+    <tt class="cfg"><a href="config.html#StructureDecayPerTurn">StructureDecayPerTurn</a></tt>.</p>
+  
+
+  <h3 class="heading"><a name="meteor"><b>Meteor Strikes</b></a></h3>
+   <p>Large meteors kill people and make them unhappy. Meteor showers
+    have no effect on the population.</p>
+   <pre class="exl">Colonists_survived =
+   Colonists * (Random(91)+10) / 100
+
+Colonist_happiness_change =
+   -(Random(31) + 50)
+
+Natives_survived =
+   Natives * (Random(100)+1) / 100
+
+Native_happiness_change =
+   -(Random(31) + 50)</pre>
+   <p>In simple words, up to 90% of the colonists and up to 99% of the
+    natives die, and they lose 50 to 80 happiness points. The mineral
+    amounts added to the planet's core (not surface!) are configurable
+    (<tt class="cfg"><a href="config.html#LargeMeteorOreRanges">LargeMeteorOreRanges</a></tt>, <tt class="cfg"><a href="config.html#MeteorShowerOreRanges">MeteorShowerOreRanges</a></tt>).</p>
+  
+
+  <h3 class="heading"><a name="groundcombat"><b>Ground Combat</b></a></h3>
+   <p>
+<a href="oob.html#groundcombat">Ground combat</a> happens when a hostile
+    ship drops colonists on a foreign planet, using the ship-to-planet
+    cargo transporters.</p>
+   <p>During ground combat, attacking colonists and defenders
+    annihilate each other, subject to their attack and defense ratios,
+    until one party remains.</p>
+   <pre class="exl">Ground_attack_result =
+   <span class="ext">&quot;attacker wins with</span> Trunc(Result/Attacker_rate) <span class="ext">clans remaining&quot;</span>
+                     ...<span class="ext">if</span> Result &gt;= 0
+   <span class="ext">&quot;defender wins with</span> Trunc(-Result/Defender_rate) <span class="ext">clans remaining&quot;</span>
+                     ...<span class="ext">if</span> Result &lt; 0
+   ...<span class="ext">with</span>
+      Attacker_rate =
+         <tt class="cfg"><a href="config.html#GroundKillFactor">GroundKillFactor</a></tt>[Ship_owner]
+      Defender_rate =
+         <tt class="cfg"><a href="config.html#GroundDefenseFactor">GroundDefenseFactor</a></tt>[Planet_owner] + Planet_defense / 20
+      Result =
+         (Attacking_clans * Attacker_rate) - (Defending_clans * Defender_rate)</pre>
+   <p>Note that if the result yields 0 clans remaining (maybe due to
+    rounding), the planet gets unowned.</p>
+   <p>
+<b class="prefix">Imperial Assault:</b> When a successful
+    <a href="hullfunc.html#imperialassault">Imperial Assault</a> is performed,
+    the result is always &quot;attacker wins with <tt>Attacking_clans</tt>
+    clans remaining&quot;, independant of the number of
+    <tt>Defending_clans</tt> and their attack/defense ratios. Imperial
+    Assault is successful if the preconditions for the
+    <a href="hullfunc.html#imperialassault">Imperial Assault</a> device are
+    fulfilled.</p>
+  
+
+  <h3 class="heading"><a name="hiss"><b>Hiss</b></a></h3>
+   <p>
+<a href="missions.html#9-2">Hiss</a> increases planetary happiness,
+    by the same amount for natives and colonists. This formula used to
+    read</p>
+   <pre class="exl">Hiss_happiness_change =
+   Min(Number_of_hissing_ships, <tt class="cfg"><a href="config.html#MaxShipsHissing">MaxShipsHissing</a></tt>) * <tt class="cfg"><a href="config.html#HissEffectRate">HissEffectRate</a></tt></pre>
+   <p>However, since PHost 4.1, <tt class="cfg"><a href="config.html#HissEffectRate">HissEffectRate</a></tt> is
+    arrayized. Therefore, in the general case, the
+    <tt>Hiss_happiness_change</tt> is the sum of the
+    <tt class="cfg"><a href="config.html#HissEffectRate">HissEffectRate</a></tt> of the first <tt class="cfg"><a href="config.html#MaxShipsHissing">MaxShipsHissing</a></tt>
+    ships hissing at the planet (which can possibly belong to
+    different players with different rates).</p>
+   <p>Note that hissing happens before taxation; after the hiss effect
+    increases happiness, taxation will it bring down again.</p>
+  
+
+  <h3 class="heading"><a name="sensorsweep"><b>Sensor Sweep</b></a></h3>
+   <p>Buildings affect your visibility to
+    <a href="missions.html#5">Sensor Sweep</a>.</p>
+   <pre class="exl">Industry_detection_chance =
+   0%            ...<span class="ext">if</span> Mines &lt; <tt class="cfg"><a href="config.html#MinesForDetectable">MinesForDetectable</a></tt>
+                    <span class="ext">and</span> Factories &lt; <tt class="cfg"><a href="config.html#FactoriesForDetectable">FactoriesForDetectable</a></tt>
+   0%            ...<span class="ext">if</span> Defense &gt;= <tt class="cfg"><a href="config.html#DefenseForUndetectable">DefenseForUndetectable</a></tt>
+   100% - (Defense / <tt class="cfg"><a href="config.html#DefenseForUndetectable">DefenseForUndetectable</a></tt> * 100%)
+                 ...<span class="ext">in all other cases</span>
+
+Industry_level_reported =
+   &quot;minimal&quot;     ...<span class="ext">if</span> (Mines + Factories) &lt; 30
+   &quot;light&quot;       ...<span class="ext">if</span> (Mines + Factories) &lt; 60
+   &quot;moderate&quot;    ...<span class="ext">if</span> (Mines + Factories) &lt; 90
+   &quot;substantial&quot; ...<span class="ext">if</span> (Mines + Factories) &lt; 120
+   &quot;heavy&quot;       ...<span class="ext">if</span> (Mines + Factories) &gt;= 120
+
+Bioscan_detection_chance =
+   0%            ...<span class="ext">if</span> Defense &gt;= 20
+   0%            ...<span class="ext">if ship does not have <a href="hullfunc.html#bioscan">bioscanner</a> (of course :-)</span>
+   100%          ...<span class="ext">if ship has <a href="hullfunc.html#fullbioscan">full bioscanner</a></span>
+   20%           ...<span class="ext">otherwise</span></pre>
+  
+
+  <h3 class="heading"><a name="pillagerga"><b>Special Attacks</b></a></h3>
+   <p>
+<b class="prefix">Pillage:</b> Ships that do <a href="missions.html#9-4">Pillage</a> will plunder
+    planetary households to get cash and supplies. They will then
+    kill people which makes the population unhappy.</p>
+   <pre class="exl">Supplies_made =
+   Trunc((Colonist_clans + Native_clans) / 100)
+
+Money_made =
+   Trunc((Colonist_clans + Native_clans) / 100)
+
+Colonist_clans_survived =
+   Trunc(Colonist_clans * 0.8 - 20)
+
+Native_clans_survived =
+   Trunc(Native_clans * 0.8 - 120)
+
+Colonist_happy_change =
+   -10
+
+Native_happy_change =
+   -10</pre>
+
+   <p>
+<b class="prefix">RGA:</b> Ships that do <a href="missions.html#9-10">Rebel Ground
+     Attack</a> will destroy planetary resources. They will then kill
+    colonists, which makes them unhappy. Sarcastic natives will laugh
+    at unhappy colonists.</p>
+   <pre class="exl">Money_remaining =
+   Trunc(Money * 0.7)
+
+Supplies_remaining =
+   Trunc(Supplies * 0.6)
+
+Defense_remaining =
+   Trunc(Defense_posts * 0.8)
+
+Mines_remaining =
+   Trunc(Mines * 0.4)
+
+Factories_remaining =
+   Trunc(Factories * 0.7)
+
+Colonist_clans_survived =
+   Trunc(Colonist_clans * 0.8)
+
+Colonist_happy_change =
+   -60
+
+Native_happy_change =
+   +40</pre>
+  
+
+  <h3 class="heading"><a name="production"><b>Planetary Production</b></a></h3>
+   <p>
+<b class="prefix">Mining:</b>  The maximum amount of minerals extracted from a
+    planet's core depends on the mineral density.</p>
+   <pre class="exl">Max_minerals_mined =
+   Round(Mining_rate * Mine_count / 100)
+   ...<span class="ext">where</span> Mining_rate = Round(<tt class="cfg"><a href="config.html#RaceMiningRate">RaceMiningRate</a></tt> * Mineral_density / 100) * RF
+   ...<span class="ext">with</span> RF = 2 <span class="ext">for Reptilian natives,</span> 1 <span class="ext">otherwise</span>
+
+Minerals_mined =
+   Min(Max_minerals_mined, Minerals_in_core)</pre>
+   <p class="new">
+    (v4.1:) PHost before version 4.1 used <tt>Trunc</tt>
+    instead of <tt>Round</tt> here. The new formula always yields a
+    little more minerals.</p>
+
+   <p>
+<b class="prefix">Supplies:</b>  Supplies are produced by factories, or by
+    Bovinoid natives.</p>
+   <pre class="exl">Supplies_made =
+   Trunc((Factory_contribution + Bovinoid_contribution) * <tt class="cfg"><a href="config.html#ProductionRate">ProductionRate</a></tt>) / 100)
+   ...<span class="ext">where</span>
+      Factory_contribution =
+         Factories
+      Bovinoid_contribution =
+         Min(Trunc(Native_clans / 100), Colonist_clans)
+            ...<span class="ext">if natives are Bovinoid</span>
+         0  ...<span class="ext">otherwise</span></pre>
+
+   <p>
+<b class="prefix">Trans-Uranium Decay:</b>  New minerals appear in the
+    planet's core. Note that this happens after mining, so you cannot
+    extract the new minerals the same turn. Trans-uranium decay
+    happens separately for all four minerals.</p>
+   <pre class="exl">New_minerals_in_core =
+   Trunc((<tt class="cfg"><a href="config.html#TransuraniumDecayRate">TransuraniumDecayRate</a></tt> * Mineral_density + 50) / 100)</pre>
+  
+
+  <h3 class="heading"><a name="happiness"><b>Happiness</b></a></h3>
+   <p>Your demand for taxes changes happiness. Note that these
+    happiness changes occur before actual taxation. If the happiness
+    before this stage is below 30, taxes are set to zero (and new
+    happiness is computed according to this rate). If the happiness
+    after this stage is below 30, no taxes are collected either.</p>
+   <pre class="exl">Colonist_happiness_change =
+   Trunc(10 - Sqrt(Colonist_clans / 10000)
+            - Abs(Temperature - Target_temperature) / Temp_divisor
+            - (Mines + Factories) / 300
+            - Colonist_tax * 0.8)
+   ...<span class="ext">where</span> Target_temperature = 100 <span class="ext">and</span> Temp_divisor = 66
+      <span class="ext">if owner is Crystal and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is on</span>
+   ...<span class="ext">where</span> Target_temperature = 50 <span class="ext">and</span> Temp_divisor = 33
+      <span class="ext">otherwise</span>
+
+Native_happiness_change =
+   Trunc(5 + Native_gov_number / 2
+         - Sqrt(Native_clans / 10000)
+         - (Mines + Factories) / 200
+         - Native_tax * 0.85)
+   ...<span class="ext">plus 10 if natives are Avian</span></pre>
+   <p>The <tt>Native_gov_number</tt> is tabulated in the
+    <a href="rules.html#planetspecs">Planet Rules</a> section (e.g. 6
+    for Monarchy, yielding a value of 6/2 = 3 for the first
+    term).</p>
+
+   <p>Happiness is summarized as follows:</p>
+   <pre class="exl">Happiness_level =
+   &quot;happy&quot;           ...<span class="ext">if</span> Happiness &gt;= 90
+   &quot;calm&quot;            ...<span class="ext">if</span> Happiness &gt;= 70
+   &quot;unhappy&quot;         ...<span class="ext">if</span> Happiness &gt;= 50
+   &quot;very angry&quot;      ...<span class="ext">if</span> Happiness &gt;= 40
+   &quot;rioting&quot;         ...<span class="ext">if</span> Happiness &gt;= 20
+   &quot;fighting&quot;        ...<span class="ext">if</span> Happiness &lt; 20
+
+Happiness_change_level =
+   &quot;hate you&quot;        ...<span class="ext">if</span> Happiness_change &lt; -5
+   &quot;angry about you&quot; ...<span class="ext">if</span> Happiness_change &lt; 0
+   &quot;undecided&quot;       ...<span class="ext">if</span> Happiness_change = 0
+   &quot;like your leadership&quot;
+                     ...<span class="ext">if</span> Happiness_change &lt;= 4
+   &quot;love you&quot;        ...<span class="ext">if</span> Happiness_change &gt;= 5</pre>
+  
+
+  <h3 class="heading"><a name="taxation"><b>Taxation</b></a></h3>
+   <p>Taxes are collected separately from colonists and natives.</p>
+   <pre class="exl">Taxes_collected =
+   Taxes_from_colonists + Taxes_from_natives
+   ...<span class="ext">at most</span> <tt class="cfg"><a href="config.html#MaxPlanetaryIncome">MaxPlanetaryIncome</a></tt>
+
+Taxes_from_colonists =
+   Round(Round(Colonist_clans * Colonist_tax / 1000) * <tt class="cfg"><a href="config.html#ColonistTaxRate">ColonistTaxRate</a></tt> / 100)
+                    ...<span class="ext">if</span> Colonist_happiness &gt;= 30
+   0                ...<span class="ext">if</span> Colonist_happiness &lt; 30
+
+Taxes_from_natives =
+   0                ...<span class="ext">if</span> Native_happiness &lt; 30
+   0                ...<span class="ext">if natives are Amorphous</span>
+   Round(Min(Colonist_clans, Natives_due) * IF * <tt class="cfg"><a href="config.html#NativeTaxRate">NativeTaxRate</a></tt> / 100)
+   ...<span class="ext">where</span> Natives_due = Round(Native_clans * Native_gov_number * Native_tax / 5000)
+   ...<span class="ext">where</span> IF = 2 <span class="ext">if natives are insectoid,</span> IF = 1 <span class="ext">otherwise</span></pre>
+   <p>The <tt>Native_gov_number</tt> is tabulated in the
+    <a href="rules.html#planetspecs">Planet Rules</a> section (e.g. 6
+    for Monarchy).</p>
+  
+
+  <h3 class="heading"><a name="growth"><b>Population Growth</b></a></h3>
+   <p>
+<b class="prefix">Maximum Population:</b>  The maximum population for a planet
+    is a fixed number which depends on the planet's climate. With
+    <tt class="cfg"><a href="config.html#ClimateLimitsPopulation">ClimateLimitsPopulation</a></tt> enabled, the maximum population
+    on an ideally-tempered world is 100000 clans (10 million
+    colonists).
+    If configured, supplies help you support more colonists on a planet.</p>
+   <pre class="exl">Eff_max_colonist_clans =
+   Trunc(Eff_max_colonists / 100)
+
+Eff_max_colonists =
+   Max_colonists + Supply_bonus
+      ...<span class="ext">if <tt class="cfg"><a href="config.html#ClimateLimitsPopulation">ClimateLimitsPopulation</a></tt> is enabled</span>
+      ...<span class="ext">at least 1</span>
+   25000000
+      ...<span class="ext">otherwise</span>
+
+Max_colonists =
+   Trunc(10000000 * Sin(Temperature * PI / 200))
+                    ...<span class="ext">if colonists are Crystalline</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalSinTempBehavior">CrystalSinTempBehavior</a></tt> is enabled</span>
+                       <span class="ext">and</span> Temperature &gt;= 15
+   300 + <tt class="cfg"><a href="config.html#MaxColTempSlope">MaxColTempSlope</a></tt> * Temperature
+                    ...<span class="ext">if colonists are Crystalline</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalSinTempBehavior">CrystalSinTempBehavior</a></tt> is enabled</span>
+                       <span class="ext">and</span> Temperature &lt; 15
+   100000 * Temperature
+                    ...<span class="ext">if colonists are Crystalline</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalSinTempBehavior">CrystalSinTempBehavior</a></tt> is disabled</span>
+   9000000
+                    ...<span class="ext">if colonists are Rebel and</span> Temperature &lt; 20
+   300 + <tt class="cfg"><a href="config.html#MaxColTempSlope">MaxColTempSlope</a></tt> * Temperature
+                    ...<span class="ext">if</span> Temperature &lt; 15
+   100 + (100-Temperature) * <tt class="cfg"><a href="config.html#MaxColTempSlope">MaxColTempSlope</a></tt>
+                    ...<span class="ext">if</span> Temperature &gt; 84
+                    ...<span class="ext">at least 6000 if colonists are Klingon, Robot, Rebel or Colony</span>
+   Trunc(10000000 * Sin(Temperature * PI / 100))
+                    ...<span class="ext">in all remaining cases</span>
+
+Supply_bonus =
+   Trunc(100 * Supplies / 40)
+                    ...<span class="ext">if <tt class="cfg"><a href="config.html#AllowEatingSupplies">AllowEatingSupplies</a></tt> is enabled</span>
+   0                ...<span class="ext">otherwise</span></pre>
+   <p>
+<font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font>  Note that these formulas use <em>colonists</em>, not
+    <em>clans</em>. A future PHost version may simplify that to clans,
+    which would get slightly different rounding behaviour.</p>
+
+   <p>Native populations have simpler formulas. The absolute maximum
+    is 15.6 million natives (156000 clans) for most races, 10 million
+    for Siliconoids when they like it hot. Supplies do not help you
+    to increase the limit.</p>
+   <pre class="exl">Max_native_clans =
+   156000
+                    ...<span class="ext">if <tt class="cfg"><a href="config.html#ClimateLimitsPopulation">ClimateLimitsPopulation</a></tt> is disabled</span>
+   1000 * Temperature
+                    ...<span class="ext">if natives are Siliconoid</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and PHost is version 3.3c or newer</span>
+   Trunc(Sin(Temperature * PI / 100) * 156000)
+                    ...<span class="ext">in all remaining cases</span></pre>
+   <p>It might be considered a bug that Siliconoids cannot reach the
+    15.6 million mark with <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> enabled,
+    but changing the formula would again complicate matters even
+    more.</p>
+
+   <p>
+<b class="prefix">Growth:</b>  Growth depends on taxation and climate.
+    Populations will never grow over the limit. The maximum growth
+    rate is 5% per turn.</p>
+   <pre class="exl">Colonist_growth_in_clans =
+   Trunc(Round(Colonist_growth_rate * Colonist_clans / 100) *
+           <tt class="cfg"><a href="config.html#RaceGrowthRate">RaceGrowthRate</a></tt> / 100)
+   ...<span class="ext">at most</span> Eff_max_colonist_clans - Colonist_clans
+
+Colonist_growth_rate =
+   0                ...<span class="ext">if</span> Colonist_clans &gt;= Eff_max_colonist_clans
+   0                ...<span class="ext">if</span> Colonist_happiness &lt; 70
+   0                ...<span class="ext">if colonists are Crystalline</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalSinTempBehavior">CrystalSinTempBehavior</a></tt> is enabled</span>
+                       <span class="ext">and</span> Temperature &lt; 15
+   5 * Sin(Temperature * PI / 200) / (1 + Colonist_tax / 5)
+                    ...<span class="ext">if colonists are Crystalline</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalSinTempBehavior">CrystalSinTempBehavior</a></tt> is enabled</span>
+                       <span class="ext">and</span> Temperature &gt;= 15
+   5 * (Temperature / 100) / (1 + Colonist_tax / 5)
+                    ...<span class="ext">if colonists are Crystalline</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalSinTempBehavior">CrystalSinTempBehavior</a></tt> is disabled</span>
+   0                ...<span class="ext">if</span> Temperature &lt; 15
+   0                ...<span class="ext">if</span> Temperature &gt; 84
+   5 * Sin(Temperature * PI / 100) / (1 + Colonist_tax / 5)
+                    ...<span class="ext">in all other cases</span></pre>
+
+   <p>Native growth is similar, but here the maximum growth rate is
+    4%. Natives do not grow on unowned planets(!).</p>
+   <pre class="exl">Native_growth_in_clans =
+   Trunc(Round(Native_growth_rate * Native_clans) / 100)
+   ...<span class="ext">at most</span> Max_native_clans - Native_clans
+
+Native_growth_rate =
+   0                ...<span class="ext">if</span> Native_clans &gt;= Max_native_clans
+   0                ...<span class="ext">if</span> Native_happiness &lt; 70
+   4 * (Temperature / 100) / (1 + Native_tax / 5)
+                    ...<span class="ext">if natives are Siliconoids</span>
+                       <span class="ext">and <tt class="cfg"><a href="config.html#CrystalsPreferDeserts">CrystalsPreferDeserts</a></tt> is enabled</span>
+                       <span class="ext">and PHost is version 3.3c or newer</span>
+   4 * Sin(Temperature * PI / 100) / (1 + Native_tax / 5)
+                    ...<span class="ext">in all other cases</span></pre>
+  
+
+  <h3 class="heading"><a name="losses"><b>Planetary Losses</b></a></h3>
+   <p>
+<b class="prefix">Overpopulation eats supplies:</b>  If enabled,
+    colonist overpopulation will eat supplies to survive.</p>
+   <pre class="exl">Supply_loss =
+   0                ...<span class="ext">if <tt class="cfg"><a href="config.html#AllowEatingSupplies">AllowEatingSupplies</a></tt> is off</span>
+   0                ...<span class="ext">if <tt class="cfg"><a href="config.html#ClimateLimitsPopulation">ClimateLimitsPopulation</a></tt> is off</span>
+   0                ...<span class="ext">if</span> Colonists &lt;= Max_colonists
+   Trunc((Colonists - Max_colonists) / 4000) + 1
+                    ...<span class="ext">otherwise</span></pre>
+   <p>If there are fewer supplies than needed, they'll all be used up
+    with no negative consequences.</p>
+
+   <p>
+<b class="prefix">Climate Deaths:</b>  If enabled, colonists and natives over
+    the population limit will die.</p>
+   
+   <pre class="exl">Colonist_clans_dying =
+   0                ...<span class="ext">if <tt class="cfg"><a href="config.html#ClimateLimitsPopulation">ClimateLimitsPopulation</a></tt> is off</span>
+   0                ...<span class="ext">if</span> Colonist_clans &lt;= Eff_max_colonist_clans
+   Min(Trunc(Colonist_clans * <tt class="cfg"><a href="config.html#ClimateDeathRate">ClimateDeathRate</a></tt> / 100),
+       Eff_max_colonist_clans - Colonist_clans)
+                    ...<span class="ext">otherwise</span>
+
+Native_clans_dying =
+   0                ...<span class="ext">if <tt class="cfg"><a href="config.html#ClimateLimitsPopulation">ClimateLimitsPopulation</a></tt> is off</span>
+   0                ...<span class="ext">if planet is unowned</span>
+   0                ...<span class="ext">if</span> Native_clans &lt;= Max_native_clans
+   Min(Trunc(Native_clans * <tt class="cfg"><a href="config.html#NativeClimateDeathRate">NativeClimateDeathRate</a></tt> / 100),
+       Max_native_clans - Native_clans)
+                    ...<span class="ext">otherwise</span></pre>
+   <p>
+<font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font>  If the population exceeds the absolute maximum of 250000
+    clans (25 million people), the excess clans will die and be
+    reported as climate deaths, even if
+    <tt class="cfg"><a href="config.html#ClimateLimitsPopulation">ClimateLimitsPopulation</a></tt> is off.</p>
+   <p>
+<font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font>  <tt>Eff_max_colonist_clans</tt> is computed
+    <em>after</em> overpopulation-eats-supplies, so it uses the new
+    (lower) supply amount. It uses the same formula as in the
+    <a href="#growth">Growth</a> step, but not the same
+    value.</p>
+
+   <p>
+<b class="prefix">Structure Losses:</b> Planetary buildings can be lost
+    through riots or lack of maintenance (i.e. fewer colonists than
+    needed to support them).</p>
+   <pre class="exl">Mine_loss =
+   Mine_decay + Riot_loss
+Factory_loss =
+   Factory_decay + Riot_loss
+Defense_loss =
+   Defense_decay
+   ...<span class="ext">where</span>
+      Riot_loss =
+          10        ...<span class="ext">if planet has colonists, and</span> Colonist_happiness &lt; 40
+          10        ...<span class="ext">if planet has natives, and</span> Native_happiness &lt; 40
+          0         ...<span class="ext">otherwise</span>
+      Mine_decay =
+          Max(Min(Mines - Maximum_mines, Eff_StructureDecay), 0)
+      Factory_decay =
+          Max(Min(Factories - Maximum_factories, Eff_StructureDecay), 0)
+      Defense_decay =
+          Max(Min(Defense_posts - Maximum_defense_posts, Eff_StructureDecay), 0)
+      Eff_StructureDecay =
+          <tt class="cfg"><a href="config.html#StructureDecayOnUnowned">StructureDecayOnUnowned</a></tt>
+                    ...<span class="ext">if planet is unowned</span>
+          <tt class="cfg"><a href="config.html#StructureDecayPerTurn">StructureDecayPerTurn</a></tt>[Planet_owner]
+                    ...<span class="ext">otherwise</span></pre>
+
+   <p>
+<b class="prefix">Population loss through riots:</b> Fighting colonists
+    and/or natives will lead to loss of population. Even if just one
+    population group fights, the other one will suffer as well.</p>
+   
+   <pre class="exl">Colonist_clans_dying =
+   Ceil(Colonist_clans * (40 - Colonist_happiness) / 500)
+                    ...<span class="ext">if</span> Colonist_happiness &lt; 20
+   Ceil(Colonist_clans * (40 - Native_happiness) / 2500)
+                    ...<span class="ext">if planet has natives, and</span> Native_happiness &lt; 20
+   0                ...<span class="ext">otherwise</span>
+
+Native_clans_dying =
+   Ceil(Native_clans * (40 - Native_happiness) / 500)
+                    ...<span class="ext">if</span> Native_happiness &lt; 20
+   Ceil(Native_clans * (40 - Colonist_happiness) / 2500)
+                    ...<span class="ext">if planet has colonists, and</span> Colonist_happiness &lt; 20
+   0                ...<span class="ext">otherwise</span></pre>
+
+   <p>
+<b class="prefix">Population loss from amorphous natives:</b> Amorphous
+    natives eat colonists after all other losses.</p>
+   <pre class="exl">Colonist_clans_eaten =
+   0                ...<span class="ext">if natives are not Amorphous</span>
+   5                ...<span class="ext">if</span> Native_happiness &gt;= 70
+   20               ...<span class="ext">if</span> Native_happiness &gt;= 50
+   40               ...<span class="ext">otherwise</span></pre>
+   <p>If the Amorphous natives eat all your colonists or more, you'll
+    lose the planet.</p>
+  
+
+  <h3 class="heading"><a name="assimilation"><b>Assimilation</b></a></h3>
+   <p>Cyborgs assimilate natives, and
+    turn them into colonists. One assimilated native clan yields one
+    new cyborg colonist clan.</p>
+   <pre class="exl">Native_clans_assimilated =
+   Trunc(Colonist_clans * <tt class="cfg"><a href="config.html#BorgAssimilationRate">BorgAssimilationRate</a></tt> / 100)
+   ...<span class="ext">at most</span> Native_clans</pre>
+   <p>
+<font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font> PHost versions before 4.1 / 3.5 would have removed
+    <tt>Ceil(...)</tt> native clans, but only added
+    <tt>Trunc(...)</tt> clans.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+  
+ <h2 class="heading"><a name="ships"><b>Ships</b></a></h2>
+  <h3 class="heading"><a name="ship-flow"><b>Ship Actions Flowchart</b></a></h3>
+   <p>This table lists all events that affect ships, in the order in
+    which they happen. Effects have been roughly grouped into two
+    categories, although the distinction is not as sharp as for the
+    <a href="#planet-flow">planet table</a>.</p>
+   <center><table class="t" border="border">
+    <tr valign="top">
+     <th align="center">Stage</th>
+     <th align="center">Cargo, Fuel, Cloak</th>
+     <th align="center">Damage, Crew, Mission</th>
+     <th align="center">Details</th>
+    </tr>
+    <tr valign="top">
+     <td>Turn Processing (<a href="pcontrol.html#phase1">Phase 1</a>)</td>
+     <td>Cargo transfers to/from own units. Ships cloak if told to.</td>
+     <td>Mission selected by client, validity of Tow/Intercept orders
+      checked at this point.</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#TransferOwner">TransferOwner</a></td>
+     <td>Ships de-cloak after owner change</td>
+     <td>Mission and waypoint reset after owner change</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#AntiCloak_1">AntiCloak_1</a></td>
+     <td>
+<a href="hullfunc.html#anticloak">Lokis</a> de-cloak ships</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#DeluxeSuperSpy">DeluxeSuperSpy</a></td>
+     <td>
+<a href="missions.html#9-3">Ionic pulse</a> may de-cloak ships</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#RobMission">RobMission</a></td>
+     <td>Ships <a href="missions.html#9-5">rob</a> or get robbed</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#GamblingShips">GamblingShips</a></td>
+     <td>
+<a href="hullfunc.html#gambling">Gambling</a> makes money</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td>
+<a href="pcontrol.html#CargoDump">CargoDump</a>,
+      <a href="pcontrol.html#CargoTransfer">CargoTransfer</a>
+</td>
+     <td>Ships can receive cargo<br>
+      Excess cargo may be given back</td>
+     <td></td>
+     <td><a href="#groundcombat">Ground Combat</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#TrimShipCargo">TrimShipCargo</a></td>
+     <td>Excess cargo removed</td>
+     <td></td>
+     <td></td>
+     
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#CrewExchange">CrewExchange</a></td>
+     <td></td>
+     <td>
+<a href="missions.html#39">Crew Exchange</a> mission</td>
+     <td></td>
+     
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Training">Training</a></td>
+     <td></td>
+     <td>
+<a href="missions.html#38">Training</a> mission</td>
+     <td><a href="#training">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BeamTransfers">BeamTransfers</a></td>
+     <td>Ships give away/receive cargo</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td>
+<a href="pcontrol.html#GatherMission">GatherMission</a>,
+      <a href="pcontrol.html#BeamUpCredits">BeamUpCredits</a>
+     </td>
+     <td>Ships gather stuff</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MineLaying">MineLaying</a></td>
+     <td>Ships turn torpedoes into minefields</td>
+     <td></td>
+     <td><a href="#minelay">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MineSweeping">MineSweeping</a></td>
+     <td>Ships receive torpedoes from <a href="fcodes.html#msc">scooping</a>
+</td>
+     <td></td>
+     <td><a href="#minesweep">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#WebDraining">WebDraining</a></td>
+     <td>Ships lose fuel to web minefields</td>
+     <td></td>
+     <td></td>
+     
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#IonStormEffects">IonStormEffects</a></td>
+     <td>Ion storms de-cloak</td>
+     <td>Ships take damage and lose crew</td>
+     <td><a href="#ion-eff">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SpecialMissions_1">SpecialMissions_1</a></td>
+     <td></td>
+     <td>
+<a href="missions.html#9-1">Super Refit</a>,
+      <a href="missions.html#40">Repair Ship</a>,
+      <a href="missions.html#9-6">Self Repair</a>
+</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BuildFighters">BuildFighters</a></td>
+     <td><a href="missions.html#9-9">Build Fighters</a></td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BuildTorpedoes">BuildTorpedoes</a></td>
+     <td>
+<a href="fcodes.html#mkt">mkt</a> etc.</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Alchemy">Alchemy</a></td>
+     <td>
+<a href="hullfunc.html#alchemy">Alchemy</a> functions</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#ShipBuildOrders">ShipBuildOrders</a></td>
+     <td></td>
+     <td>Ships trying to <a href="fcodes.html#cln">clone</a> are set to
+      Warp 0</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BaseMissions_1">BaseMissions_1</a></td>
+     <td>Ships <a href="base.html#sbm-3">receive torps</a>
+</td>
+     <td>Ships are fixed or recycled, or
+      <a href="base.html#sbm-6">forced to surrender</a>
+</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SupplyRepair_1">SupplyRepair_1</a></td>
+     <td>Supplies are used...</td>
+     <td>...for self-repair</td>
+     <td><a href="#supplyrepair">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BoardingParties">BoardingParties</a></td>
+     <td></td>
+     <td>Ships are <a href="hullfunc.html#boarding">boarded</a>
+</td>
+     <td><a href="#boarding">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#TowResolution">TowResolution</a></td>
+     <td></td>
+     <td>
+<a href="advanced.html#tow-conflict">Tow conflicts</a> resolved and
+      tows canceled</td>
+     <td><a href="#tow">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Movement">Movement</a></td>
+     <td>Fuel burned for movement and cloaking<br>
+      Mine hits can de-cloak ship</td>
+     <td>Mine hits damage ship</td>
+     <td>
+<a href="#movement">Movement Formulas</a><br>
+      <a href="#shipgen">General fuel burn</a>
+     </td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#GloryDevices">GloryDevices</a></td>
+     <td></td>
+     <td>Damage taken from exploding <a href="hullfunc.html#glorydevicelowdamage">Glory
+       Devices</a>
+</td>
+     <td><a href="#gd">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Chunneling">Chunneling</a></td>
+     <td>Fuel consumed by <a href="hullfunc.html#chunneling">chunneling</a>
+</td>
+     <td>Chunneling resets waypoints</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#AntiCloak_2">AntiCloak_2</a></td>
+     <td>
+<a href="hullfunc.html#anticloak">Lokis</a> de-cloak ships</td>
+     <td></td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#ColonizeMission">ColonizeMission</a></td>
+     <td>Ships <a href="missions.html#6">land on planets</a> and are
+      recycled</td>
+     <td></td>
+     <td><a href="#colonize">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SupplyRepair_2">SupplyRepair_2</a></td>
+     <td>Supplies are used...</td>
+     <td>...for self-repair</td>
+     <td><a href="#supplyrepair">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BaseMissions_2">BaseMissions_2</a></td>
+     <td></td>
+     <td>Starbases <a href="base.html#sbm-1">refuel ships</a> or
+      <a href="base.html#sbm-4">unload</a> them</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Combat">Combat</a></td>
+     <td>
+<a href="#opfuelburn">Fuel burned</a><br>
+      De-cloak if damaged<br>
+      Borgs gather debris</td>
+     <td>Ships take damage, lose crew, change ownership</td>
+     <td><a href="#combat">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SupplyRepair_3">SupplyRepair_3</a></td>
+     <td>Supplies are used...</td>
+     <td>...for self-repair</td>
+     <td><a href="#supplyrepair">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SensorSweep">SensorSweep</a></td>
+     <td></td>
+     <td></td>
+     <td><a href="#sensorsweep">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SpecialMissions_2">SpecialMissions_2</a></td>
+     <td>
+<a href="missions.html#4">Pillaging ships</a> gather cash/supplies</td>
+     <td></td>
+     <td><a href="#pillagerga">Formulas</a></td>
+    </tr>
+    
+    <tr valign="top">
+     <td><a href="pcontrol.html#Experience">Experience</a></td>
+     <td></td>
+     <td>
+<a href="exp.html">Experience</a> upgrades</td>
+     <td></td>
+     
+    </tr>
+   </table></center>
+  
+
+  <h3 class="heading"><a name="shipgen"><b>General Ship Formulas</b></a></h3>
+   <p>Ships burn fuel or need to have fuel available to perform a
+    variety of operations. In addition to the operations listed here,
+    many other maneuvers require the ship to have at least one kiloton
+    of fuel (but do not consume that). Having fuel is also a
+    prerequisite for being able to take part in combat
+    (except for defending against a <a href="fcodes.html#NUK">NUK</a> planet).</p>
+
+   <h4 class="heading"><a name="mass">Mass</a></h4>
+    <p>Many formulas depend on the mass of a ship. There are three
+     different masses which are of interest: <em>hull mass</em>,
+     <em>total mass</em>, and <em>combat mass</em>.</p>
+    <ul>
+     <li>The <tt>Hull_mass</tt> is just the mass of the empty hull, it
+      is used for various effects affecting the hull of a ship, or
+      <a href="hullfunc.html">devices</a> built into the hull.</li>
+     <li>The <tt>Total_ship_mass</tt> is the total weight of the ship.</li>
+     <li>The <tt>Combat_mass</tt> is defined in the
+      <a href="#ship-start">Combat</a> section, and describes
+      a ship's weapon resistance.</li>
+    </ul>
+    <pre class="exl">Total_ship_mass =
+   Hull_mass
+   + Fuel + Supplies + Colonists                <span class="ext">(cargo)</span>
+   + Tritanium + Molybdenum + Duranium          <span class="ext">(cargo)</span>
+   + Torpedoes + Fighters                       <span class="ext">(ammunition)</span>
+   + Num_torp_launchers * Torp_launcher_mass    <span class="ext">(weight of torpedo launchers)</span>
+   + Num_beams * Beam_mass                      <span class="ext">(weight of beam weapons)</span></pre>
+    <p>Note that fighter bays do not have weight (they are built into
+     the hull, and are included in its weight). Money, engines and crew don't
+     weigh anything as well.</p>
+    <p>Masses are recomputed from the ship's data whenever they are
+     needed. If your ship's cargo changes, its mass changes as well.</p>
+   
+
+   <h4 class="heading"><a name="cloaking">Cloaking</a></h4>
+    <p>Ships that <a href="hullfunc.html#cloak">cloak</a> need to burn fuel.</p>
+    <pre class="exl">Fuel_burned_by_cloak =
+   0                 ...<span class="ext">if ship has <a href="hullfunc.html#advancedcloak">Advanced Cloaking</a></span>
+   Trunc(<tt class="cfg"><a href="config.html#CloakFuelBurn">CloakFuelBurn</a></tt> * Max(Hull_mass, 100) / 100)
+                     ...<span class="ext">otherwise</span>
+
+Fuel_needed_before_movement =
+   1 + Fuel_burned_by_cloak
+
+Fuel_needed_after_movement =
+   1</pre>
+    <p>Ships need to decloak if their fuel drops below the
+     <tt>Fuel_needed</tt> value. After the normal cloak fuel was burnt,
+     one kt must remain; fuelless ships cannot cloak.</p>
+   
+
+   <h4 class="heading"><a name="opfuelburn">Maintaining Operation</a></h4>
+    <p>Ships burn fuel after movement. If the ship has less fuel,
+     nothing bad will happen, but the ship will end up without fuel
+     afterwards.</p>
+    <pre class="exl">Fuel_burned_per_turn =
+   Ceil(Hull_mass * <tt class="cfg"><a href="config.html#FuelUsagePerTurnFor100KT">FuelUsagePerTurnFor100KT</a></tt> / 100)</pre>
+
+    <p>Ships burn fuel after each fight. If the ship has less fuel,
+     nothing bad will happen, but the ship will end up without fuel
+     afterwards (and must thus stop fighting).</p>
+    <pre class="exl">Fuel_burned_per_fight =
+   Ceil(Hull_mass * <tt class="cfg"><a href="config.html#FuelUsagePerFightFor100KT">FuelUsagePerFightFor100KT</a></tt> / 100)</pre>
+   
+  
+
+  <h3 class="heading"><a name="training"><b>Training</b></a></h3>
+   <p>Ships with the <a href="missions.html#38">Training</a> mission use
+    supplies from the planet they orbit to gain experience.</p>
+   <pre class="exl">Experience_added = Trunc(Rate * Points / (Sqrt(Hull_Crew) + 1))
+    ...<span class="ext">where</span>
+       Points = Supplies                    <span class="ext">if</span> Supplies &lt;= 25
+       Points = 25 + Sqrt(8*(Supplies-25))  <span class="ext">otherwise</span>
+
+       Rate = Trunc(<tt class="cfg"><a href="config.html#EPTrainingScale">EPTrainingScale</a></tt> * Academy_bonus / 100)
+
+       Academy_bonus = 100                  <span class="ext">for normal ships</span>
+       Academy_bonus = <tt class="cfg"><a href="config.html#EPAcademyScale">EPAcademyScale</a></tt>       <span class="ext">for <a href="hullfunc.html#academy">Academy</a> ships</span></pre>
+   <p class="new">
+    (v4.0i:) <a href="hullfunc.html#academy">Academy</a> ships receive four times as
+    much experience from training.</p>
+   <p>See <a href="exp.html#training">Experience Training</a> for a more
+    detailed explanation of training.</p>
+  
+
+  <h3 class="heading"><a name="supplyrepair"><b>Supply Repair</b></a></h3>
+   <p>Supply repair happens several times in host processing. This
+    process is automatic, and there is no way to stop or force it.
+    Ships do not need fuel to repair themselves.</p>
+   <pre class="exl">Damage_repaired =
+   Min(Damage, Trunc(Supplies_on_ship / 5))
+
+Supplies_used =
+   5 * Damage_repaired</pre>
+  
+
+  <h3 class="heading"><a name="boarding"><b>Boarding</b></a></h3>
+   <p>Ships with the <a href="hullfunc.html#boarding">Boarding</a> ability
+    (generally, all Privateer and Tholian ships) can board fuel-less
+    enemy ships by towing them, and thus obtain control over them.
+    Uncooperating enemy crew members are jetissoned and replaced by
+    own crew.</p>
+   <pre class="exl">New_crew_on_boarded_ship =
+   Traitors + Crew_beamed_over
+New_crew_on_boarding_ship =
+   Crew_on_boarding_ship - Crew_beamed_over
+   ...<span class="ext">where</span>
+      Traitors =
+         Crew_on_boarded_ship
+                     ...<span class="ext">if boarded ship is Privateer</span>
+         Trunc(0.9 * Crew_on_boarded_ship)
+                     ...<span class="ext">if boarded ship is Fed</span>
+         Trunc(0.7 * Crew_on_boarded_ship)
+                     ...<span class="ext">if boarded ship is Colonial</span>
+         Trunc(0.4 * Crew_on_boarded_ship)
+                     ...<span class="ext">if boarded ship is Empire</span>
+         0           ...<span class="ext">otherwise</span>
+      Crew_beamed_over =
+         Min(Boarded_ship_full_crew - Traitors,
+             Trunc(Boarding_ship_crew / 2))</pre>
+   <p>As a special exception, if these formulas would reduce
+    <tt>New_crew_on_boarding_ship</tt> below 2, PHost uses
+    <tt>Traitors</tt> at least 2 and <tt>Crew_beamed_over = 0</tt>.
+    <span class="new">
+    (v4.1f:) PHost before version 4.1f would have given
+     exactly 2 crew, even if the original <tt>Traitors</tt> were
+     more.</span>
+</p>
+  
+
+  <h3 class="heading"><a name="tow"><b>Towing</b></a></h3>
+   <p>For more details about <a href="missions.html#7">towing</a>, see
+    <a href="advanced.html#tow-conflict">Tow Conflict Resolution</a>.</p>
+   <pre class="exl">Tow_strength =
+   Engine_contribution + Movement_contribution
+                    ...<span class="ext">if ship has fuel</span>
+   0                ...<span class="ext">if ship does not have fuel</span>
+
+Engine_contribution =
+   Engine_tech^2 * Eff_engines * Warp_factor * <tt class="cfg"><a href="config.html#TowStrengthEngineScale">TowStrengthEngineScale</a></tt>
+
+Movement_contribution =
+   Movement_distance * <tt class="cfg"><a href="config.html#TowStrengthDistanceScale">TowStrengthDistanceScale</a></tt>
+   ...<span class="ext">where</span>
+      Movement_distance = Min(Waypoint_distance,
+                              Max_dist,
+                              Max_allowed_by_fuel)</pre>
+   <ul>
+    <li>
+<tt>Engine_tech</tt> is the tech-level of the engine (i.e. 10
+     for Transwarp Drives)</li>
+    <li>
+<tt>Eff_engines</tt> is the number of engines the ship has,
+     times two if the ship has <a href="hullfunc.html#gravitonic">gravitonic
+      engines</a>, plus an additional 2 if the ship has a
+     <a href="hullfunc.html#level2tow">Level 2 Tractor beam</a>.</li>
+    
+    
+    <li>
+<tt>Movement_distance</tt> is an estimate how far the ship
+     will move regularily this turn.
+     <ul>
+<li>
+<tt>Waypoint_distance</tt> is the distance to the waypoint.
+       For ships that <a href="hullfunc.html#hyperdrive">hyperjump</a>, this
+       value is 350, independant from actual waypoint.</li>
+      <li>
+<tt>Max_dist</tt> is the maximum distance allowed by the
+       ship's speed, as explained in the
+       <a href="#ship-movement-general">movement formulas</a>
+       section, e.g. 81 for a regular ship at warp 9.</li>
+      <li>
+<tt>Max_allowed_by_fuel</tt> is the maximum distance the
+       ship can travel before running out of fuel. For the tower, the
+       computation includes the towee's mass.</li>
+</ul>
+</li>
+   </ul>
+  
+
+  <h3 class="heading"><a name="movement"><b>Movement</b></a></h3>
+   <h4 class="heading"><a name="ship-movement-general">General</a></h4>
+    <p>Before a ship starts moving, its waypoint needs
+     be known (in form of a X/Y pair, or, actually, a dX/dY
+     displacement). <a href="#intercept">Intercept
+      resolution</a> attempts to ensure that for intercepting
+     ships.</p>
+    <p>If <a href="advanced.html#wrapmap">a wraparound universe</a> is
+     being used, ships move the shortest possible path to reach their
+     waypoint (i.e. &quot;100 ly to the east&quot;, not &quot;1900 ly to the
+     west&quot;). After moving across a map seam, they are moved into the
+     map again: if a ship moves 50 ly east of the right seam
+     (outside the map), it will end up 50 ly east of the left seam
+     (inside the map).</p>
+    
+
+    <p>
+<b class="prefix">Speed Limit:</b> Damage may force a ship to slow down. Note
+     that the maximum speed is Warp 9, even if the formula yields a
+     higher value.</p>
+    <pre class="exl">Max_speed =
+   9                 ...<span class="ext">if ship has <a href="hullfunc.html#hardenedengines">Hardened Engines</a></span>
+   15 - Trunc(Damage/10)
+                     ...<span class="ext">if ship <a href="config.html#PlayerRace">owner is Lizards</a></span>
+   10 - Trunc(Damage/10)
+                     ...<span class="ext">otherwise</span></pre>
+
+    <p>
+<b class="prefix">Basics:</b> First, we compute the maximum distance permitted
+     by our warp factor. This is the permitted movement distance for
+     our ship. Both values may change during movement.</p>
+    <pre class="exl">Max_dist =
+   Warp^2            ...<span class="ext">for normal engines</span>
+   Warp^2 * 2        ...<span class="ext">for <a href="hullfunc.html#gravitonic">gravitonic</a> engines</span>
+
+Permitted_dist =
+   Max_dist          ...<span class="ext">if ship has fuel</span>
+   1                 ...<span class="ext">if ship has no fuel, and <tt class="cfg"><a href="config.html#AllowNoFuelMovement">AllowNoFuelMovement</a></tt> is on</span>
+   0                 ...<span class="ext">if ship has no fuel, and <tt class="cfg"><a href="config.html#AllowNoFuelMovement">AllowNoFuelMovement</a></tt> is off</span></pre>
+    <p>PHost uses a time-based reasoning to move ships. Normally, a
+     ship has one time unit to move. It doesn't need to use that unit
+     completely. A ship moving towards a 32 ly waypoint at
+     Warp 8 will usually reach that waypoint after one-half time
+     unit. Mine hits can cause the ship to stop or change speed after a
+     particular time. If a <a href="missions.html#7">towed</a> ship breaks
+     free after its tower hit a mine, for example, it can use the
+     remaining time not used by its tower to reach its own
+     waypoint.</p>
+    <p>The distance a ship is allowed to move is computed using the
+     identity</p>
+    <pre class="exl">Movement_distance =
+   Max_dist * Movement_time</pre>
+   
+
+   <h4 class="heading"><a name="fuelusage">Fuel Usage</a></h4>
+    <pre class="exl">Fuel_usage =
+   Trunc((ERnd(Total_ship_mass/10) * Distance * Engine_fuel_usage)
+           / (10000 * Max_dist))
+                     ...<span class="ext">if <tt class="cfg"><a href="config.html#UseAccurateFuelModel">UseAccurateFuelModel</a></tt> is off</span>
+   Total_ship_mass
+    * (1.0 - Exp(-(Engine_fuel_usage * Distance) / (Max_dist * 100000)))
+                     ...<span class="ext">if <tt class="cfg"><a href="config.html#UseAccurateFuelModel">UseAccurateFuelModel</a></tt> is on</span></pre>
+    <p>Note that the <tt class="cfg"><a href="config.html#UseAccurateFuelModel">UseAccurateFuelModel</a></tt> formula can yield
+     fractional values. In case ship movement occurs in multiple
+     phases (because the ship hits a mine), these fractional values are
+     added up, and arithmetically rounded at the end. In contrast,
+     non-accurate movement rounds after every step.</p>
+    <p>If the ship successfully finishes its journey (i.e. does not
+     hit a mine), <tt>Distance</tt> is the same as
+     <tt>Movement_distance</tt>. This is what client programs assume
+     to predict your fuel usage.</p>
+    <p>The <tt>Engine_fuel_usage</tt> is part of the engine definition
+     (<tt class="file">engspec.dat</tt>), and differs for all engines and
+     speeds. Most reference sheets tabulate <tt>Engine_fuel_usage /
+      (Warp^2)</tt> because that yields nicer numbers.</p>
+   
+   
+
+   <h4 class="heading"><a name="movedist">Movement Distance</a></h4>
+    <p>Ship movement is computed in exact numbers. PHost computes the
+     angle to the ship's waypoint, and moves it there using
+     double-precision floating point. Thus, it is possible that a ship
+     hits a mine after 17.3 ly at coordinates (2351.56, 1792.35).
+     For reporting, and for actually placing the ship in the game
+     universe, PHost has to round.</p>
+    <pre class="exl">New_position =
+   (Waypoint_X, Waypoint_Y)
+                     ...<span class="ext">if</span> Distance_moved = Distance_to_waypoint
+                        <span class="ext">(i.e. waypoint reached exactly)</span>
+   (Position_X + Ceil(Distance_moved * Sin(Heading)),
+    Position_Y + Ceil(Distance_moved * Cos(Heading)))
+   ...<span class="ext">with</span>
+      Heading = ArcTan(Waypoint_X - Position_X, Waypoint_Y - Position_Y)</pre>
+    <p>Two noteworthy properties of this formula:</p>
+    <ul>
+     <li>Because of the <tt>Ceil(...)</tt>, PHost guarantees you to be
+      able to move your maximum distance. A distance of 81 ly can
+      always be covered with Warp 9, rounding effects will never
+      reduce it below. Regarding fuel consumption, the excess is free
+      (and, regarding ramscoop, it doesn't generate fuel).</li>
+     <li>Rounding can cause mine hits to be reported slightly outside
+      the minefield.</li>
+    </ul>
+    <p>For example, if you set a 90 ly waypoint, your ship will
+     most likely move, say, 81.4 ly, but will only burn fuel for
+     81 ly, and its ramscoop will only make fuel for
+     81 ly.</p>
+   
+
+   <h4 class="heading"><a name="ramscoop">Ramscoop</a></h4>
+    <p>Ships with <a href="hullfunc.html#ramscoop">Ramscoop</a> gather up thin
+     intersteller matter during movement, and convert that into fuel. This fuel is
+     available <em>after</em> movement. It can not be used for
+     movement. If the ship hits a web mine, it will first lose fuel to
+     the webs, and then receive its ramscoop fuel (i.e. it will end
+     the turn with fuel, even if the webs sucked it dry before).</p>
+    <pre class="exl">Fuel_made_by_ramscoop =
+   Trunc(<tt class="cfg"><a href="config.html#RamScoopFuelPerLY">RamScoopFuelPerLY</a></tt>
+         * (Distance_moved_uncloaked + 0.5*Distance_moved_cloaked))</pre>
+    <p>A ship can move a part of its journey cloaked and another part
+     uncloaked if it hits a mine that brings it above the
+     <tt class="cfg"><a href="config.html#DamageLevelForCloakFail">DamageLevelForCloakFail</a></tt> limit.</p>
+    <p>Only regular movement produces fuel. Hyperjumping, chunneling,
+     and all movement not produced by the ship's engines (i.e. being
+     towed, ion storm, etc.) do not cause fuel to be made. The ship
+     can, however, tow another ship or intercept a ship. Reportedly,
+     ships do not make fuel while intercepting in some HOST versions;
+     hence in PHost up to 4.0e, they don't make fuel either. In
+     current versions, this restriction no longer exists.</p>
+   
+
+   <h4 class="heading"><a name="gravwell">Gravity Wells</a></h4>
+    <p>A planet's mass will pull every ship in a certain distance
+    towards the planet (default: 3 ly). This can be used to save fuel:
+    move just to the edge of the warp well and let the planet pull
+    you. To move inside a warp well, you must go at Warp 1; Warp 1
+    ships are not pulled.</p>
+    <p>
+<b class="prefix">Preconditions:</b> </p>
+    <ul>
+     <li>
+<tt class="cfg"><a href="config.html#AllowGravityWells">AllowGravityWells</a></tt> is enabled;</li>
+     <li>Ship does not already orbit a planet;</li>
+     <li>Ship has moved by itself (<a href="missions.html#7">towed
+       ships</a> move with their tower, and are affected by gravity
+      wells if their tower is);</li>
+     <li>If the ship has <a href="hullfunc.html#hyperdrive">hyperjumped</a>, it is
+      affected only if <tt class="cfg"><a href="config.html#AllowHyperjumpGravWells">AllowHyperjumpGravWells</a></tt> is enabled;</li>
+     <li>If the ship has moved normally, it is affected only if its
+      speed is not Warp 1.</li>
+    </ul>
+    <p>A ship is pulled towards the planet for which the following
+     holds:</p>
+    <ul>
+     <li>If <tt class="cfg"><a href="config.html#RoundGravityWells">RoundGravityWells</a></tt> is enabled, the distance
+      between ship and planet must be less or equal to
+      <tt class="cfg"><a href="config.html#GravityWellRange">GravityWellRange</a></tt>.</li>
+     <li>If <tt class="cfg"><a href="config.html#RoundGravityWells">RoundGravityWells</a></tt> is disabled, the two
+      conditions <tt>(Abs(Planet_X - Ship_X) &lt;=
+       <tt class="cfg"><a href="config.html#GravityWellRange">GravityWellRange</a></tt></tt> and
+      <tt>(Abs(Planet_Y - Ship_Y) &lt;=
+       <tt class="cfg"><a href="config.html#GravityWellRange">GravityWellRange</a></tt></tt> must be fulfilled (i.e. the
+      planet must be no more than <tt class="cfg"><a href="config.html#GravityWellRange">GravityWellRange</a></tt> light
+      years from the ship in X and Y direction; wrapping is supported).</li>
+    </ul>
+    <p>If more than one planet is in range, the ship is pulled towards
+     the one with the highest Id. If no planet is in range, the ship
+     is not affected.</p>
+    <p>While the ship is moved by gravity wells, it does not need fuel,
+     and is not in danger of hitting mines.</p>
+   
+
+   <h4 class="heading"><a name="intercept">Intercept Resolution</a></h4>
+    <p>PHost's movement method requires all waypoints to be known
+     before movement starts. For <a href="missions.html#8">intercept</a>,
+     it therefore attempts to sort ships into an order such that all
+     intercept targets move before their respective interceptors. In
+     case of circular intercept, this cannot be done, so it is treated
+     specially:</p>
+    <pre class="exl">Waypoint_X =
+   (Sum(Position_X) + Adjust_X) / Num_ships_in_loop
+
+Waypoint_Y =
+   (Sum(Position_Y) + Adjust_Y) / Num_ships_in_loop
+
+Adjust_X =
+   0                 ...<span class="ext">if <tt class="cfg"><a href="config.html#AllowWraparoundMap">AllowWraparoundMap</a></tt> is off</span>
+   i * Map_dimension_X
+       ...<span class="ext">where</span> 0 &lt;= i &lt; Num_ships_in_loop
+          <span class="ext">such that</span> Sum((Position_X - Waypoint_X)^2) <span class="ext">is minimal</span>
+
+Adjust_Y =
+   0                 ...<span class="ext">if <tt class="cfg"><a href="config.html#AllowWraparoundMap">AllowWraparoundMap</a></tt> is off</span>
+   j * Map_dimension_Y
+       ...<span class="ext">where</span> 0 &lt;= j &lt; Num_ships_in_loop
+          <span class="ext">such that</span> Sum((Position_Y - Waypoint_Y)^2) <span class="ext">is minimal</span></pre>
+    <p>The <tt>Adjust_X</tt> and <tt>Adjust_Y</tt> parameters are
+     used only in <a href="advanced.html#wrapmap">wraparound-map</a> games, and
+     attempt to make sure that ships move the minimum possible
+     distance. They are found by iterating all possible <tt>i</tt> and
+     <tt>j</tt> values and picking the best fit. In PHost below
+     4.0k/3.4m, they are always zero.</p>
+   
+  
+
+  <h3 class="heading"><a name="hyp"><b>Hyperjumping</b></a></h3>
+   <p>
+<a href="hullfunc.html#hyperdrive">Hyperjump ships</a> can use their
+    hyperdrive instead of the normal engines to move. See the
+    <a href="fcodes.html#HYP">HYP</a> friendly code for preconditions for
+    hyperjumping.</p>
+   <pre class="exl">Fuel_used =
+   50
+
+New_position =
+   (Waypoint_X, Waypoint_Y)
+                     ...<span class="ext">if</span> Distance_to_waypoint &gt;= 340
+                        <span class="ext">and</span> Distance_to_waypoint &lt;= 360
+   (Position_X + Sgn(DX) * Trunc(350 * Abs(DX) / Distance_to_waypoint) + 0.4999999,
+    Position_Y + Sgn(DY) * Trunc(350 * Abs(DY) / Distance_to_waypoint) + 0.4999999)
+   ...<span class="ext">with</span>
+      DX = Waypoint_X - Position_X
+      DY = Waypoint_Y - Position_Y</pre>
+  
+
+  <h3 class="heading"><a name="gd"><b>Glory Device</b></a></h3>
+   <p>
+<a href="hullfunc.html#glorydevicelowdamage">Glory Devices</a>, when set off, do
+    damage to all ships and planets at the same location. The Glory
+    Device ship itself will explode and thus be destroyed.</p>
+   <pre class="exl">Damage_done_to_ship =
+   Trunc(Trunc(100 * <tt class="cfg"><a href="config.html#MineHitDamageFor100KT">MineHitDamageFor100KT</a></tt> / Hull_mass) / DF)
+   ...<span class="ext">with</span>
+      DF = 10  ...<span class="ext">if it's a <a href="hullfunc.html#glorydevicelowdamage">GloryDeviceLowDamage</a> (the advanced version),</span>
+                  <span class="ext">and ship owned by same player as glory device</span>
+                      <span class="ext">or players are allied, and GD player offers <a href="alliances.html#s">ship</a> and <a href="alliances.html#c">combat</a> level</span>
+      DF = 5   ...<span class="ext">if it's a <a href="hullfunc.html#glorydevicehighdamage">GloryDeviceHighDamage</a> (the simple version)</span>
+                  <span class="ext">and ship owned by same player as glory device</span>
+                      <span class="ext">or players are allied, and GD player offers <a href="alliances.html#s">ship</a> and <a href="alliances.html#c">combat</a> level</span>
+      DF = 1   ...<span class="ext">otherwise</span>
+
+Supplies_added_to_planet =
+   Trunc(Native_clans / 10)
+                     ...<span class="ext">if natives are Amorphous</span>
+   0                 ...<span class="ext">otherwise</span>
+
+Native_clans_survived =
+   0                 ...<span class="ext">if natives are Amorphous</span>
+   Native_clans      ...<span class="ext">if natives are Bovinoid or Reptilian</span>
+   Trunc(0.6 * Native_clans)
+                     ...<span class="ext">otherwise</span>
+
+Colonist_clans_survived =
+   Colonist_clans    ...<span class="ext">if colonists are Lizard or Crystal</span>
+   Trunc(0.6 * Colonist_clans)
+                     ...<span class="ext">otherwise</span>
+
+Mines_remaining =
+   Trunc(0.75 * Mines)
+
+Factories_remaining =
+   Trunc(0.75 * Factories)
+
+Defense_posts_remaining =
+   Trunc(0.75 * Defense_posts)</pre>
+  
+
+  <h3 class="heading"><a name="colonize"><b>Colonizing</b></a></h3>
+   <p>Using the <a href="missions.html#6">colonize</a> mission, ships can
+    land on planets, be unloaded and disassembled, to start a new
+    colony. You use that only if you want to get rid of a ship,
+    normally, it suffices to unload colonists to start a colony.</p>
+   <pre class="exl">Colonist_clans_on_planet =
+   Colonist_clans_on_ship + Trunc(Ship_crew / 100) + 1
+
+Neutronium_added_to_planet =
+   Neutronium_on_ship
+
+Money_added_to_planet =
+   Money_on_ship
+
+Tritanium_added_to_planet =
+   Tritanium_on_ship + Trunc(<tt class="cfg"><a href="config.html#RecycleRate">RecycleRate</a></tt> * Tritanium_built_into_ship / 100)
+   ...<span class="ext">with</span>
+      Tritanium_built_into_ship =
+         Hull_tritanium_cost
+         + Engine_tritanium_cost * Num_engines
+         + Beam_tritanium_cost * Num_beams
+         + Torp_launcher_tritanium_cost * Num_torp_launchers</pre>
+   <p>Duranium and Molybdenum are recycled according to the same
+    formula as Tritanium.</p>
+   <p>Note that ammunition on the ship is not recycled, and does not
+    yield minerals for the colony.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ 
+ <h2 class="heading"><a name="combat"><b>Combat</b></a></h2>
+  <h3 class="heading"><a name="ship-start"><b>Starting Parameters for Ships</b></a></h3>
+   <ul>
+    <li>Unless another rule says the ship starts with no shields, its
+     starting <em>shield level</em> is:
+     <pre class="exl">Trunc(100 - 2*Damage/3)
+                     ...<span class="ext">if <a href="config.html#PlayerRace">ship is Lizard</a></span>
+Trunc(100 - Damage)  ...<span class="ext">otherwise</span></pre>
+     Note that in particular a ship's fuel does not affect its combat
+     shield level; a ship without fuel fighting a planet (with the
+     planet using the <a href="fcodes.html#NUK">NUK</a> friendly code) will
+     start with full shields unless another rule says otherwise.</li>
+    <li>A ship's <em>combat mass</em> is:
+     <pre class="exl">Hull_mass + Trunc(ESB_Rate * Engine_cost / 100)
+...<span class="ext">plus 50 if ship is Fed</span></pre>
+     The <em>Engine_cost</em> is the monetary cost of one engine of
+     the ship. The <em>ESB_Rate</em> is the sum of the following
+     components:
+     <ul>
+      <li>
+<tt class="cfg"><a href="config.html#EngineShieldBonusRate">EngineShieldBonusRate</a></tt>
+       if enabled (see <tt class="cfg"><a href="config.html#AllowEngineShieldBonus">AllowEngineShieldBonus</a></tt>,
+       <tt class="cfg"><a href="config.html#AllowESBonusAgainstPlanets">AllowESBonusAgainstPlanets</a></tt>)</li>
+      <li>
+<tt class="cfg"><a href="config.html#EModEngineShieldBonusRate">EModEngineShieldBonusRate</a></tt>
+       if appropriate, see <a href="exp.html">Experience</a>. Note that
+       this component even applies when the normal Engine/Shield bonus
+       does not.</li>
+     </ul>
+</li>
+    <li>A ship's weapons are limited if the ship is damaged.
+     <pre class="exl">Beam_count =
+   Ship_beams        ...<span class="ext">if ship has <a href="hullfunc.html#fullweaponry">Full Weaponry</a></span>
+   Min(Ship_beams, Max_beams - Trunc(Max_beams * Damage / Divisor))
+                     ...<span class="ext">otherwise</span>
+
+Tube_count =
+   Ship_tubes        ...<span class="ext">if ship has <a href="hullfunc.html#fullweaponry">Full Weaponry</a></span>
+   Min(Ship_tubes, Max_tubes - Trunc(Max_tubes * Damage / Divisor))
+                     ...<span class="ext">otherwise</span>
+
+Bay_count =
+   Basis_bays + Bonus_bays
+   ...<span class="ext">with</span>
+      Basis_bays =
+         Ship_bays   ...<span class="ext">if ship has <a href="hullfunc.html#fullweaponry">Full Weaponry</a></span>
+         Max_bays - Trunc(Max_bays * Ship_damage / Divisor)
+                     ...<span class="ext">otherwise</span>
+      Bonus_bays =
+         <tt class="cfg"><a href="config.html#ExtraFighterBays">ExtraFighterBays</a></tt> + <tt class="cfg"><a href="config.html#EModExtraFighterBays">EModExtraFighterBays</a></tt>
+                     ...<span class="ext">if</span> Basis_bays &gt; 0
+         0           ...<span class="ext">otherwise</span>
+
+Divisor =
+   150               ...<span class="ext">if <a href="config.html#PlayerRace">ship is Lizard</a></span>
+   100               ...<span class="ext">otherwise</span></pre>
+     <em>Max_beams</em>, <em>Max_tubes</em> and <em>Max_bays</em>
+     are the maximum amounts allowed by the ship's hull.</li>
+   </ul>
+  
+
+  <h3 class="heading"><a name="planet-start"><b>Starting Parameters for Planets</b></a></h3>
+   <p>A planet's defense is reduced if the planet gets damaged.</p>
+   <pre class="exl">Eff_Planet_Defense =
+   Trunc(Planet_Defense * (100 - Damage) / 100)
+Eff_Base_Defense =
+   Trunc(Base_Defense * (100 - Damage) / 100)
+Eff_Total_Defense =
+   Trunc((Base_Defense + Planet_Defense) * (100 - Damage) / 100)</pre>
+   <p>Note that <tt>Eff_Total_Defense</tt> can differ from
+    <tt>Eff_Planet_Defense + Eff_Base_Defense</tt> due to
+    rounding.</p>
+   <p>A base's tech level is reduced if the base gets damaged. Here's
+    the formula for beam tech, it applies to the other areas as well. </p>
+   <pre class="exl">Eff_Beam_Tech =
+   Beam_Tech
+   ...<span class="ext">at most</span> Trunc((100 - Base_damage) / 10)
+   ...<span class="ext">at least 1</span></pre>
+   <p>Planet's equipment in combat:</p>
+   <pre class="exl">Combat_mass =
+   100 + Eff_Planet_Defense
+   ...<span class="ext">plus</span> Eff_Base_Defense <span class="ext">if base exists</span>
+
+Beam_type =
+   Round(Sqrt(Eff_Planet_Defense / 2))
+                     ...<span class="ext">if no base</span>
+   Max(above, Eff_Beam_Tech)
+                     ...<span class="ext">if base present</span>
+
+Beam_count =
+   Round(Sqrt(Eff_Total_Defense / 3))
+   ...<span class="ext">at most 10 if <tt class="cfg"><a href="config.html#AllowAlternativeCombat">AllowAlternativeCombat</a></tt> is off</span>
+   ...<span class="ext">at most 20 if <tt class="cfg"><a href="config.html#AllowAlternativeCombat">AllowAlternativeCombat</a></tt> is on</span>
+
+Torp_type =
+   Round(Sqrt(Eff_Planet_Defense / 2))
+                     ...<span class="ext">if no base</span>
+   Max(above, Eff_Torp_Tech)
+                     ...<span class="ext">if base present</span>
+
+Tube_count =
+   Round(Sqrt(Eff_Total_Defense / 4))
+   ...<span class="ext">at most 20</span>
+
+Torp_count =
+   Tube_count * <tt class="cfg"><a href="config.html#PlanetaryTorpsPerTube">PlanetaryTorpsPerTube</a></tt>
+   ...<span class="ext">plus</span> Trunc(Base_torp_cost / Torp_money_cost(Torp_type))
+      <span class="ext">if base present and <tt class="cfg"><a href="config.html#UseBaseTorpsInCombat">UseBaseTorpsInCombat</a></tt> enabled</span>
+   ...<span class="ext">at most 255</span>
+
+   Base_torp_cost =
+      Torp_money_cost(1) * Torps_in_storage(1)
+      + Torp_money_cost(2) * Torps_in_storage(2)
+      ...
+      + Torp_money_cost(10) * Torps_in_storage(10)
+
+Bay_count =
+   Round(Sqrt(Eff_Planet_Defense))
+   ...<span class="ext">plus 5 if base present</span>
+
+Fighter_count =
+   Round(Sqrt(Eff_Planet_Defense)) + Base_fighters</pre>
+  
+
+  <h3 class="heading"><a name="duringcombat"><b>Combat Formulas</b></a></h3>
+   <h4 class="heading"><a name="weaponspecs">Weapon Specs</a></h4>
+    <pre class="exl">Beam_hit_odds = Eff_<tt class="cfg"><a href="config.html#BeamHitOdds">BeamHitOdds</a></tt>
+    + Trunc((Beam_Kill_Power + Beam_Expl_Power) * Eff_<tt class="cfg"><a href="config.html#BeamHitBonus">BeamHitBonus</a></tt> / 100)
+Beam_recharge_rate = <tt class="cfg"><a href="config.html#BeamRechargeRate">BeamRechargeRate</a></tt>
+    + Trunc((Beam_Kill_Power + Beam_Expl_Power) * Eff_<tt class="cfg"><a href="config.html#BeamRechargeBonus">BeamRechargeBonus</a></tt> / 100)
+Beam_recharge_per_tick = Random(Beam_recharge_rate)
+
+Torp_hit_odds = Eff_<tt class="cfg"><a href="config.html#TorpHitOdds">TorpHitOdds</a></tt>
+    + Trunc((Torp_Kill_Power + Torp_Expl_Power) * Eff_<tt class="cfg"><a href="config.html#TorpHitBonus">TorpHitBonus</a></tt> / 100)
+Torp_recharge_rate = Eff_<tt class="cfg"><a href="config.html#TubeRechargeRate">TubeRechargeRate</a></tt>
+    + Trunc((Torp_Kill_Power + Torp_Expl_Power) * Eff_<tt class="cfg"><a href="config.html#TubeRechargeBonus">TubeRechargeBonus</a></tt> / 100)
+Torp_recharge_per_tick = Random(Torp_recharge_rate)
+
+Bay_recharge_rate = Eff_<tt class="cfg"><a href="config.html#BayRechargeRate">BayRechargeRate</a></tt> + Eff_<tt class="cfg"><a href="config.html#BayRechargeBonus">BayRechargeBonus</a></tt> * Num_Bays
+Bay_recharge_per_tick = Random(Bay_recharge_rate)</pre>
+    <p>
+<em>Eff_XXX</em> means the effective value of a configuration
+     option, which consists of the actual configuration value plus the
+     <a href="exp.html#combat">experience modifier</a> of the unit using
+     the weapon.</p>
+   
+
+   <h4 class="heading"><a name="weaponeffects">Weapon Effects</a></h4>
+    <p>Every weapon hit is defined by three values:</p>
+    <ul>
+     <li>The <em>Expl_Power</em> is the explosive power which
+      reduces the unit's shields and damages the hull.</li>
+     <li>The <em>Kill_Power</em> is the amount of gamma radiation
+      emitted, which kills crew.</li>
+     <li>Weapons may emit <em>Death Rays</em> instead, which have a
+      different characteristics. Death rays also kill crew when the
+      ship still has shields, and do not damage the hull.</li>
+    </ul>
+
+    <p>
+<b class="prefix">Beams:</b>  The <tt>Expl_Power</tt> and <tt>Kill_Power</tt>
+     are taken from the weapon definition. A beam emits death rays if
+     its <tt>Expl_Power</tt> is zero. If the owner of the weapon is
+     Privateer, the <tt>Kill_Power</tt> is tripled. The beam's charge
+     affects its power; a beam fired at charge 600 has only 60% of its
+     normal power.</p>
+    <pre class="exl">Expl_Power =
+   Trunc(Beam_expl_power * Beam_charge / 1000)
+Kill_Power =
+   Trunc(Beam_kill_power * Beam_charge / 1000) * PF
+   ...<span class="ext">with</span> PF=3 <span class="ext">if beam owner is privateer,</span> PF=1 <span class="ext">otherwise</span></pre>
+    <p>
+<b class="prefix">Torpedoes:</b>  The <tt>Expl_Power</tt> and
+     <tt>Kill_Power</tt> are taken from the weapon definition. If
+     <tt class="cfg"><a href="config.html#AllowAlternativeCombat">AllowAlternativeCombat</a></tt> is off, the values are doubled
+     (note that some clients already display the doubled values). A
+     torpedo emits death rays if its <tt>Expl_Power</tt> is zero.</p>
+    <p>
+<b class="prefix">Fighters:</b>  The <tt>Expl_Power</tt> and
+     <tt>Kill_Power</tt> are defined by <tt class="cfg"><a href="config.html#FighterBeamExplosive">FighterBeamExplosive</a></tt> and
+     <tt class="cfg"><a href="config.html#FighterBeamKill">FighterBeamKill</a></tt>, respectively. Fighters never fire
+     death rays.</p>
+   
+
+   
+   <h4 class="heading"><a name="nonac">Normal Combat</a></h4>
+    <p>The following formulas are
+     used if <tt class="cfg"><a href="config.html#AllowAlternativeCombat">AllowAlternativeCombat</a></tt> is off. In this case,
+     all results are integers, weapon hits do at least one point of
+     damage.</p>
+    <pre class="exl">Shield_damage =
+   Trunc(1.5 + ((Expl_Power * Eff_<tt class="cfg"><a href="config.html#ShieldDamageScaling">ShieldDamageScaling</a></tt>
+                + Kill_Power * Eff_<tt class="cfg"><a href="config.html#ShieldKillScaling">ShieldKillScaling</a></tt>) / (Mass + 1)))
+
+Hull_damage =
+   Trunc(1.5 + ((Shield_damage * Eff_<tt class="cfg"><a href="config.html#HullDamageScaling">HullDamageScaling</a></tt> / (Mass + 1)))
+
+Crew_killed =
+   Trunc(0.5 + ((Kill_Power * Eff_<tt class="cfg"><a href="config.html#CrewKillScaling">CrewKillScaling</a></tt>) / (Mass + 1)))
+   ...<span class="ext">at least 1 if the weapon emits Death Rays.</span></pre>
+   
+
+   <h4 class="heading"><a name="ac">Alternative Combat</a></h4>
+    <p>The following formulas are used if
+     <tt class="cfg"><a href="config.html#AllowAlternativeCombat">AllowAlternativeCombat</a></tt> is on. In this case,
+     results can be fractional numbers, and damages are tracked in
+     fractions. Therefore, weapon hits can do less than one point of
+     damage.</p>
+    <pre class="exl">Shield_damage =
+   (Expl_Power * Eff_<tt class="cfg"><a href="config.html#ShieldDamageScaling">ShieldDamageScaling</a></tt>
+    + Kill_Power * Eff_<tt class="cfg"><a href="config.html#ShieldKillScaling">ShieldKillScaling</a></tt>) / (Mass + 1)
+
+Hull_damage =
+   (Expl_Power * Eff_<tt class="cfg"><a href="config.html#HullDamageScaling">HullDamageScaling</a></tt>) / (Mass + 1)
+
+Crew_killed =
+   (Kill_Power * Eff_<tt class="cfg"><a href="config.html#CrewKillScaling">CrewKillScaling</a></tt>) / (Mass + 1)</pre>
+
+    
+    
+
+    <p>
+<em>Eff_XXX</em> means the effective value of a configuration
+     option, which consists of the actual configuration value plus any
+     <a href="exp.html#combat">experience modifier</a> of the unit being
+     hit (these are the defensive bonuses).</p>
+   
+  
+
+  <h3 class="heading"><a name="shipcombateffects"><b>Result for Ships</b></a></h3>
+   <p>
+<b class="prefix">Ship captured:</b> If a ship was captured in combat (because
+    it lost its crew), it changes ownership. It receives a small
+    emergency crew (the capturing ship doesn't lose any crew beyond
+    that killed in combat, though).</p>
+   <pre class="exl">Crew_after_combat =
+   Min(10, Hull_crew)</pre>
+
+   <h4 class="heading"><a name="debris">Cyborgs beam debris</a></h4>
+    <p>If a Borg ship (<tt class="cfg"><a href="config.html#PlayerRace">PlayerRace</a></tt> = 6) destroys another
+     ship, it will attempt to beam up debris of the destroyed
+     ship.</p>
+    <pre class="exl">Neutronium_gathered =
+   Neutronium_on_ship
+
+Tritanium_gathered =
+   Tritanium_on_ship + Hull_tritanium_cost</pre>
+    <p>Duranium and Molybdenum are gathered using the same formula as
+     Tritanium. The order is Tritanium, Duranium, Molybdenum; if the
+     cargo room is full before all minerals are gathered, the excess
+     is not loaded up.</p>
+   
+  
+
+  <h3 class="heading"><a name="planetcombateffects"><b>Result for Planets</b></a></h3>
+   <p>
+<b class="prefix">Planet lost:</b> If a planet was lost in combat, it changes
+    ownership. If the planet had a starbase, that one is destroyed.</p>
+   <pre class="exl">Defense_after_combat =
+   0
+Colonists_after_combat =
+   Trunc(Colonists * Eff_SurvivalRate / 100)
+      ...<span class="ext">where</span> Eff_SurvivalRate =
+            Trunc(<tt class="cfg"><a href="config.html#ColonistCombatCaptureRate">ColonistCombatCaptureRate</a></tt>[Ship_Owner] * <tt class="cfg"><a href="config.html#ColonistCombatSurvivalRate">ColonistCombatSurvivalRate</a></tt>[Planet_Owner] / 100)
+      ...<span class="ext">at least 1</span>
+Colonist_happiness_after_combat =
+   Colonist_happiness - Trunc(Eff_SurvivalRate / 2)
+      ...<span class="ext">at least</span> <tt class="cfg"><a href="config.html#MinimumHappiness">MinimumHappiness</a></tt>
+Experience_points_after_combat =
+   Trunc(Experience_points * Eff_SurvivalRate / 100)
+Natives_after_combat =
+   Trunc(Natives * <tt class="cfg"><a href="config.html#NativeCombatSurvivalRate">NativeCombatSurvivalRate</a></tt> / 100)
+Native_happiness_after_combat =
+   Native_happiness - 20
+      ...<span class="ext">at least</span> <tt class="cfg"><a href="config.html#MinimumHappiness">MinimumHappiness</a></tt></pre>
+
+   <p>
+<b class="prefix">Planet won:</b> Ammunition that was fired in combat is used
+    from the starbase's storage first. The base also takes damage first.</p>
+   <pre class="exl">Fighters_lost =
+   Min(Fighters_launched_in_combat, Base_fighters)</pre>
+  <p>Torpedoes used in combat are made up of all types' storage, so
+   after combat, the base loses torpedoes of all types. PHost uses the
+   following algorithm:</p>
+  <pre class="exl">Torpedo_costs =
+   Torps_fired * Torp_money_cost(Torp_type)
+
+Repeat
+   For i:=1 To 10     <span class="ext">(iterate through all torpedo types)</span>
+      If (Torps_in_storage(i) &gt; 0) And (Torpedo_costs &gt; Torp_money_cost(i))
+         <span class="ext">Remove one torpedo of type</span> i
+         <span class="ext">Decrease</span> Torpedo_costs <span class="ext">by</span> Torp_money_cost(i)
+      EndIf
+   EndFor
+Until <span class="ext">the above loop didn't find any more torpedoes to remove</span></pre>
+   <p>This attempts to make sure losses are distributed equally among
+    all types.</p>
+
+   <p>
+<b class="prefix">Ending Status:</b> The planet can take part in several fights
+    during a turn. After all these fights are completed, damage effects
+    are computed.</p>
+   <pre class="exl">Base_damage_after_combat =
+   Base_damage + Damage_taken
+   ...<span class="ext">if that is 100 or more, the base is destroyed</span>
+
+Base_defense_after_combat =
+   Trunc(Base_defense * Damage_taken / 100)
+
+Max_base_tech =
+   Max(1, Trunc((100 - Base_damage_after_combat) / 10))
+
+Defense_after_combat =
+   Trunc(Planet_defense * Damage_taken / 100)</pre>
+   <p>The <tt>Max_base_tech</tt> is the maximum tech level the base can
+    have after combat. Tech levels above that limit are reduced.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ 
+ <h2 class="heading"><a name="minefields"><b>Minefields</b></a></h2>
+  <h3 class="heading"><a name="mine-flow"><b>Minefield Action Flowchart</b></a></h3>
+   <p>This table lists all events that affect or are related to
+    minefields, in the order in which they happen.</p>
+   <center><table class="t" border="border">
+    <tr valign="top">
+     <th align="center">Stage</th>
+     <th align="center">Action</th>
+     <th align="center">Details</th>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MinefieldDecay">MinefieldDecay</a></td>
+     <td>Minefields decay</td>
+     <td><a href="#minedecay">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MineLaying">MineLaying</a></td>
+     <td>Ships perform mine lay missions (e.g.
+      <a href="missions.html#3">Lay Mines</a> and
+      <a href="missions.html#9-7">Lay Web Mines</a>).</td>
+     <td><a href="#minelay">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MinesDestroyMines">MinesDestroyMines</a></td>
+     <td>Overlapping hostile mines destroy each other</td>
+     <td><a href="#mdm">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MineSweeping">MineSweeping</a></td>
+     <td>Ships <a href="missions.html#2">sweep enemy mines</a> or
+      <a href="fcodes.html#msc">scoop own mines</a>.</td>
+     <td><a href="#minesweep">Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MinefieldScan">MinefieldScan</a></td>
+     <td>Ships generate <a href="missions.html#2">mine scan reports</a>
+</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#WebDraining">WebDraining</a></td>
+     <td>Web fields drain fuel from ships inside the field</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#MoveIonStorms">MoveIonStorms</a></td>
+     <td>Ion storms move (means: their old position determines which
+      minefields they <a href="#ion-eff">hide</a>)</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BuildTorpedoes">BuildTorpedoes</a></td>
+     <td>Ships <a href="fcodes.html#mkt">build torpedoes</a> (means:
+      torpedoes built on ships cannot be laid the same turn).</td>
+     <td></td>
+    </tr>
+     <td><a href="pcontrol.html#BaseMissions_1">BaseMissions_1</a></td>
+     <td>This includes the <a href="base.html#sbm-3">Load Torpedoes onto
+      Ships</a> mission (means: torpedoes loaded here cannot be laid
+     the same turn).</td>
+     <td></td>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Movement">Movement</a></td>
+     <td>Ships move (and are thus vulnerable to mine hits).</td>
+     <td><a href="#minehit">Mine Hit Formulas</a></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#SupplyRepair_2">SupplyRepair_2</a></td>
+     <td>Ships repair themselves (e.g. repair mine hit damage)</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#BaseMissions_2">BaseMissions_2</a></td>
+     <td>This includes the <a href="base.html#sbm-1">Refuel Ships</a> mission
+      which loads new fuel onto ships (e.g. those that lost it in
+      webs)</td>
+     <td></td>
+    </tr>
+    <tr valign="top">
+     <td><a href="pcontrol.html#Combat">Combat</a></td>
+     <td>Combat</td>
+     <td><a href="#combat">Combat formulas</a></td>
+    </tr>
+   </table></center>
+  
+  <h3 class="heading"><a name="minegen"><b>General</b></a></h3>
+   <p>Minefields consist of an integer number of minefield units. From
+    that, the minefield's radius is computed:</p>
+   <pre class="exl">Minefield_radius =
+   Sqrt(Mine_units)</pre>
+   <p>Internally, PHost uses that exact value. In messages,
+    the radius is reported as <tt>Trunc(Minefield_radius)</tt>, the
+    diameter is reported as <tt>2 * Trunc(Minefield_radius)</tt>.</p>
+   <p>Some clients evaluate the <tt>Mine_units</tt> directly to plot
+    minefields a little more exact. For example, PCC plots
+    <tt>Round(Minefield_radius)</tt>.</p>
+  
+
+  <h3 class="heading"><a name="minedecay"><b>Mine Decay</b></a></h3>
+   <p>Each turn, minefields decay and shrink a little.</p>
+   <pre class="exl">Mine_units_after_decay =
+   Trunc(Mine_units * (100 - <tt class="cfg"><a href="config.html#MineDecayRate">MineDecayRate</a></tt>) / 100)
+                     ...<span class="ext">if minefield contains normal mines</span>
+   Trunc(Mine_units * (100 - <tt class="cfg"><a href="config.html#WebMineDecayRate">WebMineDecayRate</a></tt>) / 100)
+                     ...<span class="ext">if minefield contains web mines</span></pre>
+  
+
+  <h3 class="heading"><a name="minelay"><b>Mine Laying</b></a></h3>
+   <p>Torpedo ships can <a href="missions.html#3">lay mines</a>. The same
+    formulas apply to <a href="missions.html#9-7">web laying</a>.</p>
+   <pre class="exl">Torps_laid =
+   Min(Torps_available, Trunc((Max_units - Existing_units) / Conversion_rate))
+   ...0 <span class="ext">if</span> Conversion_rate <span class="ext">is zero or</span> Existing_units &gt;= Max_units
+   ...<span class="ext">where</span>
+      Conversion_rate =
+         Trunc(Torp_type^2 * Min(<tt class="cfg"><a href="config.html#UnitsPerTorpRate">UnitsPerTorpRate</a></tt>[Ship_owner],
+                                 <tt class="cfg"><a href="config.html#UnitsPerTorpRate">UnitsPerTorpRate</a></tt>[Minefield_owner]) / 100)
+      Max_units =
+         <tt class="cfg"><a href="config.html#MaximumMinefieldRadius">MaximumMinefieldRadius</a></tt>[Minefield_owner] ^ 2
+         ...<span class="ext">if it is a normal mine field</span>
+         <tt class="cfg"><a href="config.html#MaximumWebMinefieldRadius">MaximumWebMinefieldRadius</a></tt>[Minefield_owner] ^ 2
+         ...<span class="ext">if it is a web field</span>
+
+Units_laid =
+   Torps_laid * Conversion_rate</pre>
+   <p>
+<tt>Existing_units</tt> is the number of mine units in the field
+    we're adding to, 0 if it is a new field. <tt>Torps_available</tt>
+    is the number of Torps allowed for laying using
+    <a href="fcodes.html#mdX">mdX</a> or an extended mission like
+    <a href="missions.html#21">Lay Minefield</a>. Note that
+    <tt>Ship_owner</tt> and <tt>Minefield_owner</tt> can differ if
+    <a href="fcodes.html#miX">miX</a> or an extended mission is used.</p>
+   <p>PHost refuses adding torpedoes to a minefield that is close to
+    its maximum size if that would exceed the maximum. For
+    example, Robots cannot add a Mark 8 torpedo (type 10) to
+    a 99 ly (=9801 units) minefield if the maximum radius is
+    100 ly, because 9801+400 = 10201 which is more than the
+    allowed 10000. In pathological configurations, PHost may even
+    refuse to lay a new minefield if laying a single torpedo would
+    already exceed the limit.</p>
+  
+
+  <h3 class="heading"><a name="mdm"><b>Overlapping Minefields Explode</b></a></h3>
+   <p>
+<b class="prefix">Preconditions:</b> If two minefields overlap, i.e.
+    <tt>Radius_1 + Radius_2 &gt; Sqrt((X_1-X_2)^2 + (Y_1-Y_2)^2)</tt>,
+    they interact <em>unless</em> any of the following holds:</p>
+   <ul>
+    <li>minefields are of different type (web vs. normal) and
+     <tt class="cfg"><a href="config.html#AllowMinesDestroyWebs">AllowMinesDestroyWebs</a></tt> is disabled (default)</li>
+    <li>minefields are owned by same player</li>
+    <li>minefield owners are allies, and have a mutual
+     <a href="alliances.html#m">mine-level</a> alliance</li>
+   </ul>
+
+   <p>In the 1:1 case, i.e. two hostile minefields overlapping, the
+    following formula is used:</p>
+   <pre class="exl">Mines_exploding =
+   Min(Units_1, Units_2)
+                     ...<span class="ext">if</span> Dist = 0
+   Units_1           ...<span class="ext">if</span> A &lt; 0
+   Units_2           ...<span class="ext">if</span> A &gt; D
+   Units_1 - A^2     ...<span class="ext">otherwise</span>
+   ...<span class="ext">with</span>
+      D = <span class="ext">Distance between minefield centers</span>
+      A = (Units_1 - Units_2 + D^2) / (2*D)
+      Units_1, Units_2 =
+          <span class="ext">Number of mine units contained in both fields</span></pre>
+
+   <p>This formula is used with
+    <tt class="cfg"><a href="config.html#AlternativeMinesDestroyMines">AlternativeMinesDestroyMines</a></tt> enabled when a minefield
+    is laid or enlarged to overlap an old one. In this case, PHost
+    iterates through all other minefields in Id order, checks whether
+    there is a hostile overlap, and applies the above formula.</p>
+
+   <p>During the <a href="pcontrol.html#MinesDestroyMines">Mines destroy
+     Mines</a> stage of host processing, PHost uses more complicated
+    formulas. The basic ideas are the following: a minefield that
+    overlaps <em>N</em> hostile minefields shrinks at a speed of
+    <em>N</em> minefield units per time unit. For each minefield pair,
+    we can therefore compute the time until the overlap is gone. PHost
+    now computes the minimum such time, and removes
+    <tt>N * Time</tt> units from all minefields. At least
+    one overlap is gone now. All the speeds are now recomputed, and
+    the algorithm restarts if overlaps remain.</p>
+   <pre class="exl">Time_until_overlap_gone =
+   Min(U1 / S1, U2 / S2)
+                     ...<span class="ext">if</span> D=0
+                        <span class="ext">(i.e. concentric minefields)</span>
+   U1 / S1           ...<span class="ext">if</span> U2*S1 - U1*S2 &gt;= D^2 * S1
+                        <span class="ext">(i.e. field 2 eliminates field 1 completely)</span>
+   U2 / S2           ...<span class="ext">if</span> U1*S2 - U2*S1 &gt;= D^2 * S2
+                        <span class="ext">(i.e. field 1 eliminates field 2 completely)</span>
+   (U1 - A^2) / S1   ...<span class="ext">if</span> S1 = S2
+   ((U1-U2-D^2)*S1 - (U1-U2+D^2)*S2 + 2*Sqrt(D^2 * (U2*S1^2 - (U1+U2-D^2)*S1*S2 + U1*S2^2)))
+     / (S1 - S2)^2   ...<span class="ext">otherwise</span>
+   ...<span class="ext">with</span>
+      D = <span class="ext">Distance between minefield centers</span>
+      A = (U1 - U2 + D^2) / (2*D)
+      U1,U2 = <span class="ext">Mine units in both fields</span> (Units_1, Units_2)
+      S1,S2 = <span class="ext">Shrink speeds, i.e. overlap counts for both fields</span></pre>
+   <p>The frightening last formula is the solution to
+    <tt>Sqrt(U1 - S1*x) + Sqrt(U2 - S2*x) = D</tt>
+    obtained using Mathematica.</p>
+   <p>PHost's actual implementation is heavily optimized for speed.
+    It does not consider all minefields at once; instead it groups
+    them into possibly interacting partitions first (i.e. start by
+    picking an arbitrary minefield, and add all that may interact
+    with it considering owner, type and location, add all that may
+    interact with the fields just added, and so on). In
+    addition, to guarantee reasonable progress, it always advances
+    time by a minimum amount <tt>Epsilon</tt>, which can make a
+    minefield lose a handful more units than required to remove all
+    overlaps. <tt>Epsilon</tt> currently is 1.0 divided by the maximum
+    overlap occuring in the current partition, but at least 1/16,
+    empirically chosen by testing as a compromise between precision
+    and speed.</p>
+   <p>To predict mines-destroy-mines at client-side, it probably
+    suffices to use an <tt>Epsilon</tt> of 1/16 all the time.</p>
+   <p>After computing all losses, PHost attempts to sort them in a way
+    that they can be reasonably incorporated into the game data, and
+    reported to players. The above formulas may yield results such as
+    &quot;minefield pair #17/#233 loses 0.12 units&quot;, but since the unit
+    count must be an integer, PHost has to round again. Let
+    <tt>Loss(A,B)</tt> be the loss of minefield pair A/B as computed
+    according to the above algorithm. The amount ultimately reported
+    using <a href="utildata.html#29">util.dat record 29</a> and the message
+    will be</p>
+   <pre class="exl">Rounded_loss(A,B) =
+   Min(Ceil(Loss(A,B)), Units_A, Units_B)</pre>
+   <p class="new">
+<b>New v4.1a:</b> In case this formula causes a minefield to lose
+    less mines than needed to resolve all overlaps, PHost will finally
+    remove the excess using <a href="utildata.html#53">util.dat record 53</a>.
+    This generally happens only when many overlaps exist with a single
+    field.</p>
+  
+
+  <h3 class="heading"><a name="minesweep"><b>Mine Sweeping</b></a></h3>
+   <p>
+<a href="missions.html#2">Mine sweeping</a> comes in two flavours:
+    normal sweeping and scooping. Scooping is selected using the
+    <a href="fcodes.html#msc">msc</a> friendly code or the
+    <a href="missions.html#23">Scoop Torpedoes</a> extended mission.
+    Mine sweeping scans all minefields in range, and destroys hostile
+    minefields if possible. Mine scooping, in addition, gathers up
+    torpedoes from a minefield owned by the same player as the ship,
+    and turns it back into torpedoes.</p>
+   <pre class="exl">Units_swept =
+   Beam_contribution + Fighter_contribution
+
+Beam_contribution =
+   Beam_count * Beam_type^2 * Sweep_rate
+   ...<span class="ext">where</span> Sweep_rate <span class="ext">is <tt class="cfg"><a href="config.html#WebMineSweepRate">WebMineSweepRate</a></tt> or <tt class="cfg"><a href="config.html#MineSweepRate">MineSweepRate</a></tt></span>
+                     ...<span class="ext">if ship has beams, is within range, and field not</span>
+                        <span class="ext"><a href="#ion-eff">hidden by ion storm</a></span>
+   0                 ...<span class="ext">otherwise</span>
+
+Fighter_contribution =
+   Fighter_count * <tt class="cfg"><a href="config.html#FighterSweepRate">FighterSweepRate</a></tt>
+                     ...<span class="ext">if ship has bays, and is within <tt class="cfg"><a href="config.html#FighterSweepRange">FighterSweepRange</a></tt>,</span>
+                        <span class="ext">and minefield is a normal minefield</span>
+                            <span class="ext">or ship is owned by colonies and <tt class="cfg"><a href="config.html#AllowColoniesSweepWebs">AllowColoniesSweepWebs</a></tt> is enabled</span>
+   0                 ...<span class="ext">otherwise</span>
+
+Torps_scooped =
+   Min(Trunc(Mine_units / Conversion_rate), Free_cargo_room, Mission_limit)
+   ...<span class="ext">where</span>
+      Conversion_rate =
+         Trunc(Torp_type^2 * <tt class="cfg"><a href="config.html#UnitsPerTorpRate">UnitsPerTorpRate</a></tt>[Ship_owner] / 100)
+
+Units_scooped =
+   Mine_units        ...<span class="ext">if</span> Trunc(MineUnits / Conversion_rate) = Torps_scooped
+   Torps_scooped * Conversion_rate
+                     ...<span class="ext">otherwise</span></pre>
+
+   <p>The <tt>Units_scooped</tt> formula put in other words:
+    If, after scooping the requested number of torpedoes, the
+    equivalent of a fractional torpedo remains (i.e. less than
+    <tt>Conversion_rate</tt> mine units), the minefield is completely
+    removed.</p>
+   <p>If the <a href="missions.html#23">Scoop Torpedoes</a> mission is
+    used, the parameter specifies the maximum number of torpedoes to
+    scoop <em>from each applicable minefield</em>, not the total
+    amount. This is denoted by the <tt>Mission_limit</tt> variable
+    above. If the regular <a href="missions.html#2">Mine Sweep</a> mission
+    together with the <a href="fcodes.html#msc">msc</a> friendly code is used,
+    there is no <tt>Mission_limit</tt>.</p>
+  
+
+  
+  
+
+  <h3 class="heading"><a name="minehit"><b>Mine Hits</b></a></h3>
+   <h4 class="heading"><a name="minehitodds">Mine Hit Odds</a></h4>
+    <p>The probability that a ship hits a mine depends on the type of
+     the minefield and the ship's speed.</p>
+    <pre class="exl">Mine_hit_odds =
+   0                 ...<span class="ext">if</span> Speed &lt;= Safe_warp
+   Max(0, Base - (9 - Speed) * Bonus / 100)
+   ...<span class="ext">with</span>
+      (Base, Bonus) =
+          <tt class="cfg"><a href="config.html#WebMineHitOdds">WebMineHitOdds</a></tt>, <tt class="cfg"><a href="config.html#WebMineOddsWarpBonusX100">WebMineOddsWarpBonusX100</a></tt>
+                     ...<span class="ext">if web minefield</span>
+          <tt class="cfg"><a href="config.html#MineHitOdds">MineHitOdds</a></tt>, <tt class="cfg"><a href="config.html#MineOddsWarpBonusX100">MineOddsWarpBonusX100</a></tt>
+                     ...<span class="ext">if ship is not cloaked, normal minefield</span>
+          <tt class="cfg"><a href="config.html#MineHitOddsWhenCloakedX10">MineHitOddsWhenCloakedX10</a></tt>/10, <tt class="cfg"><a href="config.html#CloakMineOddsWarpBonusX100">CloakMineOddsWarpBonusX100</a></tt>
+                     ...<span class="ext">if ship is cloaked, normal minefield</span></pre>
+    <p>If you put the normal integer option values into this formula,
+     you will get out a (possibly fractional) percentage, 0 to
+     100. This is the probability that the ship hits a mine when
+     moving through 1 ly of the minefield.</p>
+    <p>All relevant options are arrayized and can therefore be
+     different for each player. PHost consults the <em>ship
+      owner's</em> value when moving a particular ship. It does not
+     matter who owns the minefield.</p>
+    <p>PHost uses standard probability calculus to determine whether a
+     ship successfully passes a minefield and, if it hits a mine,
+     where that happens. For your convenience, here is the formula
+     that a ship successfully passes a minefield of a given size
+     (which is not in this form used in PHost):</p>
+    <pre class="exl">Percentage =
+   100 * (((100 - Mine_hit_odds)/100) ^ Distance)</pre>
+   
+
+   <h4 class="heading"><a name="minehiteff">Mine Hit Effects</a></h4>
+    <pre class="exl">Damage_taken =
+   Trunc(100 * <tt class="cfg"><a href="config.html#MineHitDamageFor100KT">MineHitDamageFor100KT</a></tt> / Hull_mass)
+                     ...<span class="ext">for normal mines</span>
+   Trunc(100 * <tt class="cfg"><a href="config.html#WebHitDamageFor100KT">WebHitDamageFor100KT</a></tt> / Hull_mass)
+                     ...<span class="ext">for web mines</span></pre>
+    <p>Other effects of a mine hit (all of them are checked, in this order):</p>
+    <ul>
+     <li>if the ship hit a web mine, it burns
+      <tt>Max(<tt class="cfg"><a href="config.html#WebHitFuelLoss">WebHitFuelLoss</a></tt>, Fuel/6)</tt> fuel, and stops
+      (warp 0).</li>
+     <li>if the ship is Lizard and has 150% damage or more, it
+      explodes. Lizard ships with more than 100% damage are permitted
+      to continue their move (and thus bring their towee home, for
+      example), but will explode after their movement is finished.</li>
+     <li>if the ship is not Lizard and has 100% damage or more, it explodes.</li>
+     <li>if the ship exceeds the <tt class="cfg"><a href="config.html#DamageLevelForCloakFail">DamageLevelForCloakFail</a></tt>, it
+      de-cloaks (this affects its mine hit odds for further movement,
+      if any).</li>
+     <li>if the ship has <a href="hullfunc.html#hardenedengines">hardened
+       engines</a>, it continues movement normally (unless it hit a web
+      mine, in which case its speed is now 0).</li>
+     <li>otherwise,
+      <ul>
+       <li>if <tt class="cfg"><a href="config.html#HullTechNotSlowedByMines">HullTechNotSlowedByMines</a></tt> = 0, its
+        speed is recomputed according to the speed limit formula at the
+        beginning of this section. It continues movement for the
+        remaining time with that speed. In other words,
+        <tt>Permitted_dist</tt> is reduced to
+        <tt>Distance_moved + New_max_dist * (1.0 - Movement_time_used)</tt>.</li>
+       <li>otherwise, if <tt>Hull_tech &lt;
+         <tt class="cfg"><a href="config.html#HullTechNotSlowedByMines">HullTechNotSlowedByMines</a></tt></tt>, the ship's
+        <tt>Permitted_dist</tt> is reduced by 10 ly. For example, a
+        regular ship moving at Warp 9 has a <tt>Permitted_dist</tt>
+        of 81 ly. The first mine hit reduces that to 71 ly,
+        the second one to 61 ly, and so on.</li>
+       <li>otherwise, if <tt>Hull_tech &gt;=
+         <tt class="cfg"><a href="config.html#HullTechNotSlowedByMines">HullTechNotSlowedByMines</a></tt></tt>, the ship continues
+        moving normally.</li>
+      </ul>
+     </li>
+    </ul>
+   
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ 
+ <h2 class="heading"><a name="wormholes"><b>Wormholes</b></a></h2>
+  <h3 class="heading"><a name="wormspecs"><b>General Specs</b></a></h3>
+   <p>The size of the wormhole entry point depends on its mass.</p>
+   <pre class="exl">Wormhole_radius =
+   (Wormhole_mass ^ (<tt class="cfg"><a href="config.html#WrmEntryPowerX100">WrmEntryPowerX100</a></tt> / 100)) / 2</pre>
+   <p>Note that PHost uses the exact fractional value internally. Ufos
+    will report <tt>Trunc(Wormhole_radius)</tt> (versions up to 3.3d
+    always report 5).</p>
+
+   <p>
+<b class="prefix">Endpoint Movement:</b>  Wormhole endpoints move each
+    turn. They move towards their waypoint up to
+    <tt class="cfg"><a href="config.html#WrmDisplacement">WrmDisplacement</a></tt> lightyears in X/Y direction, and add
+    some random jitter of <tt class="cfg"><a href="config.html#WrmRandDisplacement">WrmRandDisplacement</a></tt>.</p>
+   <pre class="exl">Endpoint_displacement =
+   Waypoint_displacement + Random_displacement
+   ...<span class="ext">where</span>
+      Random_displacement =
+         Random(1 + 2*<tt class="cfg"><a href="config.html#WrmRandDisplacement">WrmRandDisplacement</a></tt>) - <tt class="cfg"><a href="config.html#WrmRandDisplacement">WrmRandDisplacement</a></tt>
+      Waypoint_displacement =
+         Waypoint_position - Endpoint_position
+         ...<span class="ext">at most</span> <tt class="cfg"><a href="config.html#WrmDisplacement">WrmDisplacement</a></tt>
+         ...<span class="ext">at least</span> -<tt class="cfg"><a href="config.html#WrmDisplacement">WrmDisplacement</a></tt></pre>
+   <p>
+<b class="prefix">Size changes:</b>  Wormholes change their mass and
+    instability each turn.</p>
+   <pre class="exl">Mass_change =
+   <tt class="cfg"><a href="config.html#WrmMassAdd">WrmMassAdd</a></tt> + Random(1 + 2*<tt class="cfg"><a href="config.html#WrmRandMass">WrmRandMass</a></tt>) - <tt class="cfg"><a href="config.html#WrmRandMass">WrmRandMass</a></tt>
+
+Instability_change =
+   -<tt class="cfg"><a href="config.html#WrmStabilityAddX10">WrmStabilityAddX10</a></tt> / 10 + Random(1 + 2*<tt class="cfg"><a href="config.html#WrmRandStability">WrmRandStability</a></tt>) - <tt class="cfg"><a href="config.html#WrmRandStability">WrmRandStability</a></tt></pre>
+   <p>The mass is an integer in the range 1..32767, the instability is
+    a possibly fractional value in range 0..100. Note that if the mass
+    drops to zero by this process, the wormhole dies, and PHost will set
+    the start and end coordinates to (0,0).</p>
+  
+
+  <h3 class="heading"><a name="wrs"><b>Scanning for Wormholes</b></a></h3>
+   <p>Let <tt>Ship_dist</tt> be the distance between the scanning
+    ship and the center of the wormhole entry point (the X,Y from
+    <tt class="file">wormhole.txt</tt>).</p>
+
+   <p>
+<b class="prefix">Deterministic Scanning:</b> A ship sees all wormholes for
+    which <tt>Ship_dist &lt;= <tt class="cfg"><a href="config.html#WrmScanRange">WrmScanRange</a></tt></tt>. A ship
+    with the <a href="hullfunc.html#scansallwormholes">ScansAllWormholes</a>
+    function sees all wormholes for which
+    <tt>Ship_dist &lt;= 2 * <tt class="cfg"><a href="config.html#WrmScanRange">WrmScanRange</a></tt></tt>.
+    These rules are only applied if <tt class="cfg"><a href="config.html#WrmScanRange">WrmScanRange</a></tt> is not
+    0.</p>
+
+   <p>
+<b class="prefix">Probabilistic Scanning:</b> The chance to see a wormhole
+    depends on its mass.</p>
+   <pre class="exl">Detection_radius =
+   10 * Wormhole_mass ^ (1/3)
+Detection_chance =
+   100%              ...<span class="ext">if</span> Ship_dist &lt;= Detection_radius
+   (4 - (Ship_dist/Detection_radius)^2) * 33.3%
+                     ...<span class="ext">if</span> Detection_radius &lt; Ship_dist &lt;= 2*Detection_radius
+   0%                ...<span class="ext">if</span> Ship_dist &gt; 2*Detection_radius</pre>
+   <p>For every wormhole, a dice is rolled.</p>
+   <ul>
+    <li>Ships with the
+     <a href="hullfunc.html#scansallwormholes">ScansAllWormholes</a> function
+     will see all wormholes found this way.</li>
+    <li>Other ships see only the closest wormhole found this way
+     (which need not really be the closest wormhole; there might be
+     one which is closer but which was not seen by chance).</li>
+   </ul>
+  
+
+  <h3 class="heading"><a name="wrt"><b>Wormhole Travel</b></a></h3>
+   <p>Ships must be within <tt>Wormhole_radius</tt> lightyears from
+    the endpoint's center to enter a wormhole.</p>
+   <p>Wormhole travel imposes some stress on the wormhole. The higher
+    the stress, the higher the chance of a travel failure.</p>
+   <pre class="exl">Wormhole_stress =
+   0                 ...<span class="ext">if</span> Ship_mass &lt; Wormhole_mass
+   ((Ship_mass / Wormhole_mass) - 1)^2
+                     ...<span class="ext">otherwise</span>
+
+Travel_failure_odds =
+   Wormhole_stress + Wormhole_instability
+     + (Wormhole_stress*Wormhole_instability / 10)
+
+Travel_failure_figure =
+   Random(100)
+
+Travel_fuel_usage =
+   <a href="#fuelusage">Fuel_usage</a>(Equiv_distance, <tt class="cfg"><a href="config.html#WrmTravelWarpSpeed">WrmTravelWarpSpeed</a></tt>)
+   ...<span class="ext">where</span> Equiv_distance = Wormhole_distance / <tt class="cfg"><a href="config.html#WrmTravelDistDivisor">WrmTravelDistDivisor</a></tt></pre>
+   <p>
+<font color="#ff0000"><img src="red_arr.gif" alt="==&gt;" height="13" width="13" align="bottom"></font> Note that PHost up to version 4.0j/3.4l truncates the
+    <tt>Travel_failure_odds</tt> value to an integral number. Later
+    versions use the exact value.</p>
+   <p>
+<b class="prefix">Possible outcomes of wormhole travel:</b> </p>
+   <pre class="exl">Travel_fuel_usage &gt; Fuel
+   <span class="ext">Travel fails:</span>
+      New_ship_X   = 1000 + Random(2001)
+      New_ship_Y   = 1000 + Random(2001)
+      Damage_taken = 25 + Random(75)
+Travel_fuel_usage &lt;= Fuel <span class="ext">and</span> Travel_failure_figure &gt;= Travel_failure_odds
+   <span class="ext">Safe travel:</span>
+      New_ship_X   = Endpoint_X - 10 + Random(21)
+      New_ship_Y   = Endpoint_Y - 10 + Random(21)
+      Damage_taken = 0
+Travel_fuel_usage &lt;= Fuel <span class="ext">and</span> Travel_failure_figure &lt; Travel_failure_odds
+   <span class="ext">Successful travel with damage taken:</span>
+      New_ship_X   = Endpoint_X - 10 + Random(21)
+      New_ship_Y   = Endpoint_Y - 10 + Random(21)
+      Damage_taken = (Travel_failure_odds - Travel_failure_figure) ^ 2</pre>
+   <p>The wormhole instability provides a rating for the safety of
+    this wormhole. It is summarized and reported to players using the
+    following levels:</p>
+   <pre class="exl">Wormhole_stability_rating =
+   &quot;very stable&quot;     ...<span class="ext">if</span> Wormhole_instability &lt;= 5
+   &quot;stable&quot;          ...<span class="ext">if</span> Wormhole_instability &lt;= 15
+   &quot;mostly stable&quot;   ...<span class="ext">if</span> Wormhole_instability &lt;= 30
+   &quot;unstable&quot;        ...<span class="ext">if</span> Wormhole_instability &lt;= 50
+   &quot;very unstable&quot;   ...<span class="ext">if</span> Wormhole_instability &lt;= 80
+   &quot;completely unstable&quot;
+                     ...<span class="ext">otherwise</span></pre>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+
+ 
+ <h2 class="heading"><a name="ion"><b>Ion Storms</b></a></h2>
+  <p>Ion storm classes are described in the
+   <a href="rules.html#ion-specs">Rules</a> section.</p>
+  <p>The results of all the formulas below are limited by the
+   <tt class="cfg"><a href="config.html#MaximumIonStormRadius">MaximumIonStormRadius</a></tt> and
+   <tt class="cfg"><a href="config.html#MaximumIonStormVoltage">MaximumIonStormVoltage</a></tt> configuration options.</p>
+  <h3 class="heading"><a name="ion-move"><b>Storm Movement</b></a></h3>
+   <pre class="exl">Speed   = 8              ...<span class="ext">if</span> Voltage &gt; 250
+          6              ...<span class="ext">if</span> Radius &lt; 200
+          2 + Random(3)  ...<span class="ext">otherwise, i.e. random between 2 and 4</span>
+Heading = Old_heading - 10 + Random(21)
+                         ...<span class="ext">i.e. change by +/- 10 degrees</span></pre>
+  
+  <h3 class="heading"><a name="ion-new"><b>New Storms</b></a></h3>
+   <pre class="exl">Initial_voltage =
+    5 + Random(Trunc(Number_of_ships_in_game) / 5)
+    ...<span class="ext">that is, stronger storms later in the game</span>
+Initial_radius =
+    10 + Random(190)
+    ...<span class="ext">that is, 10 to 200</span>
+   </pre>
+   <p>The initial speed is chosen according to regular movement
+    rules.</p>
+   <p>The initial location depends on the setting of
+    <tt class="cfg"><a href="config.html#AllowWraparoundMap">AllowWraparoundMap</a></tt>.</p>
+   <h4 class="heading"><a name="gen-id2603980">Wraparound enabled</a></h4>
+    <p>With wraparound enabled, storms appear at a random place, with
+     random heading.</p>
+   
+   <h4 class="heading"><a name="gen-id2603992">Wraparound disabled</a></h4>
+    <p>With wraparound disabled, storms appear in the outer regions of
+     the map, moving roughly inwards.</p>
+    <p>First, PHost picks an <tt>Angle</tt> (0..360 degrees) and a
+     <tt>Distance</tt> (500..1200).</p>
+    <pre class="exl">Initial_X =
+    Round(Center_X + Sin(Angle)*Distance*Size_X/2000)
+Initial_Y =
+    Round(Center_Y + Sin(Angle)*Distance*Size_Y/2000)
+Initial_heading =
+    Angle + 140 + Random(81)
+    ...<span class="ext">that is, towards the galaxy center, but at most 40 degrees</span>
+       <span class="ext">to the left or right</span></pre>
+    <p>The <tt>Center_X/Y</tt> and <tt>Size_X/Y</tt> are center and
+     size of the universe, and are derived from
+     <tt class="cfg"><a href="config.html#WraparoundRectangle">WraparoundRectangle</a></tt>. That parameter should therefore
+     still be set, even when wraparound is not used.</p>
+    <p>With the default <tt class="cfg"><a href="config.html#WraparoundRectangle">WraparoundRectangle</a></tt> of
+     <tt>1000,1000,3000,3000</tt>, ion storms will appear within a
+     distance of 500..1200 from the galaxy center. This is the same as
+     with HOST. For larger, smaller, or non-square universes, the
+     formula will adjust the distance accordingly.</p>
+   
+  
+  <h3 class="heading"><a name="ion-grow"><b>Growing Storms</b></a></h3>
+   <pre class="exl">Voltage_change =
+   2 * Random(6)
+   ...<span class="ext">i.e. 0 to 10 in steps of two</span>
+Radius_change =
+   Random(4)
+   ...<span class="ext">i.e. 0 to 3</span>
+New_voltage =
+   Old_voltage + Voltage_change + Additional_gain
+
+New_radius =
+   Old_radius - Radius_change
+   ...<span class="ext">if</span> Old_radius &gt; Radius_change
+   1 - (Old_radius - Radius_change)
+   ...<span class="ext">otherwise</span></pre>
+   <p>The <tt>Additional_gain</tt> consists of four bonuses that are
+    given to each storm. Note that, because growing storms always have
+    odd voltages, adding one will turn the storm into a weakening one.
+    All four conditions are checked, so the bonus may be anything
+    between zero and four.</p>
+   <pre class="exl">Additional_gain =
+   +1   ...<span class="ext">if second rule was used for</span> New_radius
+   +1   ...<span class="ext">with a 1% chance</span>
+   +1   ...<span class="ext">with a 2.5% chance if</span> New_voltage &gt; 320
+   +1   ...<span class="ext">with a 10% chance if</span> New_voltage &gt; 500</pre>
+  
+  <h3 class="heading"><a name="ion-weaken"><b>Weakening Storms</b></a></h3>
+   <pre class="exl">Voltage_change =
+   4 + 2 * Random(6)
+   ...<span class="ext">i.e. 4 to 14 in steps of two</span>
+Radius_change =
+   Random(11)
+   ...<span class="ext">i.e. 0 to 10</span>
+New_voltage =
+   Old_voltage - Voltage_change
+   ...<span class="ext">Storm disappears if this is zero or less</span>
+New_radius =
+   Old_radius + Radius_change</pre>
+   <p>
+<b class="prefix">Pancaking Effect:</b>  The pancaking effect has a
+    probability of 1:33 to occur, and happens after normal radius and
+    voltage changes. This may change the storm into a growing one.</p>
+   <pre class="exl">Voltage_after_pancaking =
+   Round(Sqrt(New_voltage))
+Radius_after_pancaking =
+   2 * New_radius</pre>
+  
+  <h3 class="heading"><a name="ion-merge"><b>Merging storms</b></a></h3>
+   <p>Storms <tt>Id_1</tt> and <tt>Id_2</tt> merge if they partially overlap:
+    <tt>Distance_of_centers^2 &lt;= Radius_1^2 + Radius_2^2</tt>.</p>
+   <pre class="exl">New_X =
+    Trunc((X_1 * Voltage_1 + X_2 * Voltage_2) / (Voltage_1 + Voltage_2))
+New_Y =
+    Trunc((Y_1 * Voltage_1 + Y_2 * Voltage_2) / (Voltage_1 + Voltage_2))
+    ...<span class="ext">i.e. weighed average; closer to center of stronger storm</span>
+New_Radius =
+    Trunc(Sqrt(Radius_1^2 + Radius_2^2))
+    ...<span class="ext">i.e. the storm is larger than each of the original ones</span>
+New_voltage =
+    Trunc((Voltage_1 * Radius_1^2 + Voltage_2 * Radius_2^2) / (Radius_1^2 + Radius_2^2))
+    ...<span class="ext">i.e. weighed average</span></pre>
+   <p>The Id of the new storm is the same as the Id of the stronger
+    storm; if they are equally strong, it is the higher of the two.
+    The new heading and speed are taken from that storm.</p>
+   <p>Whether the new storm is growing or weakening depends upon
+    whether the computed <tt>New_voltage</tt> is odd or even.</p>
+  
+
+  <h3 class="heading"><a name="ion-eff"><b>Effects</b></a></h3>
+   <p>
+<b class="prefix">Ships:</b>  All storms de-cloak ships that don't have
+    <a href="hullfunc.html#advancedcloak">advanced cloaking</a>. Storms stronger
+    than 150 MeV affect all ships that do not cloak or were thus
+    uncloaked, and which do not have an <a href="hullfunc.html#ionshield">Ion
+     Shield</a>.</p>
+   <p>Essentially, this means that ships with advanced cloak are safe
+    from ion storms while they are cloaked. However, this means they
+    cannot do anything else while inside the storm. Ships with Ion
+    Shield, in contrast, can do any mission without being in danger of
+    getting damaged. The Ion Shield alone will not help them stay
+    cloaked, though.</p>
+   <pre class="exl">Ship_new_location_X = Round(Ship_location_X + Sin(Heading) * Distance)
+Ship_new_location_Y = Round(Ship_location_Y + Cos(Heading) * Distance)
+   ...<span class="ext">with</span>
+      Distance = 0.75 * Storm_warp^2
+      Heading  = Storm_heading * PI/180   <span class="ext">(i.e. converted to radiant)</span>
+
+Ship_damage_taken =
+   Trunc((Random(200) + Storm_voltage - Ship_mass - 20 * Ship_engine) * Exp_modificator)
+   ...<span class="ext">with</span> Exp_modificator =
+         1        ...<span class="ext">if <tt class="cfg"><a href="config.html#NumExperienceLevels">NumExperienceLevels</a></tt> = 0</span>
+         1 - (Ship_experience_level / <tt class="cfg"><a href="config.html#NumExperienceLevels">NumExperienceLevels</a></tt>)
+                  ...<span class="ext">otherwise</span>
+   ...<span class="ext">plus 50 if ship does not have fuel</span>
+   ...<span class="ext">at least zero, of course</span>
+Ship_damage =
+   Ship_damage + Ship_damage_taken
+Ship_crew =
+   Trunc(Ship_crew * (100 - Ship_damage_taken) / 100)
+Ship_experience_gain =
+   Trunc(<tt class="cfg"><a href="config.html#EPShipIonStorm100MEV">EPShipIonStorm100MEV</a></tt> * (Storm_voltage - 100) / 100)</pre>
+
+   <p>
+<b class="prefix">Minefields:</b> Ion storms can hide minefields from scanning
+    ships. A minefield is hidden if all of the following conditions
+    apply:</p>
+   <ul>
+    <li>The storm radius is strictly greater than the minefield
+     radius, i.e. <tt>Storm_radius &gt; Minefield_radius</tt>.</li>
+    <li>The minefield center lies inside the ion storm, i.e.
+     <tt>Distance_between_centers &lt;= Storm_radius</tt>
+</li>
+    <li>The scanning ship belongs to a different player than the
+     minefield.</li>
+   </ul>
+   <p>A hidden minefield cannot be <a href="missions.html#2">swept or
+     seen</a> using beams alone. If the ship can use fighters to
+    sweep (<tt class="cfg"><a href="config.html#FighterSweepRate">FighterSweepRate</a></tt> nonzero), those will see and
+    sweep the minefield, though.</p>
+  
+ <p align="right" class="screenonly"><a href="#TOP">Back to top</a></p>
+<hr>
+<p>Last updated 31 May 2015.</p>
+
+     </td>
+    </tr>
+    <tr>
+     <td class="nav">&nbsp;</td>
+     <td>
+      <hr style="display: none;"><!-- spacer for non-CSS browsers -->
+      <address style="text-align: right; padding-top: 2em;">
+       Mail <a href="mailto:support@phost.de">support@phost.de</a> for
+       support, ideas, bug reports, questions.
+       <a href="../contact.html">Contact Details</a></address>
+     </td>
+    </tr>
+  </table>
+ </body>
+</html>

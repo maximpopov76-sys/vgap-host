@@ -1,0 +1,32 @@
+{
+  "case": "a3_star_clusters",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "settings": {
+    "universe_type_index": 4,
+    "universe_type_value_in_MAP": 8,
+    "type_name": "Star clusters",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": {
+      "status": "observed trailer; field names/order inferred from author docs; not independently varied",
+      "trailer_words_u16_le": [5,20,100],
+      "documented_defaults": {"clusters_quantity":5,"planets_per_cluster":20,"cluster_size_radius_ly":100}
+    }
+  },
+  "artifacts": {"map":"a3.map","screenshot":null,"xyplan_dat":null,"homes_lst":null,"bmp":null},
+  "map_header_words": [8,800,11,300,297,343,200,122,26,292,255,394,70,4,0,1],
+  "map_size": 2038,
+  "header_len": 32,
+  "trailer_len": 6,
+  "trailer_words_u16_le": [5,20,100],
+  "trailer_raw_hex": "05 00 14 00 64 00",
+  "homes_1based": [301,298,344,201,123,27,293,256,395,71,5],
+  "geometry": {"n":500,"sumX":988724,"sumY":1000216,"minX":1001,"maxX":2993,"minY":1009,"maxY":2993,"cx":1977.4,"cy":2000.4,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI Advanced options + flags check","independent field-name/order verification"]
+}

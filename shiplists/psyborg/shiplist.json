@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "psyborg",
+  "name": "Psyborg Shiplist",
+  "version": "(undated)",
+  "author": "The Psyborg",
+  "era": "1996, HOST",
+  "description": "Psyborg Shiplist (undated) (HOST ship list, 1996, HOST). Author: The Psyborg.",
+  "source": "ALIST/PSYBORG.ZIP::.",
+  "dat_set_sha256": "6202153131c64dbf9d866c02f4d860c0fb7ae5d303ad0829293a5e2416734905",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "only documentation is OUTPUT.DOC (Word 6.0), no plain-text README",
+    "no RACE.NM/PLANET.NM"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

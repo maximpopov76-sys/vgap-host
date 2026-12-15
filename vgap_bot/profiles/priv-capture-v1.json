@@ -1,0 +1,49 @@
+{
+  "id": "priv-capture-v1",
+  "version": 1,
+  "race": 5,
+  "archetype": "capture",
+  "description": "Privateer Bands: tow capture, crew kills and gravitonic raiders.",
+  "phases": {
+    "early": {
+      "turns": [1, 20],
+      "objectives": {"expand": 5, "fleet": 5, "capture": 6, "deny": 4, "tech": 3},
+      "economy": {
+        "tax_policy": "growth",
+        "build_priority": ["colony_freighter", "warship", "supply_freighter"],
+        "colonize": "best_utility"
+      },
+      "fleet": {"roles": {"warship_medium": 2, "transport": 2}, "doctrine": "raid"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 20 or ship_count >= 5"
+    },
+    "mid": {
+      "turns": [21, 60],
+      "objectives": {"fleet": 7, "capture": 8, "deny": 5, "defend": 3, "tech": 4},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "base", "tech"]},
+      "fleet": {"roles": {"cruiser": 2, "carrier": 1}, "doctrine": "hunt"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 50 or enemy_fleet_ratio > 1.5"
+    },
+    "late": {
+      "objectives": {"fleet": 8, "capture": 9, "deny": 6, "defend": 3, "score": 6},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "tech", "base"]},
+      "fleet": {"roles": {"capital": 2, "carrier": 2}, "doctrine": "hunt"},
+      "diplomacy": {"stance": "hostile"}
+    }
+  },
+  "counters": [
+    {
+      "when": "neighbor_race in [3]",
+      "then": {"fleet": {"roles": {"escort": 2}, "doctrine": "hunt"}}
+    },
+    {
+      "when": "neighbor_race in [9]",
+      "then": {"fleet": {"roles": {"sweeper": 2}, "doctrine": "sweep"}}
+    },
+    {
+      "when": "neighbor_race in [4]",
+      "then": {"fleet": {"roles": {"escort": 1}}}
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "s5004-t100-self-r1-11-std": {
+    "matchId": "s5004-t100-self-r1-11-std",
+    "run": "run-0004",
+    "seed": 5004,
+    "turns": 100,
+    "started": "2026-12-14T16:27:09",
+    "duration": 333.311,
+    "finished": true,
+    "turn": 100,
+    "mp": {
+      "planets": 207,
+      "bases": 14,
+      "ships": 500,
+      "factories": 5079,
+      "mines": 5135,
+      "alchemists": 14,
+      "dry": 162,
+      "score": 6959
+    }
+  },
+  "s5005-t100-self-r1-11-std": {
+    "matchId": "s5005-t100-self-r1-11-std",
+    "run": "run-0005",
+    "seed": 5005,
+    "turns": 100,
+    "started": "2026-12-14T16:54:41",
+    "duration": 350.756,
+    "finished": true,
+    "turn": 100,
+    "mp": {
+      "planets": 192,
+      "bases": 18,
+      "ships": 500,
+      "factories": 5204,
+      "mines": 5582,
+      "alchemists": 11,
+      "dry": 125,
+      "score": 7325
+    }
+  },
+  "s5006-t100-self-r1-11-std": {
+    "matchId": "s5006-t100-self-r1-11-std",
+    "run": "run-0006",
+    "seed": 5006,
+    "turns": 100,
+    "started": "2026-12-14T18:13:23",
+    "duration": 309.065,
+    "finished": true,
+    "turn": 100,
+    "mp": {
+      "planets": 175,
+      "bases": 16,
+      "ships": 500,
+      "factories": 5807,
+      "mines": 5586,
+      "alchemists": 11,
+      "dry": 180,
+      "score": 7212
+    }
+  },
+  "s6001-t50-self-r1-11-std": {
+    "matchId": "s6001-t50-self-r1-11-std",
+    "run": "panel-candidate-v6",
+    "seed": 6001,
+    "turns": 50,
+    "started": "2026-12-15T12:59:01",
+    "duration": 135.802,
+    "finished": true,
+    "turn": 50,
+    "mp": {
+      "planets": 219,
+      "bases": 15,
+      "ships": 408,
+      "factories": 5435,
+      "mines": 5885,
+      "alchemists": 11,
+      "dry": 71,
+      "score": 5964
+    }
+  },
+  "s6002-t50-self-r1-11-std": {
+    "matchId": "s6002-t50-self-r1-11-std",
+    "run": "panel-candidate-v6",
+    "seed": 6002,
+    "turns": 50,
+    "started": "2026-12-15T13:01:31",
+    "duration": 135.889,
+    "finished": true,
+    "turn": 50,
+    "mp": {
+      "planets": 198,
+      "bases": 12,
+      "ships": 354,
+      "factories": 3467,
+      "mines": 3860,
+      "alchemists": 11,
+      "dry": 52,
+      "score": 5043
+    }
+  },
+  "s6003-t50-self-r1-11-std": {
+    "matchId": "s6003-t50-self-r1-11-std",
+    "run": "panel-candidate-v6",
+    "seed": 6003,
+    "turns": 50,
+    "started": "2026-12-15T13:04:00",
+    "duration": 149.362,
+    "finished": true,
+    "turn": 50,
+    "mp": {
+      "planets": 214,
+      "bases": 12,
+      "ships": 364,
+      "factories": 4614,
+      "mines": 5213,
+      "alchemists": 11,
+      "dry": 75,
+      "score": 5177
+    }
+  },
+  "s6004-t50-self-r1-11-std": {
+    "matchId": "s6004-t50-self-r1-11-std",
+    "run": "cycle-04",
+    "seed": 6004,
+    "turns": 50,
+    "started": "2026-12-14T21:38:10",
+    "duration": 125.499,
+    "finished": true,
+    "turn": 50,
+    "mp": {
+      "planets": 212,
+      "bases": 16,
+      "ships": 350,
+      "factories": 5250,
+      "mines": 5931,
+      "alchemists": 10,
+      "dry": 92,
+      "score": 4966
+    }
+  }
+}

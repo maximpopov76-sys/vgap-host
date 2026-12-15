@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "name": "s6004-r9-t43-50",
+  "description": "Cycle-04 worst turns for race 9: dry-fleet refuelling around the tanker at turn 43-50. The state books are warmed up from turn 1 because parking/roles/waypoints carry over.",
+  "match": "arena/matches/s6004-t50-self-r1-11-std",
+  "race": [9],
+  "from_turn": 43,
+  "to_turn": 50,
+  "warmup": true,
+  "intent_mode": "off",
+  "expected": "expected.json"
+}

@@ -1,0 +1,82 @@
+#
+#  Upgrading PHost 3.4c -> 4.1
+#
+#  This file contains the new options of PHost 4.1, compared to 3.4c. 
+#  When upgrading a running game, insert this file into your
+#  "%pconfig" section in pconfig.src. All settings are on backward-
+#  compatible values, so the game will continue almost unchanged.
+#
+
+NumShips                   = 500
+ExtendedSensorSweep        = No
+ColonistCombatSurvivalRate = 0
+AllowUniversalMinefieldFCode = Yes
+
+# This one supersedes RobotsBuildFighters etc. Be careful if you use
+# PlayerRace!
+AllowBuildFighters         = No,No,No,No,No,No,No,No,Yes,Yes,Yes
+
+# New Natives. The `AllowNewNatives' option was removed and replaced
+# by these four options. `AllowNewNatives = Yes' corresponds to
+# `NewNativesPerTurn = 1', `AllowNewNatives = No' means
+# `NewNativesPerTurn = 0'. The others were hard-coded in PHost 3.x.
+NewNativesPerTurn         = 1
+NewNativesPopulationRange = 2500,5000
+NewNativesRaceRate        = 1,1,1,1,1,1,1,1,1
+NewNativesGovernmentRate  = 1,1,1,1,1,1,1,1,1
+
+# Ion storms are turned off.
+IonStormActivity          = 0
+IonStormsHideMines        = Yes
+
+# Experience has been turned off. When you want to use it, set
+# `NumExperienceLevels = 4' and use the EModXXX options intended for
+# your ship list (or use your own values if you insist). Those in this
+# file are for Tim-compatible combat. The EPXXX options are all
+# optional.
+NumExperienceLevels       = 0
+ExperienceLevels          = 750,1500,3000,6000
+ExperienceLevelNames      = Recruit,Soldier,Experienced,Elite,Ultra Elite
+EPRecrewScaling           = 30
+EPShipAging               = 15
+EPPlanetAging             = 25
+EPPlanetGovernment        = 0
+EPShipMovement100LY       = 40
+EPShipHyperjump           = 30
+EPShipChunnel             = 30
+EPCombatKillScaling       = 800
+EPCombatDamageScaling     = 200
+EPShipAlchemy100KT        = 5
+EPShipIonStorm100MEV      = 80
+EModBayRechargeRate       = 1,2,3,4
+EModBayRechargeBonus      = 0,0,0,0
+EModBeamRechargeRate      = 0,0,0,0
+EModBeamRechargeBonus     = 0,0,0,0
+EModTubeRechargeRate      = 1,2,3,8
+EModBeamHitFighterCharge  = 0,0,0,0
+EModTorpHitOdds           = 9,18,27,35
+EModBeamHitOdds           = 0,0,0,0
+EModBeamHitBonus          = 0,0,0,0
+EModStrikesPerFighter     = 1,2,3,4
+EModFighterBeamExplosive  = 0,0,0,0
+EModFighterBeamKill       = 0,0,0,0
+EModFighterMovementSpeed  = 0,0,0,0
+EModMaxFightersLaunched   = 0,0,0,0
+EModTorpHitBonus          = 0,0,0,0
+EModTubeRechargeBonus     = 0,0,0,0
+EModExtraFighterBays      = 0,0,0,0
+EModEngineShieldBonusRate = 0,0,0,0
+EModShieldDamageScaling   = 0,0,0,0
+EModShieldKillScaling     = 0,0,0,0
+EModHullDamageScaling     = 0,0,0,0
+EModCrewKillScaling       = -5,-10,-15,-20
+EModMineHitOddsBonus      = 5,10,15,20
+EModPlanetaryTorpsPerTube = 0,0,0,0
+
+# This one is for combat. So far no combat configuration uses it.
+ShieldKillScaling         = 0
+
+# New commands; disable them for running games.
+CPEnableEnemies           = No
+CPEnableShow              = No
+CPEnableRefit             = No

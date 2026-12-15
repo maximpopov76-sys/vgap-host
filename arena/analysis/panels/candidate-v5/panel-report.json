@@ -1,0 +1,1152 @@
+{
+  "format": 1,
+  "generated": "2026-12-15T11:42:14",
+  "baseline": {
+    "label": "baseline",
+    "bot_version": "4d9f422c7ca633c3414918a968177a60bbb65b7829551932642c3ffea0e52e26",
+    "seeds": [
+      6001,
+      6002,
+      6003
+    ]
+  },
+  "candidate": {
+    "label": "candidate-v5",
+    "bot_version": "5c64cea692de89e282ad1a56d523a1467b88eaab4b15b1d047948297d33eaab6",
+    "seeds": [
+      6001,
+      6002,
+      6003
+    ]
+  },
+  "bot_version": {
+    "baseline": "4d9f422c7ca633c3414918a968177a60bbb65b7829551932642c3ffea0e52e26",
+    "candidate": "5c64cea692de89e282ad1a56d523a1467b88eaab4b15b1d047948297d33eaab6",
+    "changed": true
+  },
+  "mode": {
+    "baseline": {
+      "opponent": "self",
+      "bot_race_count": 11,
+      "turns": 50,
+      "shiplist": null,
+      "planets_per_race": 1,
+      "ships_per_race": 0
+    },
+    "candidate": {
+      "opponent": "self",
+      "bot_race_count": 11,
+      "turns": 50,
+      "shiplist": null,
+      "planets_per_race": 1,
+      "ships_per_race": 0
+    },
+    "same": true
+  },
+  "warnings": [],
+  "seeds": {
+    "common": [
+      6001,
+      6002,
+      6003
+    ],
+    "scored": [
+      6001,
+      6002,
+      6003
+    ],
+    "only_baseline": [],
+    "only_candidate": []
+  },
+  "scores": {
+    "per_seed": [
+      {
+        "seed": 6001,
+        "baseline": {
+          "match_id": "s6001-t50-self-r1-11-std",
+          "mp": 5674,
+          "opponent": 0,
+          "delta": 5674
+        },
+        "candidate": {
+          "match_id": "s6001-t50-self-r1-11-std",
+          "mp": 4795,
+          "opponent": 0,
+          "delta": 4795
+        },
+        "delta": {
+          "mp": -879,
+          "opponent": 0,
+          "delta": -879
+        }
+      },
+      {
+        "seed": 6002,
+        "baseline": {
+          "match_id": "s6002-t50-self-r1-11-std",
+          "mp": 5539,
+          "opponent": 0,
+          "delta": 5539
+        },
+        "candidate": {
+          "match_id": "s6002-t50-self-r1-11-std",
+          "mp": 5202,
+          "opponent": 0,
+          "delta": 5202
+        },
+        "delta": {
+          "mp": -337,
+          "opponent": 0,
+          "delta": -337
+        }
+      },
+      {
+        "seed": 6003,
+        "baseline": {
+          "match_id": "s6003-t50-self-r1-11-std",
+          "mp": 5302,
+          "opponent": 0,
+          "delta": 5302
+        },
+        "candidate": {
+          "match_id": "s6003-t50-self-r1-11-std",
+          "mp": 5826,
+          "opponent": 0,
+          "delta": 5826
+        },
+        "delta": {
+          "mp": 524,
+          "opponent": 0,
+          "delta": 524
+        }
+      }
+    ],
+    "totals": {
+      "baseline": {
+        "mp": 16515,
+        "opponent": 0,
+        "delta": 16515
+      },
+      "candidate": {
+        "mp": 15823,
+        "opponent": 0,
+        "delta": 15823
+      },
+      "delta": {
+        "mp": -692,
+        "opponent": 0,
+        "delta": -692
+      }
+    },
+    "mean_per_seed": {
+      "baseline": {
+        "mp": 5505.0,
+        "opponent": 0.0,
+        "delta": 5505.0
+      },
+      "candidate": {
+        "mp": 5274.333,
+        "opponent": 0.0,
+        "delta": 5274.333
+      }
+    }
+  },
+  "races": {
+    "per_seed_race": [],
+    "per_race": []
+  },
+  "probes": {
+    "per_probe": [
+      {
+        "probe": "base_defence_100_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 5.667,
+        "candidate_mean": 6.667,
+        "delta_mean": 1.0,
+        "delta_median": 1,
+        "up": 3,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 6,
+            "candidate": 7,
+            "delta": 1
+          },
+          {
+            "seed": 6002,
+            "baseline": 5,
+            "candidate": 6,
+            "delta": 1
+          },
+          {
+            "seed": 6003,
+            "baseline": 6,
+            "candidate": 7,
+            "delta": 1
+          }
+        ]
+      },
+      {
+        "probe": "blocked_without_deadline_count",
+        "unit": "groups",
+        "source": "decisions",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 0.0,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "combat_ship_count",
+        "unit": "ships",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 117.0,
+        "candidate_mean": 88.333,
+        "delta_mean": -28.667,
+        "delta_median": -37,
+        "up": 1,
+        "down": 2,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 118,
+            "candidate": 68,
+            "delta": -50
+          },
+          {
+            "seed": 6002,
+            "baseline": 124,
+            "candidate": 87,
+            "delta": -37
+          },
+          {
+            "seed": 6003,
+            "baseline": 109,
+            "candidate": 110,
+            "delta": 1
+          }
+        ]
+      },
+      {
+        "probe": "credit_concentration",
+        "unit": "%",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 84.5,
+        "candidate_mean": 86.767,
+        "delta_mean": 2.267,
+        "delta_median": 1.2,
+        "up": 2,
+        "down": 1,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 93.7,
+            "candidate": 89.6,
+            "delta": -4.1
+          },
+          {
+            "seed": 6002,
+            "baseline": 82.2,
+            "candidate": 83.4,
+            "delta": 1.2
+          },
+          {
+            "seed": 6003,
+            "baseline": 77.6,
+            "candidate": 87.3,
+            "delta": 9.7
+          }
+        ]
+      },
+      {
+        "probe": "deep_parked_count",
+        "unit": "ships",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 53.0,
+        "candidate_mean": 67.0,
+        "delta_mean": 14.0,
+        "delta_median": 18,
+        "up": 3,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 47,
+            "candidate": 67,
+            "delta": 20
+          },
+          {
+            "seed": 6002,
+            "baseline": 63,
+            "candidate": 67,
+            "delta": 4
+          },
+          {
+            "seed": 6003,
+            "baseline": 49,
+            "candidate": 67,
+            "delta": 18
+          }
+        ]
+      },
+      {
+        "probe": "dry_fleet_pct",
+        "unit": "%",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 24.2,
+        "candidate_mean": 35.2,
+        "delta_mean": 11.0,
+        "delta_median": 13.5,
+        "up": 3,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 24.0,
+            "candidate": 41.8,
+            "delta": 17.8
+          },
+          {
+            "seed": 6002,
+            "baseline": 25.7,
+            "candidate": 39.2,
+            "delta": 13.5
+          },
+          {
+            "seed": 6003,
+            "baseline": 22.9,
+            "candidate": 24.6,
+            "delta": 1.7
+          }
+        ]
+      },
+      {
+        "probe": "first_wave_empty_cargo_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 1180.0,
+        "candidate_mean": 1489.0,
+        "delta_mean": 309.0,
+        "delta_median": 324,
+        "up": 3,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 1355,
+            "candidate": 1809,
+            "delta": 454
+          },
+          {
+            "seed": 6002,
+            "baseline": 1004,
+            "candidate": 1328,
+            "delta": 324
+          },
+          {
+            "seed": 6003,
+            "baseline": 1181,
+            "candidate": 1330,
+            "delta": 149
+          }
+        ]
+      },
+      {
+        "probe": "fuel_budget_short_pct",
+        "unit": "%",
+        "source": "decisions",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 2.233,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 1.9,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 2.4,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 2.4,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "fuel_delivered_kt",
+        "unit": "kt",
+        "source": "trn+rst",
+        "n": 3,
+        "baseline_mean": 11080.667,
+        "candidate_mean": 7599.0,
+        "delta_mean": -3481.667,
+        "delta_median": -4159,
+        "up": 0,
+        "down": 3,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 10317,
+            "candidate": 4283,
+            "delta": -6034
+          },
+          {
+            "seed": 6002,
+            "baseline": 11932,
+            "candidate": 7773,
+            "delta": -4159
+          },
+          {
+            "seed": 6003,
+            "baseline": 10993,
+            "candidate": 10741,
+            "delta": -252
+          }
+        ]
+      },
+      {
+        "probe": "handoff_to_hold_pct",
+        "unit": "%",
+        "source": "decisions+rst",
+        "n": 3,
+        "baseline_mean": 3.1,
+        "candidate_mean": 5.933,
+        "delta_mean": 2.833,
+        "delta_median": 5.6,
+        "up": 2,
+        "down": 1,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 3.4,
+            "candidate": 9.0,
+            "delta": 5.6
+          },
+          {
+            "seed": 6002,
+            "baseline": 5.9,
+            "candidate": 0.0,
+            "delta": -5.9
+          },
+          {
+            "seed": 6003,
+            "baseline": 0.0,
+            "candidate": 8.8,
+            "delta": 8.8
+          }
+        ]
+      },
+      {
+        "probe": "hiss_zero_yield_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 57.333,
+        "candidate_mean": 34.333,
+        "delta_mean": -23.0,
+        "delta_median": -12,
+        "up": 1,
+        "down": 2,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 12,
+            "candidate": 0,
+            "delta": -12
+          },
+          {
+            "seed": 6002,
+            "baseline": 106,
+            "candidate": 25,
+            "delta": -81
+          },
+          {
+            "seed": 6003,
+            "baseline": 54,
+            "candidate": 78,
+            "delta": 24
+          }
+        ]
+      },
+      {
+        "probe": "hold_with_fuel_unjustified_pct",
+        "unit": "%",
+        "source": "decisions+rst",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 3.033,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 3.1,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 3.0,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 3.0,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "idle_hold_no_reason_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 74.0,
+        "candidate_mean": 57.333,
+        "delta_mean": -16.667,
+        "delta_median": -17,
+        "up": 0,
+        "down": 3,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 69,
+            "candidate": 49,
+            "delta": -20
+          },
+          {
+            "seed": 6002,
+            "baseline": 71,
+            "candidate": 54,
+            "delta": -17
+          },
+          {
+            "seed": 6003,
+            "baseline": 82,
+            "candidate": 69,
+            "delta": -13
+          }
+        ]
+      },
+      {
+        "probe": "intent_owner_churn_pct",
+        "unit": "%",
+        "source": "decisions",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 27.733,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 26.0,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 27.1,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 30.1,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "max_dry_streak",
+        "unit": "turns",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 40.333,
+        "candidate_mean": 43.0,
+        "delta_mean": 2.667,
+        "delta_median": 2,
+        "up": 2,
+        "down": 0,
+        "same": 1,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 37,
+            "candidate": 43,
+            "delta": 6
+          },
+          {
+            "seed": 6002,
+            "baseline": 43,
+            "candidate": 43,
+            "delta": 0
+          },
+          {
+            "seed": 6003,
+            "baseline": 41,
+            "candidate": 43,
+            "delta": 2
+          }
+        ]
+      },
+      {
+        "probe": "max_park_streak",
+        "unit": "turns",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 41.333,
+        "candidate_mean": 43.0,
+        "delta_mean": 1.667,
+        "delta_median": 2,
+        "up": 2,
+        "down": 0,
+        "same": 1,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 40,
+            "candidate": 43,
+            "delta": 3
+          },
+          {
+            "seed": 6002,
+            "baseline": 43,
+            "candidate": 43,
+            "delta": 0
+          },
+          {
+            "seed": 6003,
+            "baseline": 41,
+            "candidate": 43,
+            "delta": 2
+          }
+        ]
+      },
+      {
+        "probe": "preempt_to_hold_pct",
+        "unit": "%",
+        "source": "decisions",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 4.467,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 4.8,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 4.5,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 4.1,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "role_cooldown_hold_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 383.333,
+        "candidate_mean": 400.667,
+        "delta_mean": 17.333,
+        "delta_median": 44,
+        "up": 2,
+        "down": 1,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 392,
+            "candidate": 436,
+            "delta": 44
+          },
+          {
+            "seed": 6002,
+            "baseline": 384,
+            "candidate": 455,
+            "delta": 71
+          },
+          {
+            "seed": 6003,
+            "baseline": 374,
+            "candidate": 311,
+            "delta": -63
+          }
+        ]
+      },
+      {
+        "probe": "role_mismatch_pct",
+        "unit": "%",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 81.833,
+        "candidate_mean": 82.4,
+        "delta_mean": 0.567,
+        "delta_median": 0.1,
+        "up": 2,
+        "down": 1,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 81.6,
+            "candidate": 81.7,
+            "delta": 0.1
+          },
+          {
+            "seed": 6002,
+            "baseline": 81.3,
+            "candidate": 84.9,
+            "delta": 3.6
+          },
+          {
+            "seed": 6003,
+            "baseline": 82.6,
+            "candidate": 80.6,
+            "delta": -2
+          }
+        ]
+      },
+      {
+        "probe": "rotation_same_point_pct",
+        "unit": "%",
+        "source": "decisions+rst",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 0.0,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 0.0,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 0.0,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 0.0,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "support_hull_idle_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 320.333,
+        "candidate_mean": 407.0,
+        "delta_mean": 86.667,
+        "delta_median": 151,
+        "up": 2,
+        "down": 1,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 331,
+            "candidate": 482,
+            "delta": 151
+          },
+          {
+            "seed": 6002,
+            "baseline": 399,
+            "candidate": 356,
+            "delta": -43
+          },
+          {
+            "seed": 6003,
+            "baseline": 231,
+            "candidate": 383,
+            "delta": 152
+          }
+        ]
+      },
+      {
+        "probe": "tanker_idle_overlap_pct",
+        "unit": "%",
+        "source": "decisions",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 31.733,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 27.9,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 28.5,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 38.8,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "tanker_pair_split_count",
+        "unit": "pairs",
+        "source": "decisions",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 0.667,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 2,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "tanker_wait_max",
+        "unit": "turns",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 13.0,
+        "candidate_mean": 10.667,
+        "delta_mean": -2.333,
+        "delta_median": -3,
+        "up": 0,
+        "down": 3,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 13,
+            "candidate": 10,
+            "delta": -3
+          },
+          {
+            "seed": 6002,
+            "baseline": 10,
+            "candidate": 9,
+            "delta": -1
+          },
+          {
+            "seed": 6003,
+            "baseline": 16,
+            "candidate": 13,
+            "delta": -3
+          }
+        ]
+      },
+      {
+        "probe": "task_id_reuse_violations",
+        "unit": "records",
+        "source": "decisions",
+        "n": 0,
+        "baseline_mean": null,
+        "candidate_mean": 0.0,
+        "delta_mean": null,
+        "delta_median": null,
+        "up": 0,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          },
+          {
+            "seed": 6002,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          },
+          {
+            "seed": 6003,
+            "baseline": null,
+            "candidate": 0,
+            "delta": null
+          }
+        ]
+      },
+      {
+        "probe": "tow_without_rendezvous",
+        "unit": "warnings",
+        "source": "host",
+        "n": 3,
+        "baseline_mean": 0.0,
+        "candidate_mean": 0.0,
+        "delta_mean": 0.0,
+        "delta_median": 0,
+        "up": 0,
+        "down": 0,
+        "same": 3,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 0,
+            "candidate": 0,
+            "delta": 0
+          },
+          {
+            "seed": 6002,
+            "baseline": 0,
+            "candidate": 0,
+            "delta": 0
+          },
+          {
+            "seed": 6003,
+            "baseline": 0,
+            "candidate": 0,
+            "delta": 0
+          }
+        ]
+      },
+      {
+        "probe": "useful_mission_pct",
+        "unit": "%",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 59.833,
+        "candidate_mean": 55.1,
+        "delta_mean": -4.733,
+        "delta_median": -4.7,
+        "up": 0,
+        "down": 3,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 59.9,
+            "candidate": 53.5,
+            "delta": -6.4
+          },
+          {
+            "seed": 6002,
+            "baseline": 57.1,
+            "candidate": 52.4,
+            "delta": -4.7
+          },
+          {
+            "seed": 6003,
+            "baseline": 62.5,
+            "candidate": 59.4,
+            "delta": -3.1
+          }
+        ]
+      },
+      {
+        "probe": "weak_heuristic_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 117.667,
+        "candidate_mean": 130.667,
+        "delta_mean": 13.0,
+        "delta_median": 9,
+        "up": 2,
+        "down": 1,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 111,
+            "candidate": 87,
+            "delta": -24
+          },
+          {
+            "seed": 6002,
+            "baseline": 110,
+            "candidate": 119,
+            "delta": 9
+          },
+          {
+            "seed": 6003,
+            "baseline": 132,
+            "candidate": 186,
+            "delta": 54
+          }
+        ]
+      },
+      {
+        "probe": "write_off_count",
+        "unit": "records",
+        "source": "decisions",
+        "n": 3,
+        "baseline_mean": 1881.333,
+        "candidate_mean": 2702.0,
+        "delta_mean": 820.667,
+        "delta_median": 328,
+        "up": 3,
+        "down": 0,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 1206,
+            "candidate": 3086,
+            "delta": 1880
+          },
+          {
+            "seed": 6002,
+            "baseline": 2540,
+            "candidate": 2868,
+            "delta": 328
+          },
+          {
+            "seed": 6003,
+            "baseline": 1898,
+            "candidate": 2152,
+            "delta": 254
+          }
+        ]
+      },
+      {
+        "probe": "zero_speed_with_fuel_pct",
+        "unit": "%",
+        "source": "rst",
+        "n": 3,
+        "baseline_mean": 40.6,
+        "candidate_mean": 39.567,
+        "delta_mean": -1.033,
+        "delta_median": -3.3,
+        "up": 1,
+        "down": 2,
+        "same": 0,
+        "per_seed": [
+          {
+            "seed": 6001,
+            "baseline": 41.3,
+            "candidate": 37.2,
+            "delta": -4.1
+          },
+          {
+            "seed": 6002,
+            "baseline": 41.6,
+            "candidate": 38.3,
+            "delta": -3.3
+          },
+          {
+            "seed": 6003,
+            "baseline": 38.9,
+            "candidate": 43.2,
+            "delta": 4.3
+          }
+        ]
+      }
+    ]
+  }
+}

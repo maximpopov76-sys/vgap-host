@@ -1,0 +1,32 @@
+{
+  "case": "a5_branch",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "settings": {
+    "universe_type_index": 6,
+    "universe_type_value_in_MAP": 32,
+    "type_name": "Branch",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": {
+      "status": "type-specific trailer preserved raw; not decoded; explicit GUI Advanced options not independently verified",
+      "documented_parameters": {"branches_quantity":11,"branch_angle_degree":30,"angle_multiple":2,"planets_per_branches":500}
+    }
+  },
+  "artifacts": {"map":"a5.map","screenshot":null,"xyplan_dat":null,"homes_lst":null,"bmp":null},
+  "map_header_words": [32,800,11,362,289,336,255,178,209,359,380,331,319,400,0,1],
+  "map_size": 2052,
+  "header_len": 32,
+  "trailer_len": 20,
+  "trailer_words_u16_le": [2,0,0,0,16422,0,0,0,16446,500],
+  "trailer_words_u16_le_note": "misleading word view; raw bytes are authoritative until type-specific encoding is reverse-engineered",
+  "trailer_raw_hex": "02 00 00 00 00 00 00 00 26 40 00 00 00 00 00 00 3e 40 f4 01",
+  "homes_1based": [363,290,337,256,179,210,360,381,332,320,401],
+  "geometry": {"n":500,"sumX":998465,"sumY":998984,"minX":1122,"maxX":2879,"minY":1121,"maxY":2884,"cx":1996.9,"cy":1998.0,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI Advanced options + flags check","type-specific trailer field mapping"]
+}

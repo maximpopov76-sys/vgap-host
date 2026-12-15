@@ -1,0 +1,3600 @@
+{
+  "schema": "rule-extraction-report/v0",
+  "inputs": [
+    "/tmp/opencode/vpanorm/out/001_01NOV3-3.RAR___VPA3.DB.jsonl",
+    "/tmp/opencode/vpanorm/out/013_CHYDRAM.RAR___VPA2.DB.jsonl",
+    "/tmp/opencode/vpanorm/out/014_CHYDRAS.RAR___VPA6.DB.jsonl",
+    "/tmp/opencode/vpanorm/out/035_G04P01.RAR___VPA1.DB.jsonl",
+    "/tmp/opencode/vpanorm/out/042_G3P3FLSH.RAR___VPA3.DB.jsonl"
+  ],
+  "dataset": {
+    "games": 5,
+    "races": [
+      1,
+      2,
+      3,
+      6
+    ],
+    "turns": 320,
+    "actions": 39193,
+    "player_actions": 30984,
+    "outcomes": 8209,
+    "turns_with_actions": 315
+  },
+  "config": {
+    "max_n": 3,
+    "window": 5,
+    "max_gap": 1,
+    "min_occurrences": 2,
+    "min_confidence": 0.4,
+    "min_lift": 1.5,
+    "max_antecedent_rate": 0.8,
+    "k": 4,
+    "cluster_method": "kmeans",
+    "threshold": 0.5,
+    "phase_mode": "turn",
+    "top": 20,
+    "card_top": 5,
+    "allow_self": false,
+    "cards_scope": [
+      "cluster",
+      "race"
+    ]
+  },
+  "action_counts": {
+    "base_captured": 1,
+    "base_lost": 13,
+    "base_tech_down": 15,
+    "base_tech_up": 254,
+    "build_base": 90,
+    "build_base_defense": 37,
+    "build_defense": 448,
+    "build_factories": 1922,
+    "build_fighters": 63,
+    "build_mines": 772,
+    "build_ship": 267,
+    "colonize": 439,
+    "colonize_unconfirmed": 9,
+    "foreign_owner_change": 1767,
+    "fuel_change": 9476,
+    "load_cargo": 1647,
+    "lose_base_defense": 1,
+    "lose_defense": 223,
+    "lose_factories": 3032,
+    "lose_fighters": 9,
+    "lose_mines": 2704,
+    "move_ship": 10411,
+    "planet_lost": 88,
+    "set_base_order": 160,
+    "set_build_queue": 537,
+    "set_native_tax": 564,
+    "set_planet_build": 153,
+    "set_tax": 139,
+    "set_transfer_order": 542,
+    "ship_acquired": 424,
+    "ship_lost": 357,
+    "transfer_cargo": 658,
+    "unload_cargo": 1971
+  },
+  "action_classes": {
+    "player_actions": [
+      "base_captured",
+      "base_tech_up",
+      "build_base",
+      "build_base_defense",
+      "build_defense",
+      "build_factories",
+      "build_fighters",
+      "build_mines",
+      "build_ship",
+      "colonize",
+      "colonize_unconfirmed",
+      "fuel_change",
+      "load_cargo",
+      "move_ship",
+      "set_base_order",
+      "set_build_queue",
+      "set_native_tax",
+      "set_planet_build",
+      "set_tax",
+      "set_transfer_order",
+      "ship_acquired",
+      "transfer_cargo",
+      "unload_cargo"
+    ],
+    "outcomes": [
+      "base_lost",
+      "base_tech_down",
+      "foreign_owner_change",
+      "lose_base_defense",
+      "lose_defense",
+      "lose_factories",
+      "lose_fighters",
+      "lose_mines",
+      "planet_lost",
+      "ship_lost"
+    ]
+  },
+  "clustering": {
+    "method": "kmeans",
+    "k": 4,
+    "clusters": [
+      {
+        "label": "aggressive",
+        "games": [
+          "/tmp/opencode/vpanorm/001_01NOV3-3.RAR_/VPA3.DB#race3",
+          "/tmp/opencode/vpanorm/035_G04P01.RAR_/VPA1.DB#race1"
+        ],
+        "races": [
+          1,
+          3
+        ],
+        "centroid": {
+          "aggressive": 0.5672,
+          "economic": 0.3583,
+          "defensive": 0.0361,
+          "capture": 0.0383
+        },
+        "mean_signals": {
+          "aggressive": 0.5672,
+          "economic": 0.3583,
+          "defensive": 0.0361,
+          "capture": 0.0383
+        }
+      },
+      {
+        "label": "aggressive-2",
+        "games": [
+          "/tmp/opencode/vpanorm/042_G3P3FLSH.RAR_/VPA3.DB#race3"
+        ],
+        "races": [
+          3
+        ],
+        "centroid": {
+          "aggressive": 0.4784,
+          "economic": 0.4066,
+          "defensive": 0.0575,
+          "capture": 0.0575
+        },
+        "mean_signals": {
+          "aggressive": 0.4784,
+          "economic": 0.4066,
+          "defensive": 0.0575,
+          "capture": 0.0575
+        }
+      },
+      {
+        "label": "economic",
+        "games": [
+          "/tmp/opencode/vpanorm/014_CHYDRAS.RAR_/VPA6.DB#race6"
+        ],
+        "races": [
+          6
+        ],
+        "centroid": {
+          "aggressive": 0.2962,
+          "economic": 0.61,
+          "defensive": 0.0264,
+          "capture": 0.0674
+        },
+        "mean_signals": {
+          "aggressive": 0.2962,
+          "economic": 0.61,
+          "defensive": 0.0264,
+          "capture": 0.0674
+        }
+      },
+      {
+        "label": "economic-2",
+        "games": [
+          "/tmp/opencode/vpanorm/013_CHYDRAM.RAR_/VPA2.DB#race2"
+        ],
+        "races": [
+          2
+        ],
+        "centroid": {
+          "aggressive": 0.4268,
+          "economic": 0.4583,
+          "defensive": 0.0457,
+          "capture": 0.0693
+        },
+        "mean_signals": {
+          "aggressive": 0.4268,
+          "economic": 0.4583,
+          "defensive": 0.0457,
+          "capture": 0.0693
+        }
+      }
+    ]
+  },
+  "games": [
+    {
+      "key": "/tmp/opencode/vpanorm/001_01NOV3-3.RAR_/VPA3.DB#race3",
+      "source": "/tmp/opencode/vpanorm/001_01NOV3-3.RAR_/VPA3.DB",
+      "race": 3,
+      "turns": 64,
+      "turn_range": [
+        1,
+        64
+      ],
+      "player_actions": 6925,
+      "outcomes": 2080,
+      "expansion": 101,
+      "combat": 131,
+      "losses": 1493,
+      "fleet_growth": 62,
+      "expansion_pace": 1.578,
+      "actions_per_turn": 108.203,
+      "tax_policy": "growth",
+      "style_raw": {
+        "aggressive": 41.562,
+        "economic": 24.734,
+        "defensive": 3.656,
+        "capture": 3.625
+      },
+      "build_priority": {
+        "build_factories": 0.314,
+        "build_mines": 0.15,
+        "build_defense": 0.145,
+        "set_build_queue": 0.105,
+        "base_tech_up": 0.1,
+        "build_ship": 0.067
+      },
+      "cluster": "aggressive",
+      "signals": {
+        "aggressive": 0.5649,
+        "economic": 0.3362,
+        "defensive": 0.0497,
+        "capture": 0.0493
+      }
+    },
+    {
+      "key": "/tmp/opencode/vpanorm/013_CHYDRAM.RAR_/VPA2.DB#race2",
+      "source": "/tmp/opencode/vpanorm/013_CHYDRAM.RAR_/VPA2.DB",
+      "race": 2,
+      "turns": 22,
+      "turn_range": [
+        1,
+        22
+      ],
+      "player_actions": 879,
+      "outcomes": 191,
+      "expansion": 39,
+      "combat": 5,
+      "losses": 41,
+      "fleet_growth": 25,
+      "expansion_pace": 1.773,
+      "actions_per_turn": 39.955,
+      "tax_policy": "balanced",
+      "style_raw": {
+        "aggressive": 12.318,
+        "economic": 13.227,
+        "defensive": 1.318,
+        "capture": 2.0
+      },
+      "build_priority": {
+        "build_factories": 0.308,
+        "build_ship": 0.188,
+        "build_mines": 0.173,
+        "set_build_queue": 0.128,
+        "build_defense": 0.09,
+        "set_base_order": 0.06
+      },
+      "cluster": "economic-2",
+      "signals": {
+        "aggressive": 0.4268,
+        "economic": 0.4583,
+        "defensive": 0.0457,
+        "capture": 0.0693
+      }
+    },
+    {
+      "key": "/tmp/opencode/vpanorm/014_CHYDRAS.RAR_/VPA6.DB#race6",
+      "source": "/tmp/opencode/vpanorm/014_CHYDRAS.RAR_/VPA6.DB",
+      "race": 6,
+      "turns": 22,
+      "turn_range": [
+        1,
+        22
+      ],
+      "player_actions": 870,
+      "outcomes": 258,
+      "expansion": 41,
+      "combat": 5,
+      "losses": 43,
+      "fleet_growth": 23,
+      "expansion_pace": 1.864,
+      "actions_per_turn": 39.545,
+      "tax_policy": "growth",
+      "style_raw": {
+        "aggressive": 9.182,
+        "economic": 18.909,
+        "defensive": 0.818,
+        "capture": 2.091
+      },
+      "build_priority": {
+        "build_factories": 0.668,
+        "build_ship": 0.106,
+        "build_mines": 0.099,
+        "set_build_queue": 0.074,
+        "build_defense": 0.028,
+        "base_tech_up": 0.011
+      },
+      "cluster": "economic",
+      "signals": {
+        "aggressive": 0.2962,
+        "economic": 0.61,
+        "defensive": 0.0264,
+        "capture": 0.0674
+      }
+    },
+    {
+      "key": "/tmp/opencode/vpanorm/035_G04P01.RAR_/VPA1.DB#race1",
+      "source": "/tmp/opencode/vpanorm/035_G04P01.RAR_/VPA1.DB",
+      "race": 1,
+      "turns": 161,
+      "turn_range": [
+        1,
+        162
+      ],
+      "player_actions": 16585,
+      "outcomes": 3222,
+      "expansion": 149,
+      "combat": 162,
+      "losses": 3091,
+      "fleet_growth": 107,
+      "expansion_pace": 0.925,
+      "actions_per_turn": 103.012,
+      "tax_policy": "growth",
+      "style_raw": {
+        "aggressive": 40.13,
+        "economic": 26.807,
+        "defensive": 1.59,
+        "capture": 1.932
+      },
+      "build_priority": {
+        "build_factories": 0.465,
+        "build_mines": 0.207,
+        "set_build_queue": 0.107,
+        "build_defense": 0.058,
+        "base_tech_up": 0.05,
+        "build_ship": 0.04
+      },
+      "cluster": "aggressive",
+      "signals": {
+        "aggressive": 0.5696,
+        "economic": 0.3805,
+        "defensive": 0.0226,
+        "capture": 0.0274
+      }
+    },
+    {
+      "key": "/tmp/opencode/vpanorm/042_G3P3FLSH.RAR_/VPA3.DB#race3",
+      "source": "/tmp/opencode/vpanorm/042_G3P3FLSH.RAR_/VPA3.DB",
+      "race": 3,
+      "turns": 51,
+      "turn_range": [
+        1,
+        53
+      ],
+      "player_actions": 5725,
+      "outcomes": 2458,
+      "expansion": 118,
+      "combat": 122,
+      "losses": 1759,
+      "fleet_growth": 117,
+      "expansion_pace": 2.314,
+      "actions_per_turn": 112.255,
+      "tax_policy": "growth",
+      "style_raw": {
+        "aggressive": 39.157,
+        "economic": 33.275,
+        "defensive": 4.706,
+        "capture": 4.706
+      },
+      "build_priority": {
+        "build_factories": 0.35,
+        "build_defense": 0.18,
+        "set_build_queue": 0.167,
+        "build_mines": 0.115,
+        "build_ship": 0.066,
+        "base_tech_up": 0.05
+      },
+      "cluster": "aggressive-2",
+      "signals": {
+        "aggressive": 0.4784,
+        "economic": 0.4066,
+        "defensive": 0.0575,
+        "capture": 0.0575
+      }
+    }
+  ],
+  "pattern_counts": {
+    "overall": {
+      "total": 2630,
+      "ngrams": 1743,
+      "associations": 887
+    },
+    "by_race": {
+      "1:Federation": {
+        "total": 1976,
+        "ngrams": 1075,
+        "associations": 901
+      },
+      "2:Lizards": {
+        "total": 491,
+        "ngrams": 253,
+        "associations": 238
+      },
+      "3:Birds": {
+        "total": 1793,
+        "ngrams": 1165,
+        "associations": 628
+      },
+      "6:Cyborg": {
+        "total": 373,
+        "ngrams": 238,
+        "associations": 135
+      }
+    },
+    "by_phase": {
+      "early": {
+        "total": 785,
+        "ngrams": 485,
+        "associations": 300
+      },
+      "late": {
+        "total": 937,
+        "ngrams": 615,
+        "associations": 322
+      },
+      "mid": {
+        "total": 908,
+        "ngrams": 643,
+        "associations": 265
+      }
+    },
+    "by_cluster": {
+      "aggressive": {
+        "total": 2337,
+        "ngrams": 1413,
+        "associations": 924
+      },
+      "aggressive-2": {
+        "total": 1198,
+        "ngrams": 771,
+        "associations": 427
+      },
+      "economic": {
+        "total": 373,
+        "ngrams": 238,
+        "associations": 135
+      },
+      "economic-2": {
+        "total": 491,
+        "ngrams": 253,
+        "associations": 238
+      }
+    }
+  },
+  "patterns": {
+    "overall": {
+      "ngrams": [
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change"
+          ],
+          "phase": "late",
+          "occurrences": 4386,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change"
+          ],
+          "phase": "mid",
+          "occurrences": 3326,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "move_ship"
+          ],
+          "phase": "late",
+          "occurrences": 2680,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change",
+            "move_ship"
+          ],
+          "phase": "late",
+          "occurrences": 2520,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "move_ship",
+            "fuel_change"
+          ],
+          "phase": "late",
+          "occurrences": 2301,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "move_ship"
+          ],
+          "phase": "mid",
+          "occurrences": 1821,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change",
+            "move_ship"
+          ],
+          "phase": "mid",
+          "occurrences": 1693,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "move_ship",
+            "fuel_change"
+          ],
+          "phase": "mid",
+          "occurrences": 1557,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change"
+          ],
+          "phase": "early",
+          "occurrences": 1205,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "unload_cargo"
+          ],
+          "phase": "late",
+          "occurrences": 734,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change",
+            "unload_cargo"
+          ],
+          "phase": "late",
+          "occurrences": 697,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "unload_cargo",
+            "move_ship"
+          ],
+          "phase": "late",
+          "occurrences": 689,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "load_cargo"
+          ],
+          "phase": "late",
+          "occurrences": 615,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "unload_cargo"
+          ],
+          "phase": "mid",
+          "occurrences": 605,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "load_cargo",
+            "move_ship"
+          ],
+          "phase": "late",
+          "occurrences": 590,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change",
+            "load_cargo"
+          ],
+          "phase": "late",
+          "occurrences": 590,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "move_ship",
+            "fuel_change",
+            "unload_cargo"
+          ],
+          "phase": "mid",
+          "occurrences": 581,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "unload_cargo",
+            "move_ship",
+            "fuel_change"
+          ],
+          "phase": "late",
+          "occurrences": 574,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "unload_cargo",
+            "move_ship"
+          ],
+          "phase": "late",
+          "occurrences": 560,
+          "games": 5
+        },
+        {
+          "kind": "ngram",
+          "items": [
+            "fuel_change",
+            "load_cargo"
+          ],
+          "phase": "mid",
+          "occurrences": 559,
+          "games": 5
+        }
+      ],
+      "associations": [
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "unload_cargo"
+          ],
+          "phase": "late",
+          "occurrences": 84,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 12.9065,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "fuel_change"
+          ],
+          "phase": "late",
+          "occurrences": 84,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 12.5545,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "move_ship"
+          ],
+          "phase": "late",
+          "occurrences": 84,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 12.5545,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "ship_acquired"
+          ],
+          "phase": "late",
+          "occurrences": 83,
+          "games": 5,
+          "confidence": 0.9881,
+          "lift": 18.6926,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "load_cargo"
+          ],
+          "phase": "late",
+          "occurrences": 83,
+          "games": 5,
+          "confidence": 0.9881,
+          "lift": 13.5105,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "colonize"
+          ],
+          "phase": "late",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 0.9762,
+          "lift": 18.9876,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "set_native_tax"
+          ],
+          "phase": "late",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 0.9762,
+          "lift": 17.9749,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "set_transfer_order"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 16.3721,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "set_native_tax"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 14.9787,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "build_mines"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 14.2222,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "build_factories"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 14.08,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "load_cargo"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 13.9406,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "unload_cargo"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 13.8039,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "fuel_change"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 13.6699,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "move_ship"
+          ],
+          "phase": "mid",
+          "occurrences": 82,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 13.6699,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "build_defense"
+          ],
+          "phase": "mid",
+          "occurrences": 81,
+          "games": 5,
+          "confidence": 0.9878,
+          "lift": 24.4005,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "colonize"
+          ],
+          "phase": "mid",
+          "occurrences": 81,
+          "games": 5,
+          "confidence": 0.9878,
+          "lift": 18.3004,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "transfer_cargo",
+            "set_build_queue"
+          ],
+          "phase": "mid",
+          "occurrences": 81,
+          "games": 5,
+          "confidence": 0.9878,
+          "lift": 17.3854,
+          "antecedent_rate": 0.7961
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "build_factories"
+          ],
+          "phase": "late",
+          "occurrences": 81,
+          "games": 5,
+          "confidence": 0.9643,
+          "lift": 13.7286,
+          "antecedent_rate": 0.7636
+        },
+        {
+          "kind": "association",
+          "items": [
+            "set_build_queue",
+            "build_defense"
+          ],
+          "phase": "mid",
+          "occurrences": 80,
+          "games": 5,
+          "confidence": 1.0,
+          "lift": 24.7018,
+          "antecedent_rate": 0.7767
+        }
+      ]
+    },
+    "by_phase": {
+      "early": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "early",
+            "occurrences": 1205,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "early",
+            "occurrences": 528,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "early",
+            "occurrences": 504,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "early",
+            "occurrences": 454,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "early",
+            "occurrences": 274,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "early",
+            "occurrences": 269,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_ship",
+              "move_ship"
+            ],
+            "phase": "early",
+            "occurrences": 95,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_ship",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "early",
+            "occurrences": 89,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "build_factories"
+            ],
+            "phase": "early",
+            "occurrences": 60,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "colonize",
+              "colonize"
+            ],
+            "phase": "early",
+            "occurrences": 36,
+            "games": 5
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_ship"
+            ],
+            "phase": "early",
+            "occurrences": 67,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 12.0652,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "unload_cargo"
+            ],
+            "phase": "early",
+            "occurrences": 67,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 11.5625,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "fuel_change"
+            ],
+            "phase": "early",
+            "occurrences": 67,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 10.8824,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "move_ship"
+            ],
+            "phase": "early",
+            "occurrences": 67,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 10.8824,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_mines"
+            ],
+            "phase": "early",
+            "occurrences": 66,
+            "games": 5,
+            "confidence": 0.9851,
+            "lift": 17.636,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "set_native_tax"
+            ],
+            "phase": "early",
+            "occurrences": 66,
+            "games": 5,
+            "confidence": 0.9851,
+            "lift": 16.0799,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_factories"
+            ],
+            "phase": "early",
+            "occurrences": 66,
+            "games": 5,
+            "confidence": 0.9851,
+            "lift": 13.3345,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "transfer_cargo"
+            ],
+            "phase": "early",
+            "occurrences": 65,
+            "games": 5,
+            "confidence": 0.9701,
+            "lift": 21.9769,
+            "antecedent_rate": 0.6569
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "build_ship"
+            ],
+            "phase": "early",
+            "occurrences": 64,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 12.0652,
+            "antecedent_rate": 0.6275
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "unload_cargo"
+            ],
+            "phase": "early",
+            "occurrences": 64,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 11.5625,
+            "antecedent_rate": 0.6275
+          }
+        ]
+      },
+      "late": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 4386,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 2680,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 2520,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 2301,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 734,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 697,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "unload_cargo",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 689,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "load_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 615,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "load_cargo",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 590,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "load_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 590,
+            "games": 5
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 84,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 12.9065,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 84,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 12.5545,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 84,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 12.5545,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "ship_acquired"
+            ],
+            "phase": "late",
+            "occurrences": 83,
+            "games": 5,
+            "confidence": 0.9881,
+            "lift": 18.6926,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "load_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 83,
+            "games": 5,
+            "confidence": 0.9881,
+            "lift": 13.5105,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "colonize"
+            ],
+            "phase": "late",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 0.9762,
+            "lift": 18.9876,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "set_native_tax"
+            ],
+            "phase": "late",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 0.9762,
+            "lift": 17.9749,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 81,
+            "games": 5,
+            "confidence": 0.9643,
+            "lift": 13.7286,
+            "antecedent_rate": 0.7636
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_mines",
+              "colonize"
+            ],
+            "phase": "late",
+            "occurrences": 76,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 19.4507,
+            "antecedent_rate": 0.6909
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_mines",
+              "set_native_tax"
+            ],
+            "phase": "late",
+            "occurrences": 76,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 18.4133,
+            "antecedent_rate": 0.6909
+          }
+        ]
+      },
+      "mid": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 3326,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 1821,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 1693,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 1557,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 605,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 581,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "load_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 559,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "load_cargo",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 555,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "load_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 532,
+            "games": 5
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "unload_cargo",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 522,
+            "games": 5
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "set_transfer_order"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 16.3721,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "set_native_tax"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 14.9787,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "build_mines"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 14.2222,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "build_factories"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 14.08,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "load_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 13.9406,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 13.8039,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 13.6699,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 82,
+            "games": 5,
+            "confidence": 1.0,
+            "lift": 13.6699,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "build_defense"
+            ],
+            "phase": "mid",
+            "occurrences": 81,
+            "games": 5,
+            "confidence": 0.9878,
+            "lift": 24.4005,
+            "antecedent_rate": 0.7961
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "colonize"
+            ],
+            "phase": "mid",
+            "occurrences": 81,
+            "games": 5,
+            "confidence": 0.9878,
+            "lift": 18.3004,
+            "antecedent_rate": 0.7961
+          }
+        ]
+      }
+    },
+    "by_race": {
+      "1:Federation": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 2462,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 1978,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 1740,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 1689,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 1495,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 1157,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 1125,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 961,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "early",
+            "occurrences": 638,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "load_cargo",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 384,
+            "games": 1
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "build_base"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 44.8125,
+            "antecedent_rate": 0.7736
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "set_planet_build"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 25.6071,
+            "antecedent_rate": 0.7736
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "set_planet_build"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 25.6071,
+            "antecedent_rate": 0.7736
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "base_tech_up"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 23.129,
+            "antecedent_rate": 0.7736
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "base_tech_up"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 23.129,
+            "antecedent_rate": 0.7736
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "colonize"
+            ],
+            "phase": "late",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 21.8929,
+            "antecedent_rate": 0.7593
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "ship_acquired"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 19.9167,
+            "antecedent_rate": 0.7736
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "ship_acquired"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 19.9167,
+            "antecedent_rate": 0.7736
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_build_queue",
+              "ship_acquired"
+            ],
+            "phase": "late",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 19.1562,
+            "antecedent_rate": 0.7593
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "transfer_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 41,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 17.4878,
+            "antecedent_rate": 0.7736
+          }
+        ]
+      },
+      "2:Lizards": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 113,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 69,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "transfer_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 31,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "transfer_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 31,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 30,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 30,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 29,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 29,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 29,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 28,
+            "games": 1
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "base_captured"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_base"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_base_order",
+              "base_captured"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_base_order",
+              "build_base"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_mines",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_base_order",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_mines",
+              "base_tech_up"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 29.5,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "base_tech_up"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 29.5,
+            "antecedent_rate": 0.75
+          }
+        ]
+      },
+      "3:Birds": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 1731,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 1241,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 885,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 778,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 757,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 644,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 580,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 548,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "early",
+            "occurrences": 520,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 382,
+            "games": 2
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_base"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 27.5,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 19.6429,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "set_native_tax"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 18.3333,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "transfer_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 16.6667,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 15.7143,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "ship_acquired"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 15.7143,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "load_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 14.8649,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 14.1026,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 13.75,
+            "antecedent_rate": 0.8
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 32,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 13.75,
+            "antecedent_rate": 0.8
+          }
+        ]
+      },
+      "6:Cyborg": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 80,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 49,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 38,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "build_factories"
+            ],
+            "phase": "mid",
+            "occurrences": 32,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "set_native_tax"
+            ],
+            "phase": "mid",
+            "occurrences": 28,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 26,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 25,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "build_factories",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 24,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 23,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 23,
+            "games": 1
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "set_base_order"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 100.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_base_defense"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 50.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "ship_acquired"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 33.3333,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "load_cargo",
+              "ship_acquired"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 33.3333,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "load_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 16.6667,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_mines"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "colonize"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "load_cargo",
+              "colonize"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_ship"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 12.5,
+            "antecedent_rate": 0.75
+          }
+        ]
+      }
+    },
+    "by_cluster": {
+      "aggressive": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 3277,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 2803,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 2184,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 2056,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 1865,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 1634,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 1524,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 1395,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "early",
+            "occurrences": 1007,
+            "games": 2
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "load_cargo",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 486,
+            "games": 2
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "set_planet_build"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 29.4118,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "base_tech_up"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 24.3902,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "ship_acquired"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 18.5185,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "set_transfer_order"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 17.5439,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "set_native_tax"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 14.9254,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "build_mines"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "build_factories"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 13.8889,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "load_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 13.6986,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 13.6986,
+            "antecedent_rate": 0.7973
+          },
+          {
+            "kind": "association",
+            "items": [
+              "transfer_cargo",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 59,
+            "games": 2,
+            "confidence": 1.0,
+            "lift": 13.5135,
+            "antecedent_rate": 0.7973
+          }
+        ]
+      },
+      "aggressive-2": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 916,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 441,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 416,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 411,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 387,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 197,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 194,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "unload_cargo",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 180,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "mid",
+            "occurrences": 167,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "load_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 158,
+            "games": 1
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_base"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 21.1667,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "build_base"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 21.1667,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "set_native_tax"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 19.5385,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "set_native_tax"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 19.5385,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "set_transfer_order"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 18.1429,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_defense"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 16.9333,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 16.9333,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "set_build_queue"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 16.9333,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 16.9333,
+            "antecedent_rate": 0.7778
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "transfer_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 14,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 16.9333,
+            "antecedent_rate": 0.7778
+          }
+        ]
+      },
+      "economic": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 80,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 49,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 38,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "build_factories"
+            ],
+            "phase": "mid",
+            "occurrences": 32,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "set_native_tax"
+            ],
+            "phase": "mid",
+            "occurrences": 28,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 26,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 25,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "build_factories",
+              "build_factories",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 24,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 23,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 23,
+            "games": 1
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "set_base_order"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 100.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_base_defense"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 50.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "ship_acquired"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 33.3333,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "load_cargo",
+              "ship_acquired"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 33.3333,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "load_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 16.6667,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_factories"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_mines"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "colonize"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "load_cargo",
+              "colonize"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 14.2857,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_defense",
+              "build_ship"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 12.5,
+            "antecedent_rate": 0.75
+          }
+        ]
+      },
+      "economic-2": {
+        "ngrams": [
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "late",
+            "occurrences": 113,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change"
+            ],
+            "phase": "mid",
+            "occurrences": 69,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "transfer_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 31,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "transfer_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 31,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 30,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "mid",
+            "occurrences": 30,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 29,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 29,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "unload_cargo"
+            ],
+            "phase": "late",
+            "occurrences": 29,
+            "games": 1
+          },
+          {
+            "kind": "ngram",
+            "items": [
+              "move_ship",
+              "fuel_change",
+              "move_ship"
+            ],
+            "phase": "late",
+            "occurrences": 28,
+            "games": 1
+          }
+        ],
+        "associations": [
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "base_captured"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "build_base"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_base_order",
+              "base_captured"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_base_order",
+              "build_base"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 118.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_mines",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_base_order",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "set_transfer_order",
+              "set_planet_build"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 59.0,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "build_mines",
+              "base_tech_up"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 29.5,
+            "antecedent_rate": 0.75
+          },
+          {
+            "kind": "association",
+            "items": [
+              "colonize",
+              "base_tech_up"
+            ],
+            "phase": "late",
+            "occurrences": 6,
+            "games": 1,
+            "confidence": 1.0,
+            "lift": 29.5,
+            "antecedent_rate": 0.75
+          }
+        ]
+      }
+    }
+  }
+}

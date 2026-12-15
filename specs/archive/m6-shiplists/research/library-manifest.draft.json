@@ -1,0 +1,766 @@
+{
+  "schema": "vpa.shiplist.library-manifest.draft/1",
+  "generated": "2026-12-10",
+  "source_collection": "/home/max/DOS_F/!SHIPLST (read-only)",
+  "canonical_set": {
+    "required": [
+      "HULLSPEC.DAT",
+      "ENGSPEC.DAT",
+      "BEAMSPEC.DAT",
+      "TORPSPEC.DAT",
+      "TRUEHULL.DAT"
+    ],
+    "companion_client": [
+      "RACE.NM",
+      "PLANET.NM",
+      "HULLFUNC.TXT (uppercase for VPA 3.67.6)"
+    ],
+    "phost": [
+      "SHIPLIST.TXT (preferred) or HULLFUNC.TXT",
+      "PCONFIG.SRC (game-level)"
+    ],
+    "optional": [
+      "STORM.NM",
+      "XYPLAN.DAT",
+      "HULLFUNC.DAT",
+      "documentation/tables"
+    ],
+    "sizes": {
+      "HULLSPEC_DAT": 6300,
+      "ENGSPEC_DAT": 598,
+      "BEAMSPEC_DAT": 360,
+      "TORPSPEC_DAT": 470,
+      "TRUEHULL_DAT": 440
+    }
+  },
+  "statistics": {
+    "unique_dat_sets": 25,
+    "A_ok": 18,
+    "B_repaired": 4,
+    "C_approx": 3,
+    "D_broken": 0
+  },
+  "entries": [
+    {
+      "id": "altlist2",
+      "name": "Altlist 2",
+      "version": "2",
+      "author": "Jan Peter Dijkstra (Sysma Automatisering)",
+      "era": "1994-04, HOST 3.x",
+      "kind": "HOST",
+      "source": [
+        "ALTLIST2",
+        "ALIST/ALTLIST2.ZIP::."
+      ],
+      "dat_set_sha256": "0d4061cbaec30765b24c00f3a7a2d07ef02d3469fd4fb712cc1378d8063813b7",
+      "host_files": {
+        "HULLSPEC.DAT": "eb5122f4a30c5283006f468c35996e42d6b40e4116efdc08e50fbb1404f2b4ca",
+        "ENGSPEC.DAT": "917aedde37dc1c7a6a5527920b8d28131610ce86ce1275b71a612866bc75fcff",
+        "BEAMSPEC.DAT": "b8c78ade498d59864452248f615977a046888117b0008fbf375fe54224d2ba74",
+        "TORPSPEC.DAT": "bb4200fdc8c540ec8e0c0559a1e1c4daab791331d75a84e51d422392606d9c9d",
+        "TRUEHULL.DAT": "b31e759d6b1e3cf30a4cfeeb9b55321d2b185a83f5d7cea3aa5b3bf71b8207b6"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (HOST list: hull abilities hard-coded in HOST.EXE; VPA uses built-in defaults)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "HOST-only, no PHost pconfig/hullfunc by design",
+        "includes XYPLAN.DAT and HCONFIG.HST"
+      ]
+    },
+    {
+      "id": "altlist3",
+      "name": "Altlist 3",
+      "version": "3",
+      "author": "Carsten Pinnow, Thomas Voigt, Steffen Pietsch, Matthias Mueller",
+      "era": "1994-08/09, HOST 3.1",
+      "kind": "HOST",
+      "source": [
+        "ALTLIST3",
+        "ALIST/ALTLIST3.ZIP::."
+      ],
+      "dat_set_sha256": "dd3c1453ce0e769491e02ded05b6f6097b33d13b74254fd284cc420e1a80f83d",
+      "host_files": {
+        "HULLSPEC.DAT": "e4e2fa1e6e9d57abb9a8eb72c66d29d00cc20d30630f57137ec2b11566646e8b",
+        "ENGSPEC.DAT": "5575b177551c5959b08d41fe918d61ef71a741e2181996fb0e767a14d9f1599b",
+        "BEAMSPEC.DAT": "f7f390552d09be295de015ad28b4f8f119bf31fdecfb091dfff6df20d29e2582",
+        "TORPSPEC.DAT": "7c7a1a9abb23330e5613f4ad4b74f6c64a9a706d6cb60c97a9c2177f1b2337e0",
+        "TRUEHULL.DAT": "eb8821e6b655236648fc743200d9b752d7263f6ed25ec3471a788c468e4cc536"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "HOST-only",
+        "RACE1-3/PLANET1-3 variants; RACE.NM=RACE3, PLANET.NM=PLANET3"
+      ]
+    },
+    {
+      "id": "altlist4",
+      "name": "Altlist 4",
+      "version": "4",
+      "author": "Jan Peter Dijkstra (Sysma Automatisering)",
+      "era": "1994-08, HOST 3.x",
+      "kind": "HOST",
+      "source": [
+        "ALTLIST4",
+        "ALIST/ALTLIST4.ZIP::."
+      ],
+      "dat_set_sha256": "8f1bb556d50d0232d82e1408f7ffe828f3fddeeff316e991164c50265bb9fdd4",
+      "host_files": {
+        "HULLSPEC.DAT": "048d28799e61c436e3dccb31b8ecff1d48a3e4f5ce6bfc131cc3ccf0dc1ea00b",
+        "ENGSPEC.DAT": "03e4ab49b446d58bdf283a5dd2bcf858805825df704aaf2c22cff0e5d6c56fa9",
+        "BEAMSPEC.DAT": "0d7f0a890de87f34a045d9ed1699e12fc2e368bd618eeb47071cde078666ad3f",
+        "TORPSPEC.DAT": "566c1776d2fb04f7c83890ca585ea3a0d47cc125551d749e038106722dde70fd",
+        "TRUEHULL.DAT": "33b0c66ecb4f3178062083b6628628828724cf0431b32efe2a7518e386e215d9"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "HOST-only",
+        "includes XYPLAN.DAT and HCONFIG.HST"
+      ]
+    },
+    {
+      "id": "altlist5",
+      "name": "Team-Shiplist",
+      "version": "1.0",
+      "author": "L. Schoonhoven",
+      "era": "1994-10/11, HOST 3.1",
+      "kind": "HOST",
+      "source": [
+        "ALTLIST5",
+        "ALIST/ALTLIST5.ZIP::."
+      ],
+      "dat_set_sha256": "1899a695b6fc3506be437d2345c6fdbb6b0584cdca823765defcef915da88f32",
+      "host_files": {
+        "HULLSPEC.DAT": "44307c76753d9cb18b2ecf1a9cc89331b8f71d6d92e55ade8538ed58219b8f50",
+        "ENGSPEC.DAT": "fb1f2d2849e5c9c202cb016952d9e50b6b14b0d0caf74c0b16fa8fd9d12c96eb",
+        "BEAMSPEC.DAT": "427bd24ab804cb0e347f649c8324b92a13b67d1e394e787173e964df49856a90",
+        "TORPSPEC.DAT": "a178b1a4a4df78095357ad68399a585760b602f520e2890394ed8ecd4112d84a",
+        "TRUEHULL.DAT": "becc3a7ce3fa493feda5ffb68185dc15032113d6ad56a4d6c355011fedcb1e41"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "HOST-only",
+        "includes XYPLAN.DAT"
+      ]
+    },
+    {
+      "id": "altlist6",
+      "name": "Alt-Shiplist",
+      "version": "1.2",
+      "author": "L. Schoonhoven",
+      "era": "1995-01, HOST 3.1",
+      "kind": "HOST",
+      "source": [
+        "ALTLIST6",
+        "ALIST/ALTLIST6.ZIP::."
+      ],
+      "dat_set_sha256": "643f07d73c0ebb0e6f227b3b9cb17e180e443f58592b6d8a78fff3f74abe3fef",
+      "host_files": {
+        "HULLSPEC.DAT": "4cd129872804b7007bd036f98a9969b86395aafe47f65a3a8d9f2d4ba3992866",
+        "ENGSPEC.DAT": "61ce0580e4abc02e64fbda08b649b7a6df39a9200ff44465fc4213e53a1e69df",
+        "BEAMSPEC.DAT": "6a94946fa986fa60c30437038f36bedc51592912965cb210cecd8b161fad8dd7",
+        "TORPSPEC.DAT": "64257858838f37c89595054b2ac3ed1082abcee9d84dd17b381b068b437cb354",
+        "TRUEHULL.DAT": "c49e3fd7c7b1487f7f8d208d65a71559e6fb8d6f4d8dbb5e4f5953aaac7ed78c"
+      },
+      "truehull_bytes": 940,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "repaired",
+      "category": "B",
+      "repair_notes": "TRUEHULL.DAT 940 -> 440: keep first 440 bytes (validated: 220 words, max 105); tail is 500 zero bytes",
+      "warnings": [
+        "TRUEHULL.DAT 940 bytes in all copies",
+        "no RACE.NM/PLANET.NM (substitute standard assets/specs)"
+      ]
+    },
+    {
+      "id": "clist2",
+      "name": "C-List 2",
+      "version": "2",
+      "author": "not stated",
+      "era": "1996-10, HOST",
+      "kind": "HOST",
+      "source": [
+        "C-LIST2",
+        "ALIST/C-LIST2.ZIP::."
+      ],
+      "dat_set_sha256": "39867a2af6db93c21fa1f3a9778c0349aece651ceffd07eb15b80b744ee9e6f3",
+      "host_files": {
+        "HULLSPEC.DAT": "0102056b27f2fe5e6548b73db9c7b12ebb0df7a48eebd35ed49f78ac9df3ee6d",
+        "ENGSPEC.DAT": "7d2874ed078efe5b847513d7fb0cd37e9c0be797270b7d79a6536f479b87583b",
+        "BEAMSPEC.DAT": "7dd93f4527f40a2c79708aa09f086c312a88619a51b478dde5daead6c05e93bf",
+        "TORPSPEC.DAT": "a3ec2d1da9f89c51e366c3afcef9b896fa6d4b2ef2743709b8fd235670880af1",
+        "TRUEHULL.DAT": "2daa0ba4f8226dcfa18bce2a56f7790e5b541205852913bab05f7eb37be4716f"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "HOST-only",
+        "no RACE.NM/PLANET.NM (substitute standard assets/specs)",
+        "full component tables in .TXT"
+      ]
+    },
+    {
+      "id": "fleet2",
+      "name": "Fleet 2",
+      "version": "2",
+      "author": "Bob Duchesneau, Ed Hawkes",
+      "era": "1994-09, HOST 3.0",
+      "kind": "HOST",
+      "source": [
+        "FLEET2",
+        "ALIST/FLT2_DAT.ZIP::."
+      ],
+      "dat_set_sha256": "d722cdac1ddea1271e1c0cc308de1e4a41ca7f60dcd8e1cc0cdf588ea61de00b",
+      "host_files": {
+        "HULLSPEC.DAT": "5d2ac8da05b6e8edfa47cf67708645ef87c38cac8ab1a298ff96633c65b9b11b",
+        "ENGSPEC.DAT": "65c1f50344a78ce533ac6cd4ab34f3f0ba2f56cc5b6a59d088eca76674b596c7",
+        "BEAMSPEC.DAT": "bb18f0dbc68867b640df09ec145e80b77f25cb029a502a24a6c8dd2bd5228bda",
+        "TORPSPEC.DAT": "1ac144c5df98757ccc7bd33cb90e75f499d9a9cb17a8ace5cb6fe873c13cd624",
+        "TRUEHULL.DAT": "e6d593296005de05e0cd3aada0cfc905a502ca320502fb21df07ac4e62f565a6"
+      },
+      "truehull_bytes": 940,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "repaired",
+      "category": "B",
+      "repair_notes": "TRUEHULL.DAT 940 -> 440: keep first 440 bytes (validated); tail is disk-sector garbage (AUTOEXECBAT, CONFIG SYS, dates)",
+      "warnings": [
+        "TRUEHULL.DAT 940 bytes in all copies",
+        "no RACE.NM/PLANET.NM",
+        "full docs live in ALIST/FLT2_TXT.ZIP, FLT2_DOC.ZIP, FLT2_WRI.ZIP"
+      ]
+    },
+    {
+      "id": "glist",
+      "name": "GLIST",
+      "version": "1.0",
+      "author": "Goroh (goroh@ucr.kiev.ua)",
+      "era": "PHost 4 era",
+      "kind": "PHOST",
+      "source": [
+        "GLIST"
+      ],
+      "dat_set_sha256": "49244bc5385a502913ae79a947a96e88e22d7578c213ad35cf578621513c2989",
+      "host_files": {
+        "HULLSPEC.DAT": "0d7fd8f53753d7512bc591a6fe489e5b2b760ab3b0e9ea72b3e74ea71ca91de9",
+        "ENGSPEC.DAT": "2ef749ab5a300317fe345fcfb3eb1920ea1627ad0c827b20b838d7a99efaf108",
+        "BEAMSPEC.DAT": "54fd4a6c516278297f48f40b770cacb5003127fb1323df5da8bd01a8c98b20ef",
+        "TORPSPEC.DAT": "a0ada1bddb75bc5a87dd537cb6e3ff1d515595fdbfa352dc84dade91e1ef1816",
+        "TRUEHULL.DAT": "ee98eaea1a00d9b053971e36ced1c803355d4f86d0b0365faadbc0031b85dd9a"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (no HULLFUNC.TXT/SHIPLIST.TXT in package; PHost defaults)",
+      "status": "approx",
+      "category": "C",
+      "repair_notes": "-",
+      "warnings": [
+        "no hullfunc: special functions fall back to PHost defaults (approximation)",
+        "no PLANET.NM/XYPLAN.DAT",
+        "no documentation beyond PCONFIG.SRC header"
+      ]
+    },
+    {
+      "id": "psyborg",
+      "name": "Psyborg Shiplist",
+      "version": "(undated)",
+      "author": "The Psyborg",
+      "era": "1996, HOST",
+      "kind": "HOST",
+      "source": [
+        "ALIST/PSYBORG.ZIP::."
+      ],
+      "dat_set_sha256": "6202153131c64dbf9d866c02f4d860c0fb7ae5d303ad0829293a5e2416734905",
+      "host_files": {
+        "HULLSPEC.DAT": "3d0cc14e5929e1f2c87894f459ca345ce1bac58f70fab6943d16304ed1511fbe",
+        "ENGSPEC.DAT": "3b19caad330e8736fd3c4c21938abe2d54f4eb615ab17c47498949f701bdd3f4",
+        "BEAMSPEC.DAT": "1026ca847c88e2280f1c17e764257422d4c86d8b327b3b6166be143765c9c48c",
+        "TORPSPEC.DAT": "e108751172b53a76272d0637bc195794ee2a11069951bb8c3c9616841defab00",
+        "TRUEHULL.DAT": "3fd92d93a562189945f61fa91408e390a502ea89ac6f8c4c9650aae471f0a488"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "only documentation is OUTPUT.DOC (Word 6.0), no plain-text README",
+        "no RACE.NM/PLANET.NM"
+      ]
+    },
+    {
+      "id": "ryo-trek",
+      "name": "Ryo Trek List",
+      "version": "(undated)",
+      "author": "Ryo Nakamura (base: Star Trek alt-race list by Biomenaced)",
+      "era": "1997, HOST 3.20.x",
+      "kind": "HOST",
+      "source": [
+        "ALIST/RYO_TREK.ZIP::."
+      ],
+      "dat_set_sha256": "3e8ad8f4227de2180b60b81e0df9aaf7f4b494bbd810e71b1600b7612b97ebfd",
+      "host_files": {
+        "HULLSPEC.DAT": "06caf929272f70e89c4b9575ac2af1f33995dd9f6d7b19dbea0f0c2eb913d763",
+        "ENGSPEC.DAT": "ef9da8307797d1386e8be7fac231c83942619fdbee13827ee25a25878e4158b7",
+        "BEAMSPEC.DAT": "c98164b99807cdddfbba99573faa6b1d5ed1ac99f7c49d741d7c51f4b0c0a1e3",
+        "TORPSPEC.DAT": "85168718518a1d93c25577d7207fe9a00365a7e30c772f7a35978e5c93d2d1f8",
+        "TRUEHULL.DAT": "49e58cc2ca8c9dc48ce865800dc36c73554718884e24b1d9be45c3b7da4959fc"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (HOST list; VPA defaults)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "Treklist Documentation.txt mentions hconfig.hst, but it is not in the archive",
+        "no RACE.NM/PLANET.NM"
+      ]
+    },
+    {
+      "id": "plist-1",
+      "name": "PLIST (original)",
+      "version": "1.x",
+      "author": "PLIST team (Pinnow, Voigt, Pietsch, Mueller)",
+      "era": "1995, PHost 1.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST",
+        "PLIST/v2/PLIST.ZIP::."
+      ],
+      "dat_set_sha256": "3bb5943eac91d178c9efa6b67ac48b8230329ed441a630f70c02d441006b9c79",
+      "host_files": {
+        "HULLSPEC.DAT": "a183a22e1ab9743f56a562772b8a2f74ffcb3a6197b1d03aa4b5c878c7bf988e",
+        "ENGSPEC.DAT": "3c23c91efad979d539a7b47e5ad34978444961318764f0b9202736da10e9a954",
+        "BEAMSPEC.DAT": "2dda7e900b5cf45f95aba02b69758149807f479099b677642cf98bd0a51564eb",
+        "TORPSPEC.DAT": "62f7403ecec164edfebcb33555bb5263ed662aafd5b067efb5b65083bf772b45",
+        "TRUEHULL.DAT": "b85facbdff51243f951d6107d422045a57344ffd893a985dd477dbd13d90e0b7"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (no HULLFUNC.TXT/DAT and no %HULLFUNC section; PHost defaults)",
+      "status": "approx",
+      "category": "C",
+      "repair_notes": "-",
+      "warnings": [
+        "no hullfunc: custom abilities of PLIST 1.x not recoverable from DAT (design decision)",
+        "PCONFIG.SRC is for PHost 1.6",
+        "PLISTRUS.ZIP = Russian translation (CP866)"
+      ]
+    },
+    {
+      "id": "plist-1-lite",
+      "name": "PLIST (original) Lite",
+      "version": "1.x Lite",
+      "author": "PLIST team",
+      "era": "1995, PHost 1.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST/LIGHT~",
+        "PLIST/LIGHT",
+        "PLIST/v2/PLIST.ZIP::LIGHT"
+      ],
+      "dat_set_sha256": "cbd7e2b6c2e90adb81509eac569e1297fcc76a01fddd67b1cb53fcf1464d3c4a",
+      "host_files": {
+        "HULLSPEC.DAT": "c715223a85aad02ea8cf5861d9793e398dfd92cf6c965e566d4fb9eeb8f16baf",
+        "ENGSPEC.DAT": "551db373d0fae7df46d54c0a812d20283a3ed9b766a11612ff7565019fa65716",
+        "BEAMSPEC.DAT": "cf440fa8017eade55037d9f4eae0dae275c2e8954cb9098e18838b670e59f849",
+        "TORPSPEC.DAT": "900cbcca00181b1e70bb277025e7750a968c9150fb50e10b8d0e02fad0b54bdd",
+        "TRUEHULL.DAT": "b85facbdff51243f951d6107d422045a57344ffd893a985dd477dbd13d90e0b7"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "none (PHost defaults)",
+      "status": "approx",
+      "category": "C",
+      "repair_notes": "-",
+      "warnings": [
+        "no hullfunc (same as plist-1)",
+        "no PCONFIG.SRC in LIGHT",
+        "LIGHT~ is an incomplete extraction: adds ENGINESL.TXT/HULLSL.TXT/TORPSL.TXT"
+      ]
+    },
+    {
+      "id": "plist-212",
+      "name": "PLIST 2.12",
+      "version": "2.12",
+      "author": "Degi / PLIST2 team",
+      "era": "1998-11, PHost 3.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST212",
+        "PLIST/v2/PLIST212.ZIP::."
+      ],
+      "dat_set_sha256": "720b45a1568c5fcc13f433c947907091bf072997fb95310669ad8223b6fc9de0",
+      "host_files": {
+        "HULLSPEC.DAT": "ed08d40f8350ea743420187444b05e783f5d46ce54173ffcd365c92bf276f206",
+        "ENGSPEC.DAT": "e7b6ba35ea38ab141a72ef18886adc861d22868574dc991cb7466a86e49b7f4c",
+        "BEAMSPEC.DAT": "6f30a8f2306129a0b4995e8efafb2691884b9580b848b58feda0df33beca1ea7",
+        "TORPSPEC.DAT": "5d85c88cde4706fc2563729eb06e61803042dbe45f06f194ac04111c6ecc3757",
+        "TRUEHULL.DAT": "d0718e4c0a0a514a5b9055cecb15c859851d53f761596ea10802ed688bdde228"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "HULLFUNC.TXT (166 B, text)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "no documentation",
+        "no RACE.NM/PLANET.NM",
+        "PATH.DAT is a 0-byte helper file (harmless)",
+        "PCONFIG.SRC is PHost 3.x-era"
+      ]
+    },
+    {
+      "id": "plist-22",
+      "name": "PLIST 2.2",
+      "version": "2.2",
+      "author": "Degi / PLIST2 team",
+      "era": "1999-04, PHost 3.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST22",
+        "PLIST/v2/PLIST22.ZIP::."
+      ],
+      "dat_set_sha256": "f4331b00d21323076a44ad82d3f02aa785b73bf1b4d71add4d6ea7deb13dbe28",
+      "host_files": {
+        "HULLSPEC.DAT": "1a377d9b9fa02b8bbdf39d8d30afbd2e1ebafd5dc38421cbe9c1ee1c8ef71f4f",
+        "ENGSPEC.DAT": "76d2c0bcc7fa4b2aa19ed3c4ba5c7dca479f6099f70620b14b62d4597ec6b29e",
+        "BEAMSPEC.DAT": "6f30a8f2306129a0b4995e8efafb2691884b9580b848b58feda0df33beca1ea7",
+        "TORPSPEC.DAT": "5d85c88cde4706fc2563729eb06e61803042dbe45f06f194ac04111c6ecc3757",
+        "TRUEHULL.DAT": "984ac7bb9a099b0e2e9acd9a10430540da08cd5affcc2698b413fd4fc0dcc00f"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "HULLFUNC.TXT (167 B, text) + HULLFUNC.DAT (388 B, PHost binary; validated: decodes to the same assignments)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "no RACE.NM/PLANET.NM",
+        "PCONFIG.SRC targets PHost 3.x; revise for PHost 4.x"
+      ]
+    },
+    {
+      "id": "plist-22-lite",
+      "name": "PLIST 2.2 Lite",
+      "version": "2.2 Lite",
+      "author": "Degi / PLIST2 team",
+      "era": "1999-04, PHost 3.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST22/LITE",
+        "PLIST/v2/PLIST22.ZIP::Lite"
+      ],
+      "dat_set_sha256": "5c3e785c566eff6e785f73168c292807838e130d9f963f0a4b7cad79064156fa",
+      "host_files": {
+        "HULLSPEC.DAT": "342a4d29123ae633faf9e21883b35866587a3a9da4b6f013544934cdfb2b08d4",
+        "ENGSPEC.DAT": "2f01fec1f81b0827f76fd31abd4306c5f30b6038fa90937aa4486fe5cb5d11c0",
+        "BEAMSPEC.DAT": "d62f8a9e0a03d1597b109c95d566521a95571e8486e34ce583dcd55ebcd5d087",
+        "TORPSPEC.DAT": "c168f1b28a73ade2211042ebd614f310385fde7847c99303f381fa77266ceb9a",
+        "TRUEHULL.DAT": "984ac7bb9a099b0e2e9acd9a10430540da08cd5affcc2698b413fd4fc0dcc00f"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "HULLFUNC.TXT (167 B, text)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "no RACE.NM/PLANET.NM",
+        "PCONFIG.SRC targets PHost 3.x"
+      ]
+    },
+    {
+      "id": "plist-24",
+      "name": "PLIST 2.4",
+      "version": "2.4",
+      "author": "Degi / PLIST2 team",
+      "era": "2002, PHost 3.x/4.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST24",
+        "PLIST/v2/plist24.zip::."
+      ],
+      "dat_set_sha256": "b9c48c8bab999a74e4202c90837a1e9d66c8aaf52d4ae6dc79e061289294b183",
+      "host_files": {
+        "HULLSPEC.DAT": "2f58bee79e3fd12a7c23929b77db6d65852627893a9ab9f3154c79233ea94741",
+        "ENGSPEC.DAT": "637782bba2a507b745b5c3044159bfe9faf486a249f7359eaad84570e0b93a00",
+        "BEAMSPEC.DAT": "12b0a9b848b55d72f62d6ae2f1ef843397320273115a8c69867206717bfbbc3d",
+        "TORPSPEC.DAT": "2e40534d7f8dda24318b7c295675755192295184115ed82e23615214df47df95",
+        "TRUEHULL.DAT": "dc07d06f1bf3cbe0c1e17828527b19a4273862182bf8b595e5bb46b73186ce40"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "HULLFUNC.TXT in the directory is an HTML page; real hullfunc.txt (210 B) is in plist24.zip; <pre> extraction yields the same text (differs only by CRLF)",
+      "status": "repaired",
+      "category": "B",
+      "repair_notes": "Replace HTML HULLFUNC.TXT by real hullfunc.txt from PLIST/v2/plist24.zip (or strip <pre>); PLIST24/PCONFIG.SRC is a shiplist-level config for PList 2.3/2.4 (all 11 %PHOST keys exist in assets/phost/pconfig.src template) -> assemble game pconfig.src from template + %PHOST section; RACE.NM/PLANET.NM absent -> standard assets/specs",
+      "warnings": [
+        "HTML wrapper instead of HULLFUNC.TXT in the directory",
+        "PCONFI~1.FRA is an HTML fragment of a French pconfig, not a full config",
+        "no game pconfig.src in the package"
+      ]
+    },
+    {
+      "id": "plist-31-heavy",
+      "name": "PLIST 3.1 Heavy",
+      "version": "3.1 Heavy",
+      "author": "PLIST team",
+      "era": "2007, PHost 3.x/4.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST/v3/pl31_hvy.zip::.",
+        "PLIST/v3/plist31.zip::plist3.1 heavy version"
+      ],
+      "dat_set_sha256": "63d3f2f91c22ff656235898cf7d9099ddd4702e70d877bc7fbd81b165d70e8aa",
+      "host_files": {
+        "HULLSPEC.DAT": "02852f5ffee4f4d8b98eddee81e945bfb389a723193b2c13173cd2e23367dc97",
+        "ENGSPEC.DAT": "f9e5b338f9a2ce3b933e7224574a0e7293fddd0b8759c998a7cae48746f24ab4",
+        "BEAMSPEC.DAT": "f9905976547d77b425cef85c681dff58116d0aea27dbc313102c706632fad798",
+        "TORPSPEC.DAT": "febdd4cb825aa6d19798b9b5bfc89295ae2389a7a0fd3b0f1192409ad4a4be03",
+        "TRUEHULL.DAT": "31a4875bc8f54e0b3cde0fdb044d162eced41259ced1e95eaa8f3d2934fb9262"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "hullfunc.dat (3944 B, PHost binary) + shiplist.txt %HULLFUNC (authoritative text)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "pconfig.src only in zip settings/ (PHost 4-oriented)",
+        "no RACE.NM/PLANET.NM in the version dir itself"
+      ]
+    },
+    {
+      "id": "plist-31-lite",
+      "name": "PLIST 3.1 Lite",
+      "version": "3.1 Lite",
+      "author": "PLIST team",
+      "era": "2007, PHost 3.x/4.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST/v3/pl31_lit.zip::.",
+        "PLIST/v3/plist31.zip::plist 3.1 lite version"
+      ],
+      "dat_set_sha256": "383820a71f9a08c3937539d97e204b3d1a5f4bd4ff31342a4520e5a4451b9869",
+      "host_files": {
+        "HULLSPEC.DAT": "b2f9fb2563514bdf574a91cebe3ff6baac6227f531b4779f9ed54b0ef017e680",
+        "ENGSPEC.DAT": "9a18656e7b0c6a6d7b948ef0ca3407014c90e2ace05772d3b77c8cf8238e703e",
+        "BEAMSPEC.DAT": "e379f16d87a1e1fbb7298eb1de74d1c9458142d06cecc79e80ce39fa0dc11d2a",
+        "TORPSPEC.DAT": "c6b0ec0690bec43943263f61923226554a3fbfaf213773e35a73f5dd5a17be7e",
+        "TRUEHULL.DAT": "31a4875bc8f54e0b3cde0fdb044d162eced41259ced1e95eaa8f3d2934fb9262"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "hullfunc.dat (3944 B) + shiplist.txt %HULLFUNC",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "pconfig.src only in zip settings/"
+      ]
+    },
+    {
+      "id": "plist-31-std",
+      "name": "PLIST 3.1 Standard",
+      "version": "3.1",
+      "author": "PLIST team",
+      "era": "2007, PHost 3.x/4.x",
+      "kind": "PHOST",
+      "source": [
+        "PLIST/v3/pl31_std.zip::.",
+        "PLIST/v3/plist31.zip::plist3.1"
+      ],
+      "dat_set_sha256": "e1f50da9aef52303055baea80e6db55bbcc692beb8b904dc372f7f7152bbe8a6",
+      "host_files": {
+        "HULLSPEC.DAT": "bf17699d352d75a5267993f01c9d5c5c8625ed9deed9944e5fdb00fd9b166dc4",
+        "ENGSPEC.DAT": "9419180c4a3dac761dc5504457190a631a234ba274053f3ebd3558dd64f6bd21",
+        "BEAMSPEC.DAT": "4d81b7973da08856c321aded282aff34166e06784cbcdc247401883ef88e5964",
+        "TORPSPEC.DAT": "41e16eac00272fd34d2633dc363265592e5ff9bf1c1cd2b51224f91862524345",
+        "TRUEHULL.DAT": "31a4875bc8f54e0b3cde0fdb044d162eced41259ced1e95eaa8f3d2934fb9262"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "hullfunc.dat (3944 B) + shiplist.txt %HULLFUNC",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "pconfig.src only in zip settings/"
+      ]
+    },
+    {
+      "id": "plist-32-heavy",
+      "name": "PLIST 3.2 Heavy",
+      "version": "3.2 Heavy",
+      "author": "PLIST team / Vagabund-Team",
+      "era": "2009, PHost 4",
+      "kind": "PHOST",
+      "source": [
+        "PLIST/v3/pl32_hvy.zip::plist3.2 heavy version"
+      ],
+      "dat_set_sha256": "75cfc84e3e5663b950ffab147b322c810ac05327ea3fa5baeac63c0bd8979da6",
+      "host_files": {
+        "HULLSPEC.DAT": "31572103b36e527563e1338d1bbae4c5801daec63ba9a34651c8125ab949fd43",
+        "ENGSPEC.DAT": "fb9e7192c6d11c7798fbb54dce869a74f5c390b921ff55530799df59882bedbc",
+        "BEAMSPEC.DAT": "f601974a18d128381013a2baaf69df74950050b97c3f7c25780dadaeb323e045",
+        "TORPSPEC.DAT": "febdd4cb825aa6d19798b9b5bfc89295ae2389a7a0fd3b0f1192409ad4a4be03",
+        "TRUEHULL.DAT": "31a4875bc8f54e0b3cde0fdb044d162eced41259ced1e95eaa8f3d2934fb9262"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "hullfunc.dat (4004 B) + shiplist.txt %HULLFUNC",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "pconfig.src only in zip settings/"
+      ]
+    },
+    {
+      "id": "plist-32-lite",
+      "name": "PLIST 3.2 Lite",
+      "version": "3.2 Lite",
+      "author": "PLIST team / Vagabund-Team",
+      "era": "2009, PHost 4",
+      "kind": "PHOST",
+      "source": [
+        "PLIST/v3/pl32_lit.zip::plist3.2 lite version"
+      ],
+      "dat_set_sha256": "820ad31990b935e4b72de511d451d4285a420d512493120521c74414509546b5",
+      "host_files": {
+        "HULLSPEC.DAT": "6c7b25193c81dca43c362c200c29e69900a07384198a4b3b83371e70718c615b",
+        "ENGSPEC.DAT": "a3fc9a8357014b62f63890c5c844403da042549710267c39336e6403925639b5",
+        "BEAMSPEC.DAT": "e379f16d87a1e1fbb7298eb1de74d1c9458142d06cecc79e80ce39fa0dc11d2a",
+        "TORPSPEC.DAT": "c6b0ec0690bec43943263f61923226554a3fbfaf213773e35a73f5dd5a17be7e",
+        "TRUEHULL.DAT": "31a4875bc8f54e0b3cde0fdb044d162eced41259ced1e95eaa8f3d2934fb9262"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "hullfunc.dat (4004 B) + shiplist.txt %HULLFUNC",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "pconfig.src only in zip settings/"
+      ]
+    },
+    {
+      "id": "plist-32-std",
+      "name": "PLIST 3.2 Standard",
+      "version": "3.2",
+      "author": "PLIST team / Vagabund-Team",
+      "era": "2009, PHost 4",
+      "kind": "PHOST",
+      "source": [
+        "PLIST/v3/pl32_std.zip::plist3.2"
+      ],
+      "dat_set_sha256": "5815113a63324e3d0acf18e87d9de0fa34504d81b2bbda99d1f15d8e85adc2ae",
+      "host_files": {
+        "HULLSPEC.DAT": "d8fec456297f039c81e78803ed6734706f8c3ba05d76eb0e708aad3447f5668e",
+        "ENGSPEC.DAT": "f3097f1f97da33e1816dd50db0d4b4605689f4b8abf1490037c4347d5ff710f9",
+        "BEAMSPEC.DAT": "4d81b7973da08856c321aded282aff34166e06784cbcdc247401883ef88e5964",
+        "TORPSPEC.DAT": "41e16eac00272fd34d2633dc363265592e5ff9bf1c1cd2b51224f91862524345",
+        "TRUEHULL.DAT": "31a4875bc8f54e0b3cde0fdb044d162eced41259ced1e95eaa8f3d2934fb9262"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "hullfunc.dat (4004 B) + shiplist.txt %HULLFUNC",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "this DAT set is identical to the project's assets/specs baseline"
+      ]
+    },
+    {
+      "id": "plist-32-work",
+      "name": "PLIST 3.2 (working dir plist32)",
+      "version": "3.2 (edited)",
+      "author": "PLIST team / Vagabund-Team, locally edited",
+      "era": "2009, PHost 4",
+      "kind": "PHOST",
+      "source": [
+        "plist32"
+      ],
+      "dat_set_sha256": "284787f03e4147945c6dcfbaa662da2ca029ef85d4bf465d46b4da40ed07c842",
+      "host_files": {
+        "HULLSPEC.DAT": "15dd09b0adf1b12b34402f5b7df41a7aef1816f1813075e167af2266b01bb837",
+        "ENGSPEC.DAT": "7c9e41c0c7f43f540cb3e80ab2e005cefd05ce4ba8fafa4782dd2f7443ae9577",
+        "BEAMSPEC.DAT": "4d81b7973da08856c321aded282aff34166e06784cbcdc247401883ef88e5964",
+        "TORPSPEC.DAT": "41e16eac00272fd34d2633dc363265592e5ff9bf1c1cd2b51224f91862524345",
+        "TRUEHULL.DAT": "31a4875bc8f54e0b3cde0fdb044d162eced41259ced1e95eaa8f3d2934fb9262"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "SHIPLIST.TXT %HULLFUNC (copy section to HULLFUNC.TXT for VPA; VPA 3.67.6 ignores Level= lines)",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "HULLSPEC.DAT/ENGSPEC.DAT differ from every official PLIST archive (manual edits): provenance risk",
+        "BEAMSPEC/TORPSPEC/TRUEHULL equal pl32_std",
+        "has MAP.INI/MISSION.INI (VPA client files)"
+      ]
+    },
+    {
+      "id": "tlist-original",
+      "name": "TIM original ship list",
+      "version": "original (1992-93)",
+      "author": "Tim Wisseman",
+      "era": "1992-93, HOST",
+      "kind": "HOST",
+      "source": [
+        "T-LIST/TList.zip::."
+      ],
+      "dat_set_sha256": "06e3c9829207190ae255221c0778ca20962024610755fb7106554c71cf8c911a",
+      "host_files": {
+        "HULLSPEC.DAT": "6c1232eff77b0b3e9bfc69106066dbddc5cc57bf29d7ea47240387b6d342b732",
+        "ENGSPEC.DAT": "55f99efacd3cff7535637360e8cfde901850c0acfab67c92a5c6233e8a725e25",
+        "BEAMSPEC.DAT": "c98164b99807cdddfbba99573faa6b1d5ed1ac99f7c49d741d7c51f4b0c0a1e3",
+        "TORPSPEC.DAT": "7862da21087a1adc454cec4bca6baab24f489c0a5c17157eaa988f22e27a97fb",
+        "TRUEHULL.DAT": "5e3a9bdfe8b54b6cc73941220ea04fece97f15a89d9b2883e2abf5ce80f50aec"
+      },
+      "truehull_bytes": 940,
+      "client_hullfunc": "none (TIM standard list: built-in defaults are correct)",
+      "status": "repaired",
+      "category": "B",
+      "repair_notes": "TRUEHULL.DAT 940 -> 440: keep first 440 bytes; validated, and sha256(first440)=63cf7f5c... equals TRUEHULL.DAT from TList 1.1",
+      "warnings": [
+        "TRUEHULL.DAT 940 bytes (tail = disk-sector garbage)",
+        "no documentation in the archive"
+      ]
+    },
+    {
+      "id": "tlist-11",
+      "name": "TList",
+      "version": "1.1",
+      "author": "(TList author not stated)",
+      "era": "2001, HOST/PHost-compatible",
+      "kind": "HOST",
+      "source": [
+        "T-LIST/TLIST11.ZIP::."
+      ],
+      "dat_set_sha256": "b850d7498fe46241ced473ba8df3d8bb98f6b72bfa23980e7ab89bc00a352b33",
+      "host_files": {
+        "HULLSPEC.DAT": "a9993a51310425a001ade8ca977166c8d820a8c7e31908c4e5ea4f722dd8bc08",
+        "ENGSPEC.DAT": "fa68224c3fb4c85f66337df469012969eb3c1c42d645ca38804cc11192c21d30",
+        "BEAMSPEC.DAT": "c98164b99807cdddfbba99573faa6b1d5ed1ac99f7c49d741d7c51f4b0c0a1e3",
+        "TORPSPEC.DAT": "e42520b9c698ec26ee38be8544076add08628b200cdccc1e39e41508009bb04e",
+        "TRUEHULL.DAT": "63cf7f5c83008db33755aea5833a9b6cba03bcced8923f58745428883535ba72"
+      },
+      "truehull_bytes": 440,
+      "client_hullfunc": "Hullfunc.txt (166 B, text) inside TLIST11.ZIP",
+      "status": "ok",
+      "category": "A",
+      "repair_notes": "-",
+      "warnings": [
+        "no RACE.NM/PLANET.NM",
+        "STANDARD.TXT (shiplist config for the TIM list) is in T-LIST/ and SHIPLIST/"
+      ]
+    }
+  ]
+}

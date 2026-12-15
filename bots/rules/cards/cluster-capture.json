@@ -1,0 +1,180 @@
+{
+  "schema": 1,
+  "draft": true,
+  "scope": {
+    "type": "cluster",
+    "style": "capture"
+  },
+  "updated": "2026-12-11",
+  "batches": [
+    "BATCH-06"
+  ],
+  "sources": [
+    "076_K800ZUEV.RAR_/k800zuev/VPA11.DB",
+    "076_K800ZUEV.RAR_/k800zuev/VPA4.DB",
+    "076_K800ZUEV.RAR_/k800zuev/VPA6.DB",
+    "076_K800ZUEV.RAR_/k800zuev/VPA7.DB",
+    "103_TRY_MAP.RAR_/VPA7.DB"
+  ],
+  "cards": [
+    {
+      "id": "cluster-capture-v0",
+      "version": 0,
+      "draft": true,
+      "race": null,
+      "archetype": "capture",
+      "description": "Draft profile mined from 5 game(s), 8 turns. Verify in a PHost tournament before use.",
+      "scope": {
+        "type": "cluster",
+        "cluster": "capture",
+        "races": [
+          4,
+          6,
+          7,
+          11
+        ]
+      },
+      "support": {
+        "games": 5,
+        "turns": 8,
+        "player_actions": 266
+      },
+      "signals": {
+        "aggressive": 0.2648,
+        "economic": 0.2499,
+        "defensive": 0.2137,
+        "capture": 0.2716
+      },
+      "objectives": {
+        "expand": 3,
+        "economy": 2,
+        "fleet": 3,
+        "defend": 2,
+        "capture": 3,
+        "tech": 2
+      },
+      "priorities": {
+        "build": {
+          "build_ship": 0.296,
+          "build_defense": 0.222,
+          "build_factories": 0.13,
+          "build_mines": 0.12,
+          "build_fighters": 0.056,
+          "base_tech_up": 0.046,
+          "build_base": 0.046,
+          "build_base_defense": 0.037
+        },
+        "expansion_per_turn": 7.5,
+        "fleet_growth_per_turn": 4.125,
+        "tax_policy": "growth",
+        "combat_actions": 7,
+        "losses": 18
+      },
+      "phases": {
+        "early": {
+          "rules": [],
+          "action_mix": {}
+        },
+        "mid": {
+          "rules": [],
+          "action_mix": {}
+        },
+        "late": {
+          "rules": [
+            {
+              "phase": "late",
+              "context": "cluster:capture",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 2,
+              "when": "base_tech_up",
+              "then": "build_defense",
+              "confidence": 1.0,
+              "lift": 14.6667
+            },
+            {
+              "phase": "late",
+              "context": "cluster:capture",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 2,
+              "when": "base_tech_up",
+              "then": "build_factories",
+              "confidence": 1.0,
+              "lift": 14.6667
+            },
+            {
+              "phase": "late",
+              "context": "cluster:capture",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 2,
+              "when": "base_tech_up",
+              "then": "build_mines",
+              "confidence": 1.0,
+              "lift": 14.6667
+            },
+            {
+              "phase": "late",
+              "context": "cluster:capture",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 2,
+              "when": "base_tech_up",
+              "then": "build_ship",
+              "confidence": 1.0,
+              "lift": 14.6667
+            },
+            {
+              "phase": "late",
+              "context": "cluster:capture",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 2,
+              "when": "base_tech_up",
+              "then": "colonize",
+              "confidence": 1.0,
+              "lift": 14.6667
+            }
+          ],
+          "action_mix": {
+            "colonize": 57,
+            "build_ship": 32,
+            "fuel_change": 28,
+            "move_ship": 28,
+            "build_defense": 24,
+            "build_factories": 14,
+            "build_mines": 13
+          }
+        }
+      },
+      "evidence": {
+        "sources": [
+          "076_K800ZUEV.RAR_/k800zuev/VPA11.DB",
+          "076_K800ZUEV.RAR_/k800zuev/VPA4.DB",
+          "076_K800ZUEV.RAR_/k800zuev/VPA6.DB",
+          "076_K800ZUEV.RAR_/k800zuev/VPA7.DB",
+          "103_TRY_MAP.RAR_/VPA7.DB"
+        ],
+        "races": [
+          4,
+          6,
+          7,
+          11
+        ],
+        "top_actions": {
+          "colonize": 57,
+          "foreign_owner_change": 34,
+          "build_ship": 32,
+          "fuel_change": 28,
+          "move_ship": 28,
+          "build_defense": 24,
+          "build_factories": 14,
+          "build_mines": 13,
+          "set_tax": 10,
+          "unload_cargo": 10
+        }
+      }
+    }
+  ]
+}

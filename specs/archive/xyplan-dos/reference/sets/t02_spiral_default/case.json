@@ -1,0 +1,84 @@
+{
+ "case": "t02_spiral_default",
+ "program": "XYPlan 1.13 (DOS)",
+ "made": "2026-12-07 20:12 (прогон с валидным снимком экрана)",
+ "settings": {
+  "universe_type": 2,
+  "type_name": "Spiral",
+  "ring_size_ly": 800,
+  "players": 11,
+  "adjust_checksum": "выкл (дефолт, слово [14]=0)",
+  "mix_up_the_numbers": "вкл (дефолт, слово [15]=1)",
+  "viewer_flags": {
+   "homes_visible": "выкл",
+   "show_ring_domains": "вкл",
+   "show_graphic": "вкл"
+  },
+  "advanced": "нет (тип 2 не имеет advanced-параметров)"
+ },
+ "how_set": "Generator>Options (ничего не меняли) > Ok; Generator>Generate & View; File>Save map = t02; File>Export map to XYPLAN.DAT",
+ "artifacts": {
+  "t02_spiral.map": "2032 B: 32 B заголовок + 500 x (X,Y) u16 LE",
+  "t02_spiral.dat": "3000 B: 500 x (X,Y,owner) u16 LE, owner=0",
+  "t02_spiral_homes.lst": "54 B: 11 строк, 1-based, CRLF",
+  "viewer.png": "кадр VESA 640x480: тип, players, ring, график allocation",
+  "dialog_options.png": "кадр диалога настроек перед Ok"
+ },
+ "map_header_words": [
+  2,
+  800,
+  11,
+  281,
+  474,
+  249,
+  329,
+  472,
+  270,
+  250,
+  62,
+  439,
+  402,
+  251,
+  0,
+  1
+ ],
+ "geometry": {
+  "n": 500,
+  "sumX": 994649,
+  "sumY": 1011630,
+  "minX": 1045,
+  "maxX": 2920,
+  "minY": 1063,
+  "maxY": 2972,
+  "cx": 1989.3,
+  "cy": 2023.3
+ },
+ "homes_1based": [
+  282,
+  475,
+  250,
+  330,
+  473,
+  271,
+  251,
+  63,
+  440,
+  403,
+  252
+ ],
+ "home_ring_radius_ly": [
+  796,
+  758,
+  776,
+  770,
+  859,
+  858,
+  811,
+  856,
+  819,
+  782,
+  779
+ ],
+ "bmp_export": "НЕ сделан (BMP в этом прогоне не экспортировали) — дополнить",
+ "status": "частичный эталон: настройки + .MAP + .dat + homes.lst + кадр viewer, без .BMP; флаги не варьировались (не найден способ их переключать)"
+}

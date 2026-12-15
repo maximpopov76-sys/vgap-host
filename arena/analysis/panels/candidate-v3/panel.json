@@ -1,0 +1,2094 @@
+{
+  "format": 1,
+  "created": "2026-12-15T07:54:16",
+  "label": "candidate-v3",
+  "bot_version": "37e2ed104125e4ec090660ded42306f8ce5dfa61dc46d9e1d0a3637208796993",
+  "seeds": [
+    6001,
+    6002,
+    6003
+  ],
+  "turns": 50,
+  "mode": {
+    "opponent": "self",
+    "bot_race_count": 11,
+    "turns": 50,
+    "shiplist": null,
+    "planets_per_race": 1,
+    "ships_per_race": 0
+  },
+  "config": {
+    "label": "candidate-v3",
+    "seeds": [
+      6001,
+      6002,
+      6003
+    ],
+    "opponent": "self",
+    "bot_race_count": 11,
+    "turns": 50,
+    "shiplist": null,
+    "planets_per_race": 1,
+    "ships_per_race": 0,
+    "mode": "cycle-10x50",
+    "vpa_replay": false,
+    "reports": true,
+    "retries": 1,
+    "force": false,
+    "work_dir": null,
+    "matches_out": "arena/analysis/panels/candidate-v3/matches",
+    "series_dir": "arena/analysis/panels/candidate-v3/series",
+    "baseline": "arena/analysis/panels/baseline"
+  },
+  "warnings": [],
+  "series": {
+    "id": "panel-candidate-v3",
+    "summary": "arena/analysis/panels/candidate-v3/series/panel-candidate-v3/summary.json",
+    "totals": {
+      "matches": 3,
+      "scored_matches": 3,
+      "replay_ok": 3,
+      "replay_failed": [],
+      "failed": [],
+      "mp": 14967,
+      "opponent": 0,
+      "delta": 14967,
+      "mp_per_race": 453.55,
+      "opponent_per_race": null,
+      "wins": 0,
+      "losses": 0,
+      "ties": 0
+    }
+  },
+  "matches": [
+    {
+      "seed": 6001,
+      "match_id": "s6001-t50-self-r1-11-std",
+      "archive": "arena/analysis/panels/candidate-v3/matches/s6001-t50-self-r1-11-std",
+      "skipped": false,
+      "reused": false,
+      "issues": [],
+      "error": null,
+      "mp": 4766,
+      "opponent": 0,
+      "delta": 4766,
+      "turns_completed": 50,
+      "bot_version": "37e2ed104125e4ec090660ded42306f8ce5dfa61dc46d9e1d0a3637208796993",
+      "races": {},
+      "probes": {
+        "dry_fleet_pct": {
+          "probe": "dry_fleet_pct",
+          "value": 28.2,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "dry": 104,
+            "ships": 369
+          }
+        },
+        "max_dry_streak": {
+          "probe": "max_dry_streak",
+          "value": 43,
+          "unit": "turns",
+          "source": "rst",
+          "details": {
+            "race": 8,
+            "ship": 350,
+            "first_turn": 8,
+            "last_turn": 50
+          }
+        },
+        "deep_parked_count": {
+          "probe": "deep_parked_count",
+          "value": 56,
+          "unit": "ships",
+          "source": "rst",
+          "details": {
+            "threshold": 20,
+            "ships": 391,
+            "max": 42,
+            "top": [
+              {
+                "race": 11,
+                "ship": 122,
+                "streak": 42,
+                "first_turn": 8,
+                "last_turn": 49
+              },
+              {
+                "race": 8,
+                "ship": 350,
+                "streak": 41,
+                "first_turn": 10,
+                "last_turn": 50
+              },
+              {
+                "race": 4,
+                "ship": 369,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 4,
+                "ship": 497,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 7,
+                "ship": 231,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 7,
+                "ship": 488,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 8,
+                "ship": 378,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 2,
+                "ship": 383,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 4,
+                "ship": 116,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 10,
+                "ship": 56,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              }
+            ]
+          }
+        },
+        "max_park_streak": {
+          "probe": "max_park_streak",
+          "value": 42,
+          "unit": "turns",
+          "source": "rst",
+          "details": {
+            "race": 11,
+            "ship": 122,
+            "first_turn": 8,
+            "last_turn": 49
+          }
+        },
+        "zero_speed_with_fuel_pct": {
+          "probe": "zero_speed_with_fuel_pct",
+          "value": 36.7,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "zero_speed": 2772,
+            "fuelled_records": 7556
+          }
+        },
+        "fuel_delivered_kt": {
+          "probe": "fuel_delivered_kt",
+          "value": 8238,
+          "unit": "kt",
+          "source": "trn+rst",
+          "details": {
+            "orders": 1128,
+            "given_kt": 8238,
+            "received_or_loaded_kt": 48508,
+            "unresolved": 0,
+            "per_race_given": {
+              "1": 618,
+              "2": 1669,
+              "3": 2234,
+              "5": 916,
+              "6": 592,
+              "9": 313,
+              "10": 1083,
+              "11": 813
+            },
+            "note": "0x0B stores an absolute fuel value; only the negative change against the same-turn RST is counted as handed-away fuel. Planet loads and movement are excluded from the value."
+          }
+        },
+        "tanker_wait_max": {
+          "probe": "tanker_wait_max",
+          "value": 18,
+          "unit": "turns",
+          "source": "decisions",
+          "details": {
+            "records": 1380,
+            "ships": 142,
+            "race": 10,
+            "ship": 56,
+            "first_turn": 33,
+            "last_turn": 50
+          }
+        },
+        "write_off_count": {
+          "probe": "write_off_count",
+          "value": 1701,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 87
+          }
+        },
+        "tow_without_rendezvous": {
+          "probe": "tow_without_rendezvous",
+          "value": 0,
+          "unit": "warnings",
+          "source": "host",
+          "details": {
+            "samples": []
+          }
+        },
+        "handoff_to_hold_pct": {
+          "probe": "handoff_to_hold_pct",
+          "value": 11.5,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "events": 252,
+            "checked": 244,
+            "held_next_turn": 28,
+            "five_of_ten_pct": 22.2
+          }
+        },
+        "role_mismatch_pct": {
+          "probe": "role_mismatch_pct",
+          "value": 81.6,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "comparable": 13591,
+            "mismatched": 11090,
+            "top_pairs": [
+              {
+                "assigned": "refuel",
+                "task": "scout",
+                "count": 2771
+              },
+              {
+                "assigned": "colonizer",
+                "task": "scout",
+                "count": 2291
+              },
+              {
+                "assigned": "logistics",
+                "task": "scout",
+                "count": 1802
+              },
+              {
+                "assigned": "refuel",
+                "task": "defender",
+                "count": 990
+              },
+              {
+                "assigned": "support",
+                "task": "scout",
+                "count": 709
+              },
+              {
+                "assigned": "garrison",
+                "task": "scout",
+                "count": 315
+              },
+              {
+                "assigned": "refuel",
+                "task": "escort",
+                "count": 276
+              },
+              {
+                "assigned": "logistics",
+                "task": "defender",
+                "count": 230
+              },
+              {
+                "assigned": "scout",
+                "task": "defender",
+                "count": 170
+              },
+              {
+                "assigned": "support",
+                "task": "refuel",
+                "count": 138
+              }
+            ],
+            "note": "compares the allocator role (inputs.assigned_role) with the task name in the summary, only when both use the allocator vocabulary; divergence is not a defect by itself"
+          }
+        },
+        "credit_concentration": {
+          "probe": "credit_concentration",
+          "value": 90.6,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "top_race": 6,
+            "credits": {
+              "1": 5971,
+              "2": 1247,
+              "3": 655,
+              "4": 1008,
+              "5": 511,
+              "6": 189819,
+              "7": 2189,
+              "8": 1113,
+              "9": 4138,
+              "10": 1031,
+              "11": 1749
+            },
+            "total": 209431,
+            "turn_summary_credits": {
+              "1": 4565,
+              "2": 745,
+              "3": 242,
+              "4": 215,
+              "5": 292,
+              "6": 187206,
+              "7": 2174,
+              "8": 315,
+              "9": 3852,
+              "10": 612,
+              "11": 1157
+            },
+            "turn_summary_concentration": 93.0
+          }
+        },
+        "combat_ship_count": {
+          "probe": "combat_ship_count",
+          "value": 98,
+          "unit": "ships",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "per_race": {
+              "1": 16,
+              "2": 6,
+              "3": 17,
+              "4": 2,
+              "5": 21,
+              "6": 4,
+              "7": 3,
+              "8": 2,
+              "9": 14,
+              "10": 6,
+              "11": 7
+            }
+          }
+        },
+        "useful_mission_pct": {
+          "probe": "useful_mission_pct",
+          "value": 60.4,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "useful": 223,
+            "ships": 369,
+            "productive_missions": [
+              2,
+              3,
+              4,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "mission_histogram": {
+              "0": 12,
+              "1": 248,
+              "2": 4,
+              "4": 8,
+              "5": 12,
+              "8": 9,
+              "11": 70,
+              "15": 6
+            }
+          }
+        },
+        "support_hull_idle_count": {
+          "probe": "support_hull_idle_count",
+          "value": 289,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 16,
+            "kinds": {
+              "alchemy": 173,
+              "refinery": 116
+            }
+          }
+        },
+        "hiss_zero_yield_count": {
+          "probe": "hiss_zero_yield_count",
+          "value": 47,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 2
+          }
+        },
+        "first_wave_empty_cargo_count": {
+          "probe": "first_wave_empty_cargo_count",
+          "value": 1168,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "carry_zero": 204,
+            "left_zero": 964
+          }
+        },
+        "weak_heuristic_count": {
+          "probe": "weak_heuristic_count",
+          "value": 127,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "mines_after_factories": 123,
+            "hold_with_paid_option": 4
+          }
+        },
+        "base_defence_100_count": {
+          "probe": "base_defence_100_count",
+          "value": 18,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "bases": 6
+          }
+        },
+        "idle_hold_no_reason_count": {
+          "probe": "idle_hold_no_reason_count",
+          "value": 61,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 53
+          }
+        },
+        "role_cooldown_hold_count": {
+          "probe": "role_cooldown_hold_count",
+          "value": 291,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 69
+          }
+        },
+        "intent_owner_churn_pct": {
+          "probe": "intent_owner_churn_pct",
+          "value": 35.1,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "ships": 345,
+            "owners_3plus": 121,
+            "max_owners": 5,
+            "fallback_records": 0
+          }
+        },
+        "tanker_idle_overlap_pct": {
+          "probe": "tanker_idle_overlap_pct",
+          "value": 51.2,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "ships": 391,
+            "overlap": 200,
+            "tanker_ships": 216,
+            "idle_ships": 362,
+            "fuel_giver_ship_turns": 197
+          }
+        },
+        "hold_with_fuel_unjustified_pct": {
+          "probe": "hold_with_fuel_unjustified_pct",
+          "value": 3.4,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "holds": 4359,
+            "fuelled_holds": 1578,
+            "unjustified": 54,
+            "with_task": 1576,
+            "with_deadline": 1514,
+            "fuel_sources": {
+              "rst": 2,
+              "task": 1576
+            }
+          }
+        },
+        "preempt_to_hold_pct": {
+          "probe": "preempt_to_hold_pct",
+          "value": 4.1,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "events": 3456,
+            "to_hold": 142,
+            "hold_definition": "speed=0 and no waypoint and no useful in-place job"
+          }
+        },
+        "rotation_same_point_pct": {
+          "probe": "rotation_same_point_pct",
+          "value": 43.9,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "attempts": 84,
+            "checked": 82,
+            "same_point": 36,
+            "point_sources": {
+              "event": 4,
+              "rst": 78
+            },
+            "rotated": {
+              "attempts": 15,
+              "checked": 13,
+              "same_point": 0,
+              "pct": 0.0
+            },
+            "rotation_no_exit": {
+              "attempts": 69,
+              "checked": 69,
+              "same_point": 36,
+              "pct": 52.2
+            }
+          }
+        },
+        "task_id_reuse_violations": {
+          "probe": "task_id_reuse_violations",
+          "value": 0,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 391,
+            "by_problem": {},
+            "samples": [],
+            "reset_race_turns": 0,
+            "turn_summary_violations": 0
+          }
+        },
+        "tanker_pair_split_count": {
+          "probe": "tanker_pair_split_count",
+          "value": 41,
+          "unit": "pairs",
+          "source": "decisions",
+          "details": {
+            "pairs": 249,
+            "tow_pairs_excluded": 31,
+            "continued_after_split": 118,
+            "cancelled": 0,
+            "in_grace": 0,
+            "split": [
+              {
+                "pair_id": "P18-55-215",
+                "ships": [
+                  55
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P21-156-403",
+                "ships": [
+                  156,
+                  403
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P23-246-401",
+                "ships": [
+                  246,
+                  401
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P24-148-477",
+                "ships": [
+                  148,
+                  477
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P24-379-492",
+                "ships": [
+                  379,
+                  492
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P28-11-31",
+                "ships": [
+                  11,
+                  31
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P29-231-257",
+                "ships": [
+                  231,
+                  257
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P29-43-208",
+                "ships": [
+                  43,
+                  208
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P30-75-337",
+                "ships": [
+                  75
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P31-300-462",
+                "ships": [
+                  300,
+                  462
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              }
+            ],
+            "turn_summary_pair_split": 790
+          }
+        },
+        "fuel_budget_short_pct": {
+          "probe": "fuel_budget_short_pct",
+          "value": 3.4,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "moving": 4827,
+            "checked": 4827,
+            "short": 166,
+            "short_with_fuel_short_event": 151,
+            "short_without_fuel_short_event": 15,
+            "without_budget": 0,
+            "note": "raw inequality on_board+load < required at decision time; report-only in increment 1 (reserve shortage is not enforced)"
+          }
+        },
+        "blocked_without_deadline_count": {
+          "probe": "blocked_without_deadline_count",
+          "value": 0,
+          "unit": "groups",
+          "source": "decisions",
+          "details": {
+            "blocked": 1987,
+            "with_deadline": 1987,
+            "unit": "unique (turn, race, ship) task groups"
+          }
+        }
+      },
+      "probe_errors": []
+    },
+    {
+      "seed": 6002,
+      "match_id": "s6002-t50-self-r1-11-std",
+      "archive": "arena/analysis/panels/candidate-v3/matches/s6002-t50-self-r1-11-std",
+      "skipped": false,
+      "reused": false,
+      "issues": [],
+      "error": null,
+      "mp": 5109,
+      "opponent": 0,
+      "delta": 5109,
+      "turns_completed": 50,
+      "bot_version": "37e2ed104125e4ec090660ded42306f8ce5dfa61dc46d9e1d0a3637208796993",
+      "races": {},
+      "probes": {
+        "dry_fleet_pct": {
+          "probe": "dry_fleet_pct",
+          "value": 28.8,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "dry": 111,
+            "ships": 386
+          }
+        },
+        "max_dry_streak": {
+          "probe": "max_dry_streak",
+          "value": 43,
+          "unit": "turns",
+          "source": "rst",
+          "details": {
+            "race": 8,
+            "ship": 412,
+            "first_turn": 8,
+            "last_turn": 50
+          }
+        },
+        "deep_parked_count": {
+          "probe": "deep_parked_count",
+          "value": 58,
+          "unit": "ships",
+          "source": "rst",
+          "details": {
+            "threshold": 20,
+            "ships": 398,
+            "max": 43,
+            "top": [
+              {
+                "race": 8,
+                "ship": 412,
+                "streak": 43,
+                "first_turn": 8,
+                "last_turn": 50
+              },
+              {
+                "race": 1,
+                "ship": 482,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 5,
+                "ship": 339,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 7,
+                "ship": 258,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 2,
+                "ship": 97,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 7,
+                "ship": 95,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 7,
+                "ship": 350,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 8,
+                "ship": 324,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 8,
+                "ship": 461,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 8,
+                "ship": 398,
+                "streak": 38,
+                "first_turn": 13,
+                "last_turn": 50
+              }
+            ]
+          }
+        },
+        "max_park_streak": {
+          "probe": "max_park_streak",
+          "value": 43,
+          "unit": "turns",
+          "source": "rst",
+          "details": {
+            "race": 8,
+            "ship": 412,
+            "first_turn": 8,
+            "last_turn": 50
+          }
+        },
+        "zero_speed_with_fuel_pct": {
+          "probe": "zero_speed_with_fuel_pct",
+          "value": 34.5,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "zero_speed": 2642,
+            "fuelled_records": 7650
+          }
+        },
+        "fuel_delivered_kt": {
+          "probe": "fuel_delivered_kt",
+          "value": 10774,
+          "unit": "kt",
+          "source": "trn+rst",
+          "details": {
+            "orders": 1223,
+            "given_kt": 10774,
+            "received_or_loaded_kt": 49038,
+            "unresolved": 0,
+            "per_race_given": {
+              "1": 1347,
+              "2": 1887,
+              "3": 2089,
+              "4": 1336,
+              "5": 1556,
+              "6": 1304,
+              "9": 555,
+              "10": 458,
+              "11": 242
+            },
+            "note": "0x0B stores an absolute fuel value; only the negative change against the same-turn RST is counted as handed-away fuel. Planet loads and movement are excluded from the value."
+          }
+        },
+        "tanker_wait_max": {
+          "probe": "tanker_wait_max",
+          "value": 12,
+          "unit": "turns",
+          "source": "decisions",
+          "details": {
+            "records": 1571,
+            "ships": 149,
+            "race": 3,
+            "ship": 137,
+            "first_turn": 29,
+            "last_turn": 40
+          }
+        },
+        "write_off_count": {
+          "probe": "write_off_count",
+          "value": 1688,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 62
+          }
+        },
+        "tow_without_rendezvous": {
+          "probe": "tow_without_rendezvous",
+          "value": 0,
+          "unit": "warnings",
+          "source": "host",
+          "details": {
+            "samples": []
+          }
+        },
+        "handoff_to_hold_pct": {
+          "probe": "handoff_to_hold_pct",
+          "value": 10.1,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "events": 210,
+            "checked": 198,
+            "held_next_turn": 20,
+            "five_of_ten_pct": 17.1
+          }
+        },
+        "role_mismatch_pct": {
+          "probe": "role_mismatch_pct",
+          "value": 80.8,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "comparable": 14274,
+            "mismatched": 11532,
+            "top_pairs": [
+              {
+                "assigned": "refuel",
+                "task": "scout",
+                "count": 2673
+              },
+              {
+                "assigned": "colonizer",
+                "task": "scout",
+                "count": 2466
+              },
+              {
+                "assigned": "logistics",
+                "task": "scout",
+                "count": 1926
+              },
+              {
+                "assigned": "refuel",
+                "task": "defender",
+                "count": 1007
+              },
+              {
+                "assigned": "support",
+                "task": "scout",
+                "count": 795
+              },
+              {
+                "assigned": "refuel",
+                "task": "escort",
+                "count": 259
+              },
+              {
+                "assigned": "garrison",
+                "task": "scout",
+                "count": 253
+              },
+              {
+                "assigned": "logistics",
+                "task": "defender",
+                "count": 250
+              },
+              {
+                "assigned": "scout",
+                "task": "defender",
+                "count": 161
+              },
+              {
+                "assigned": "support",
+                "task": "refuel",
+                "count": 160
+              }
+            ],
+            "note": "compares the allocator role (inputs.assigned_role) with the task name in the summary, only when both use the allocator vocabulary; divergence is not a defect by itself"
+          }
+        },
+        "credit_concentration": {
+          "probe": "credit_concentration",
+          "value": 88.3,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "top_race": 6,
+            "credits": {
+              "1": 3156,
+              "2": 1724,
+              "3": 1975,
+              "4": 735,
+              "5": 1341,
+              "6": 129513,
+              "7": 298,
+              "8": 708,
+              "9": 2149,
+              "10": 4118,
+              "11": 1001
+            },
+            "total": 146718,
+            "turn_summary_credits": {
+              "1": 1563,
+              "2": 433,
+              "3": 1790,
+              "4": 330,
+              "5": 965,
+              "6": 126166,
+              "7": 199,
+              "8": 299,
+              "9": 1956,
+              "10": 3063,
+              "11": 266
+            },
+            "turn_summary_concentration": 92.1
+          }
+        },
+        "combat_ship_count": {
+          "probe": "combat_ship_count",
+          "value": 103,
+          "unit": "ships",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "per_race": {
+              "1": 19,
+              "2": 12,
+              "3": 6,
+              "4": 14,
+              "5": 8,
+              "6": 20,
+              "7": 3,
+              "8": 2,
+              "9": 8,
+              "10": 9,
+              "11": 2
+            }
+          }
+        },
+        "useful_mission_pct": {
+          "probe": "useful_mission_pct",
+          "value": 63.0,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "useful": 243,
+            "ships": 386,
+            "productive_missions": [
+              2,
+              3,
+              4,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "mission_histogram": {
+              "0": 12,
+              "1": 244,
+              "4": 8,
+              "5": 25,
+              "8": 5,
+              "11": 86,
+              "15": 6
+            }
+          }
+        },
+        "support_hull_idle_count": {
+          "probe": "support_hull_idle_count",
+          "value": 283,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 18,
+            "kinds": {
+              "alchemy": 139,
+              "refinery": 144
+            }
+          }
+        },
+        "hiss_zero_yield_count": {
+          "probe": "hiss_zero_yield_count",
+          "value": 69,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 4
+          }
+        },
+        "first_wave_empty_cargo_count": {
+          "probe": "first_wave_empty_cargo_count",
+          "value": 1281,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "carry_zero": 255,
+            "left_zero": 1026
+          }
+        },
+        "weak_heuristic_count": {
+          "probe": "weak_heuristic_count",
+          "value": 91,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "mines_after_factories": 87,
+            "hold_with_paid_option": 4
+          }
+        },
+        "base_defence_100_count": {
+          "probe": "base_defence_100_count",
+          "value": 4,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "bases": 4
+          }
+        },
+        "idle_hold_no_reason_count": {
+          "probe": "idle_hold_no_reason_count",
+          "value": 67,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 60
+          }
+        },
+        "role_cooldown_hold_count": {
+          "probe": "role_cooldown_hold_count",
+          "value": 343,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 73
+          }
+        },
+        "intent_owner_churn_pct": {
+          "probe": "intent_owner_churn_pct",
+          "value": 29.2,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "ships": 360,
+            "owners_3plus": 105,
+            "max_owners": 5,
+            "fallback_records": 0
+          }
+        },
+        "tanker_idle_overlap_pct": {
+          "probe": "tanker_idle_overlap_pct",
+          "value": 51.8,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "ships": 398,
+            "overlap": 206,
+            "tanker_ships": 225,
+            "idle_ships": 369,
+            "fuel_giver_ship_turns": 218
+          }
+        },
+        "hold_with_fuel_unjustified_pct": {
+          "probe": "hold_with_fuel_unjustified_pct",
+          "value": 4.5,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "holds": 4263,
+            "fuelled_holds": 1342,
+            "unjustified": 61,
+            "with_task": 1339,
+            "with_deadline": 1273,
+            "fuel_sources": {
+              "rst": 3,
+              "task": 1339
+            }
+          }
+        },
+        "preempt_to_hold_pct": {
+          "probe": "preempt_to_hold_pct",
+          "value": 3.7,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "events": 3619,
+            "to_hold": 134,
+            "hold_definition": "speed=0 and no waypoint and no useful in-place job"
+          }
+        },
+        "rotation_same_point_pct": {
+          "probe": "rotation_same_point_pct",
+          "value": 55.8,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "attempts": 77,
+            "checked": 77,
+            "same_point": 43,
+            "point_sources": {
+              "event": 4,
+              "rst": 73
+            },
+            "rotated": {
+              "attempts": 10,
+              "checked": 10,
+              "same_point": 0,
+              "pct": 0.0
+            },
+            "rotation_no_exit": {
+              "attempts": 67,
+              "checked": 67,
+              "same_point": 43,
+              "pct": 64.2
+            }
+          }
+        },
+        "task_id_reuse_violations": {
+          "probe": "task_id_reuse_violations",
+          "value": 0,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 398,
+            "by_problem": {},
+            "samples": [],
+            "reset_race_turns": 0,
+            "turn_summary_violations": 0
+          }
+        },
+        "tanker_pair_split_count": {
+          "probe": "tanker_pair_split_count",
+          "value": 47,
+          "unit": "pairs",
+          "source": "decisions",
+          "details": {
+            "pairs": 305,
+            "tow_pairs_excluded": 30,
+            "continued_after_split": 154,
+            "cancelled": 0,
+            "in_grace": 0,
+            "split": [
+              {
+                "pair_id": "P14-14-226",
+                "ships": [
+                  14
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P18-409-456",
+                "ships": [
+                  456
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P18-85-368",
+                "ships": [
+                  85
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P19-137-460",
+                "ships": [
+                  137
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P21-251-327",
+                "ships": [
+                  327
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P24-31-141",
+                "ships": [
+                  31,
+                  141
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P31-164-200",
+                "ships": [
+                  200
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P31-188-212",
+                "ships": [
+                  188,
+                  212
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P34-169-331",
+                "ships": [
+                  169,
+                  331
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P36-86-338",
+                "ships": [
+                  86,
+                  338
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              }
+            ],
+            "turn_summary_pair_split": 881
+          }
+        },
+        "fuel_budget_short_pct": {
+          "probe": "fuel_budget_short_pct",
+          "value": 3.9,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "moving": 5090,
+            "checked": 5090,
+            "short": 197,
+            "short_with_fuel_short_event": 184,
+            "short_without_fuel_short_event": 13,
+            "without_budget": 0,
+            "note": "raw inequality on_board+load < required at decision time; report-only in increment 1 (reserve shortage is not enforced)"
+          }
+        },
+        "blocked_without_deadline_count": {
+          "probe": "blocked_without_deadline_count",
+          "value": 0,
+          "unit": "groups",
+          "source": "decisions",
+          "details": {
+            "blocked": 1730,
+            "with_deadline": 1730,
+            "unit": "unique (turn, race, ship) task groups"
+          }
+        }
+      },
+      "probe_errors": []
+    },
+    {
+      "seed": 6003,
+      "match_id": "s6003-t50-self-r1-11-std",
+      "archive": "arena/analysis/panels/candidate-v3/matches/s6003-t50-self-r1-11-std",
+      "skipped": false,
+      "reused": false,
+      "issues": [],
+      "error": null,
+      "mp": 5092,
+      "opponent": 0,
+      "delta": 5092,
+      "turns_completed": 50,
+      "bot_version": "37e2ed104125e4ec090660ded42306f8ce5dfa61dc46d9e1d0a3637208796993",
+      "races": {},
+      "probes": {
+        "dry_fleet_pct": {
+          "probe": "dry_fleet_pct",
+          "value": 36.1,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "dry": 142,
+            "ships": 393
+          }
+        },
+        "max_dry_streak": {
+          "probe": "max_dry_streak",
+          "value": 43,
+          "unit": "turns",
+          "source": "rst",
+          "details": {
+            "race": 3,
+            "ship": 324,
+            "first_turn": 8,
+            "last_turn": 50
+          }
+        },
+        "deep_parked_count": {
+          "probe": "deep_parked_count",
+          "value": 74,
+          "unit": "ships",
+          "source": "rst",
+          "details": {
+            "threshold": 20,
+            "ships": 400,
+            "max": 43,
+            "top": [
+              {
+                "race": 3,
+                "ship": 324,
+                "streak": 43,
+                "first_turn": 8,
+                "last_turn": 50
+              },
+              {
+                "race": 10,
+                "ship": 260,
+                "streak": 43,
+                "first_turn": 8,
+                "last_turn": 50
+              },
+              {
+                "race": 11,
+                "ship": 365,
+                "streak": 41,
+                "first_turn": 10,
+                "last_turn": 50
+              },
+              {
+                "race": 2,
+                "ship": 480,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 8,
+                "ship": 8,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 11,
+                "ship": 266,
+                "streak": 40,
+                "first_turn": 11,
+                "last_turn": 50
+              },
+              {
+                "race": 1,
+                "ship": 455,
+                "streak": 39,
+                "first_turn": 12,
+                "last_turn": 50
+              },
+              {
+                "race": 3,
+                "ship": 55,
+                "streak": 38,
+                "first_turn": 13,
+                "last_turn": 50
+              },
+              {
+                "race": 11,
+                "ship": 196,
+                "streak": 38,
+                "first_turn": 13,
+                "last_turn": 50
+              },
+              {
+                "race": 2,
+                "ship": 271,
+                "streak": 37,
+                "first_turn": 14,
+                "last_turn": 50
+              }
+            ]
+          }
+        },
+        "max_park_streak": {
+          "probe": "max_park_streak",
+          "value": 43,
+          "unit": "turns",
+          "source": "rst",
+          "details": {
+            "race": 3,
+            "ship": 324,
+            "first_turn": 8,
+            "last_turn": 50
+          }
+        },
+        "zero_speed_with_fuel_pct": {
+          "probe": "zero_speed_with_fuel_pct",
+          "value": 34.0,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "zero_speed": 2392,
+            "fuelled_records": 7029
+          }
+        },
+        "fuel_delivered_kt": {
+          "probe": "fuel_delivered_kt",
+          "value": 7195,
+          "unit": "kt",
+          "source": "trn+rst",
+          "details": {
+            "orders": 996,
+            "given_kt": 7195,
+            "received_or_loaded_kt": 48755,
+            "unresolved": 0,
+            "per_race_given": {
+              "1": 1277,
+              "2": 47,
+              "4": 1296,
+              "5": 589,
+              "6": 1535,
+              "7": 562,
+              "9": 1209,
+              "10": 680
+            },
+            "note": "0x0B stores an absolute fuel value; only the negative change against the same-turn RST is counted as handed-away fuel. Planet loads and movement are excluded from the value."
+          }
+        },
+        "tanker_wait_max": {
+          "probe": "tanker_wait_max",
+          "value": 17,
+          "unit": "turns",
+          "source": "decisions",
+          "details": {
+            "records": 1323,
+            "ships": 134,
+            "race": 10,
+            "ship": 155,
+            "first_turn": 34,
+            "last_turn": 50
+          }
+        },
+        "write_off_count": {
+          "probe": "write_off_count",
+          "value": 2831,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 101
+          }
+        },
+        "tow_without_rendezvous": {
+          "probe": "tow_without_rendezvous",
+          "value": 0,
+          "unit": "warnings",
+          "source": "host",
+          "details": {
+            "samples": []
+          }
+        },
+        "handoff_to_hold_pct": {
+          "probe": "handoff_to_hold_pct",
+          "value": 17.5,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "events": 209,
+            "checked": 200,
+            "held_next_turn": 35,
+            "five_of_ten_pct": 32.1
+          }
+        },
+        "role_mismatch_pct": {
+          "probe": "role_mismatch_pct",
+          "value": 84.0,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "comparable": 14939,
+            "mismatched": 12548,
+            "top_pairs": [
+              {
+                "assigned": "refuel",
+                "task": "scout",
+                "count": 3508
+              },
+              {
+                "assigned": "colonizer",
+                "task": "scout",
+                "count": 2593
+              },
+              {
+                "assigned": "logistics",
+                "task": "scout",
+                "count": 2022
+              },
+              {
+                "assigned": "refuel",
+                "task": "defender",
+                "count": 1537
+              },
+              {
+                "assigned": "support",
+                "task": "scout",
+                "count": 490
+              },
+              {
+                "assigned": "logistics",
+                "task": "defender",
+                "count": 306
+              },
+              {
+                "assigned": "garrison",
+                "task": "scout",
+                "count": 257
+              },
+              {
+                "assigned": "refuel",
+                "task": "escort",
+                "count": 246
+              },
+              {
+                "assigned": "scout",
+                "task": "defender",
+                "count": 211
+              },
+              {
+                "assigned": "garrison",
+                "task": "refuel",
+                "count": 150
+              }
+            ],
+            "note": "compares the allocator role (inputs.assigned_role) with the task name in the summary, only when both use the allocator vocabulary; divergence is not a defect by itself"
+          }
+        },
+        "credit_concentration": {
+          "probe": "credit_concentration",
+          "value": 86.1,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "top_race": 6,
+            "credits": {
+              "1": 6229,
+              "2": 1691,
+              "3": 634,
+              "4": 936,
+              "5": 522,
+              "6": 96826,
+              "7": 789,
+              "8": 804,
+              "9": 1748,
+              "10": 1182,
+              "11": 1138
+            },
+            "total": 112499,
+            "turn_summary_credits": {
+              "1": 5407,
+              "2": 419,
+              "3": 212,
+              "4": 611,
+              "5": 267,
+              "6": 94331,
+              "7": 566,
+              "8": 616,
+              "9": 1626,
+              "10": 935,
+              "11": 310
+            },
+            "turn_summary_concentration": 89.6
+          }
+        },
+        "combat_ship_count": {
+          "probe": "combat_ship_count",
+          "value": 70,
+          "unit": "ships",
+          "source": "rst",
+          "details": {
+            "turn": 50,
+            "per_race": {
+              "1": 10,
+              "2": 3,
+              "3": 2,
+              "4": 6,
+              "5": 2,
+              "6": 19,
+              "7": 4,
+              "8": 2,
+              "9": 12,
+              "10": 8,
+              "11": 2
+            }
+          }
+        },
+        "useful_mission_pct": {
+          "probe": "useful_mission_pct",
+          "value": 53.7,
+          "unit": "%",
+          "source": "rst",
+          "details": {
+            "useful": 211,
+            "ships": 393,
+            "productive_missions": [
+              2,
+              3,
+              4,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "mission_histogram": {
+              "0": 13,
+              "1": 265,
+              "4": 9,
+              "5": 26,
+              "7": 1,
+              "8": 1,
+              "11": 75,
+              "15": 3
+            }
+          }
+        },
+        "support_hull_idle_count": {
+          "probe": "support_hull_idle_count",
+          "value": 293,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 13,
+            "kinds": {
+              "alchemy": 200,
+              "refinery": 93
+            }
+          }
+        },
+        "hiss_zero_yield_count": {
+          "probe": "hiss_zero_yield_count",
+          "value": 0,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 0
+          }
+        },
+        "first_wave_empty_cargo_count": {
+          "probe": "first_wave_empty_cargo_count",
+          "value": 1189,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "carry_zero": 222,
+            "left_zero": 967
+          }
+        },
+        "weak_heuristic_count": {
+          "probe": "weak_heuristic_count",
+          "value": 126,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "mines_after_factories": 119,
+            "hold_with_paid_option": 7
+          }
+        },
+        "base_defence_100_count": {
+          "probe": "base_defence_100_count",
+          "value": 4,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "bases": 4
+          }
+        },
+        "idle_hold_no_reason_count": {
+          "probe": "idle_hold_no_reason_count",
+          "value": 59,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 53
+          }
+        },
+        "role_cooldown_hold_count": {
+          "probe": "role_cooldown_hold_count",
+          "value": 372,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 75
+          }
+        },
+        "intent_owner_churn_pct": {
+          "probe": "intent_owner_churn_pct",
+          "value": 37.6,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "ships": 346,
+            "owners_3plus": 130,
+            "max_owners": 5,
+            "fallback_records": 0
+          }
+        },
+        "tanker_idle_overlap_pct": {
+          "probe": "tanker_idle_overlap_pct",
+          "value": 51.8,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "ships": 400,
+            "overlap": 207,
+            "tanker_ships": 227,
+            "idle_ships": 369,
+            "fuel_giver_ship_turns": 147
+          }
+        },
+        "hold_with_fuel_unjustified_pct": {
+          "probe": "hold_with_fuel_unjustified_pct",
+          "value": 3.7,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "holds": 4866,
+            "fuelled_holds": 1462,
+            "unjustified": 54,
+            "with_task": 1461,
+            "with_deadline": 1402,
+            "fuel_sources": {
+              "rst": 1,
+              "task": 1461
+            }
+          }
+        },
+        "preempt_to_hold_pct": {
+          "probe": "preempt_to_hold_pct",
+          "value": 4.4,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "events": 3405,
+            "to_hold": 150,
+            "hold_definition": "speed=0 and no waypoint and no useful in-place job"
+          }
+        },
+        "rotation_same_point_pct": {
+          "probe": "rotation_same_point_pct",
+          "value": 61.0,
+          "unit": "%",
+          "source": "decisions+rst",
+          "details": {
+            "attempts": 101,
+            "checked": 100,
+            "same_point": 61,
+            "point_sources": {
+              "event": 3,
+              "rst": 97
+            },
+            "rotated": {
+              "attempts": 13,
+              "checked": 12,
+              "same_point": 0,
+              "pct": 0.0
+            },
+            "rotation_no_exit": {
+              "attempts": 88,
+              "checked": 88,
+              "same_point": 61,
+              "pct": 69.3
+            }
+          }
+        },
+        "task_id_reuse_violations": {
+          "probe": "task_id_reuse_violations",
+          "value": 3,
+          "unit": "records",
+          "source": "decisions",
+          "details": {
+            "ships": 400,
+            "by_problem": {
+              "ledger task_id_reuse event": 3
+            },
+            "samples": [
+              {
+                "turn": 48,
+                "race": 7,
+                "ship": 208,
+                "problems": [
+                  "ledger task_id_reuse event"
+                ]
+              },
+              {
+                "turn": 49,
+                "race": 7,
+                "ship": 208,
+                "problems": [
+                  "ledger task_id_reuse event"
+                ]
+              },
+              {
+                "turn": 50,
+                "race": 7,
+                "ship": 208,
+                "problems": [
+                  "ledger task_id_reuse event"
+                ]
+              }
+            ],
+            "reset_race_turns": 0,
+            "turn_summary_violations": 3
+          }
+        },
+        "tanker_pair_split_count": {
+          "probe": "tanker_pair_split_count",
+          "value": 51,
+          "unit": "pairs",
+          "source": "decisions",
+          "details": {
+            "pairs": 239,
+            "tow_pairs_excluded": 40,
+            "continued_after_split": 105,
+            "cancelled": 0,
+            "in_grace": 0,
+            "split": [
+              {
+                "pair_id": "P18-98-291",
+                "ships": [
+                  291
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P20-98-157",
+                "ships": [
+                  98,
+                  157
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P21-212-495",
+                "ships": [
+                  495
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P23-244-314",
+                "ships": [
+                  314
+                ],
+                "reasons": [
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P24-321-326",
+                "ships": [
+                  321
+                ],
+                "reasons": [
+                  "pair_split event",
+                  "one side only"
+                ]
+              },
+              {
+                "pair_id": "P25-108-271",
+                "ships": [
+                  108,
+                  271
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P25-311-465",
+                "ships": [
+                  311,
+                  465
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P25-335-480",
+                "ships": [
+                  335,
+                  480
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P25-39-234",
+                "ships": [
+                  39,
+                  234
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              },
+              {
+                "pair_id": "P25-66-292",
+                "ships": [
+                  66,
+                  292
+                ],
+                "reasons": [
+                  "pair_split event"
+                ]
+              }
+            ],
+            "turn_summary_pair_split": 660
+          }
+        },
+        "fuel_budget_short_pct": {
+          "probe": "fuel_budget_short_pct",
+          "value": 2.9,
+          "unit": "%",
+          "source": "decisions",
+          "details": {
+            "moving": 4781,
+            "checked": 4781,
+            "short": 139,
+            "short_with_fuel_short_event": 127,
+            "short_without_fuel_short_event": 12,
+            "without_budget": 0,
+            "note": "raw inequality on_board+load < required at decision time; report-only in increment 1 (reserve shortage is not enforced)"
+          }
+        },
+        "blocked_without_deadline_count": {
+          "probe": "blocked_without_deadline_count",
+          "value": 0,
+          "unit": "groups",
+          "source": "decisions",
+          "details": {
+            "blocked": 1960,
+            "with_deadline": 1960,
+            "unit": "unique (turn, race, ship) task groups"
+          }
+        }
+      },
+      "probe_errors": []
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "plist-32-lite",
+  "name": "PLIST 3.2 Lite",
+  "version": "3.2 Lite",
+  "author": "PLIST team / Vagabund-Team",
+  "era": "2009, PHost 4",
+  "description": "PLIST 3.2 Lite (PHOST ship list, 2009, PHost 4). Author: PLIST team / Vagabund-Team.",
+  "source": "PLIST/v3/pl32_lit.zip::plist3.2 lite version",
+  "dat_set_sha256": "820ad31990b935e4b72de511d451d4285a420d512493120521c74414509546b5",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "pconfig.src only in zip settings/"
+  ],
+  "client_hullfunc": "shiplist.txt",
+  "combat": "alternative"
+}

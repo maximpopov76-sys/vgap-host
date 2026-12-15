@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "plist-31-lite",
+  "name": "PLIST 3.1 Lite",
+  "version": "3.1 Lite",
+  "author": "PLIST team",
+  "era": "2007, PHost 3.x/4.x",
+  "description": "PLIST 3.1 Lite (PHOST ship list, 2007, PHost 3.x/4.x). Author: PLIST team.",
+  "source": "PLIST/v3/pl31_lit.zip::.",
+  "dat_set_sha256": "383820a71f9a08c3937539d97e204b3d1a5f4bd4ff31342a4520e5a4451b9869",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "pconfig.src only in zip settings/"
+  ],
+  "client_hullfunc": "shiplist.txt",
+  "combat": "alternative"
+}

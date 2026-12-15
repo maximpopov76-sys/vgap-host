@@ -1,0 +1,33 @@
+{
+  "case": "e1a_round_dance",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "note": "The original E1A failed to save in the controlled E1 run; this raw .MAP is from a separate verified type11 test. It is not paired with matching XYPLAN.DAT/screenshot.",
+  "settings": {
+    "universe_type_index": 11,
+    "universe_type_value_in_MAP": 1024,
+    "type_name": "Round dance",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": {
+      "status": "observed trailer; field names inferred; not independently varied",
+      "trailer_words_u16_le": [30,100],
+      "documented_defaults": {"planets_per_congestion":30,"congestion_radius_ly":100}
+    }
+  },
+  "artifacts": {"map":"e1a.map","screenshot":null,"xyplan_dat":null,"homes_lst":null,"bmp":null},
+  "map_header_words": [1024,800,11,332,219,356,71,224,367,312,272,69,53,443,0,1],
+  "map_size": 2036,
+  "header_len": 32,
+  "trailer_len": 4,
+  "trailer_words_u16_le": [30,100],
+  "trailer_raw_hex": "1e 00 64 00",
+  "homes_1based": [333,220,357,72,225,368,313,273,70,54,444],
+  "geometry": {"n":500,"sumX":1008028,"sumY":998550,"minX":1005,"maxX":2993,"minY":1001,"maxY":2997,"cx":2016.1,"cy":1997.1,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI Advanced options + flags check","independent field-name verification"]
+}

@@ -1,0 +1,478 @@
+##
+##  PHost pconfig profile: GLIST 1.01 (glist-all)
+##  Source : /home/max/DOS_F/ARCHIV/BASES/glist-all.rar::PCONFIG.SRC
+##  MD5    : f622e3006c7525211c466e726b9e3fc5  (16231 bytes, 282 PHOST options, 55 PCONTROL stages)
+##  GameName: GLIST1.01
+##  Created: 2026-12-12 by bots/tools/compare_pconfig.py workflow
+##
+##  The body below is the original file, unchanged.
+##
+#
+#  PHost 4 Configuration File -- Alternative Combat/Alternative Shiplist 
+#  'GLIST 1.0'
+#
+# This configuration file was designed for the alternative shiplist GLIST1
+# Detailed informations at:
+# <not available now>
+#
+# Shortcut:
+# The GLIST is an alternative shiplist, which could be used for VGAP PHost games. 
+# The remarkable thing of GLIST is that there are more strange ships for all.
+# The pconfig.src has to be modified, a different battle setting is used. 
+#
+# Glist1.0 uses the PBP build queue, alternative towing and experience settings 
+# For details please ask Goroh, goroh@ucr.kiev.ua
+#
+# The PHost4 documentation is available on:
+#   http://www.phost.de/phost4doc/
+#
+# For any questions concerning the GLIST1 mail to goroh@ucr.kiev.ua
+#
+# Have fun.   
+#
+
+% PHOST
+
+#
+#   Overall Options
+#
+
+  GameName                        = GLIST1.01
+  DisablePasswords                = No
+  AllowRegisteredFunctions        = Yes
+  AllowShipNames                  = Yes
+  ScoringMethod                   = Compatible
+  TonsScoreCountsPlanets          = No
+  PlayerRace                      = 1,2,3,4,5,6,7,8,9,10,11
+  PlayerSpecialMission            = 1,2,3,4,5,6,7,8,9,10,11
+  MapTruehullByPlayerRace         = Yes
+  NumShips                        = 500
+
+  AllowWraparoundMap              = Yes
+  WraparoundRectangle             = 1000,1000,3000,3000
+
+  AllowPlayerMessages             = Yes
+  AllowAnonymousMessages          = Yes
+  ConfigLevel                     = 0
+
+### Command Processor
+
+  CPEnableGive                    = No
+  CPEnableAllies                  = No
+  DelayAllianceCommands           = No
+  CPEnableRaceName                = Yes
+  CPEnableSend                    = Yes
+  CPEnableRemote                  = No
+
+### Player Preferences
+
+  Language                        = English,English,English,English,English,English,English,English,English,English,English,English
+  CPEnableLanguage                = Yes
+
+  AllowMoreThan50Targets          = Yes
+  FilterPlayerMessages            = No,No,No,No,No,No,No,No,No,No,No
+  AllowMoreThan500Minefields      = No,No,No,No,No,No,No,No,No,No,No
+
+### Meteors
+
+  MeteorShowerOdds                = 2
+  LargeMeteorsImpacting           = 0
+  RandomMeteorRate                = 10
+  MeteorShowerOreRanges           = 10,10,10,10,1000,200,200,200
+  LargeMeteorOreRanges            = 2000,402,120,340,10000,4000,4000,3000
+
+#
+#   Planets
+#
+
+### Production
+  RaceMiningRate                  = 70,200,100,100,100,100,100,100,100,100,100
+  ProductionRate                  = 100
+  ColonistTaxRate                 = 200,100,100,100,100,100,100,100,100,100,100
+  NativeTaxRate                   = 200,100,100,100,100,100,100,100,100,100,100
+  MaxPlanetaryIncome              = 6000
+  BorgAssimilationRate            = 100
+
+### Natural Processes
+  NewNativesPerTurn               = 1
+  NewNativesPopulationRange       = 2500,5000
+  NewNativesGovernmentRate        = 1
+  NewNativesRaceRate              = 1
+
+  TransuraniumDecayRate           = 5
+  StructureDecayPerTurn           = 5
+  StructureDecayOnUnowned         = 5
+
+### Growth
+  RaceGrowthRate                  = 100
+  ClimateLimitsPopulation         = Yes
+  AllowEatingSupplies             = Yes
+  ClimateDeathRate                = 3
+  NativeClimateDeathRate          = 0
+  CrystalsPreferDeserts           = Yes
+  CrystalSinTempBehavior          = Yes
+  MaxColTempSlope                 = 1000
+
+### Combat
+  GroundKillFactor                = 1,30,1,15,1,1,1,1,1,1,1
+  GroundDefenseFactor             = 1,10,1,5,1,1,1,1,1,1,1
+  FreeFighters                    = 1,1,1,1,1,1,1,15,0,0,0
+  AllowPlanetAttacks              = Yes
+  PlanetsAttackKlingons           = No
+  PlanetsAttackRebels             = No
+  ColonistCombatSurvivalRate      = 5
+  NativeCombatSurvivalRate        = 85
+
+#
+#   Ships
+#
+
+### Building Ships
+  AllowShipCloning                = Yes
+  ShipCloneCostRate               = 200,200,200,200,500,200,500,200,200,200,200
+  RecycleRate                     = 80
+
+### Ship Build Queue
+  BuildQueue                      = PAL
+  BuildPointReport                = Allies
+  AllowPriorityBuild              = Yes
+
+  SBQBuildPALBoost                = 1
+  SBQNewBuildPALBoost             = 1
+  SBQPointsForAging               = 1000
+  SBQBuildChangePenalty           = 10000
+  SBQBoostExpX100                 = 50
+
+#  PBPCostPer100KT                 = 20
+#  PBPMinimumCost                  = 10
+#  PBPCloneCostRate                = 200
+
+  PALDecayPerTurn               = 25
+  PALPlayerRate                 = 100,100,100,100,100,100,100,100,100,100,100
+  PALCombatAggressor            = 0
+  PALAggressorPointsPer10KT     = 2
+  PALOpponentPointsPer10KT      = 2
+  PALAggressorKillPointsPer10KT = 10
+  PALOpponentKillPointsPer10KT  = 10
+  PALCombatPlanetScaling        = 50 
+  PALCombatBaseScaling          = 100   # destroying a base gets more points
+
+  PALIncludesESB                = No
+  PALShipMinekillPer10KT        = 0
+  PALShipCapturePer10Crew       = 5
+  PALRecyclingPer10KT           = 5
+  PALBoardingPartyPer10Crew     = 5
+  PALGroundAttackPer100Clans    = 100
+  PALGloryDevice                = 100   # D19b: 90, Pengiun: 120
+  PALGloryDamagePer10KT         = 5
+  PALImperialAssault            = 100
+  PALRGA                        = 10
+  PALPillage                    = 10
+
+### Ship Movement
+  AllowNoFuelMovement             = No
+  AllowGravityWells               = Yes
+  AllowHyperjumpGravWells         = Yes
+  GravityWellRange                = 3
+  RoundGravityWells               = Yes
+  UseAccurateFuelModel            = Yes
+
+  FuelUsagePerTurnFor100KT        = 5
+  FuelUsagePerFightFor100KT       = 5
+
+### Missions
+  AllowBuildFighters              = No,No,No,No,No,No,No,No,Yes,Yes,Yes
+  CumulativePillaging             = Yes
+  AllowDeluxeSuperSpy             = Yes
+  SpyDetectionChance              = 10
+  AllowRebelGroundAttack          = Yes
+  RGANeedsBeams                   = Yes
+  AllowRGAOnUnowned               = No
+  AllowSuperRefit                 = Yes
+  AllowExtendedMissions           = Yes
+  ExtMissionsStartAt              = 20
+  AllowBeamUpClans                = Yes
+  AllowBeamUpMultiple             = Yes
+
+### Cloaking
+  CloakFuelBurn                   = 5
+  CloakFailureRate                = 1
+  DamageLevelForCloakFail         = 11
+  AllowCloakFailMessages          = Yes
+  AllowCloakedShipsAttack         = Yes
+  AllowAntiCloakShips             = Yes
+  DamageLevelForAntiCloakFail     = 21
+  AntiCloakImmunity               = No,No,No,No,No,No,No,No,No,No,No
+  AlternativeAntiCloak            = Yes
+
+### Robbing
+  RobFailureOdds                  = 2
+  RobCloakedShips                 = Yes
+  RobCloakedChance                = 1
+
+### Towing
+  AllowOneEngineTowing            = No
+  TowedShipsBreakFree             = Yes
+  AllowTowCloakedShips            = No
+  AllowAlternativeTowing          = Yes 
+  TowStrengthEngineScale          = 1
+  TowStrengthDistanceScale        = 9
+  AllowBoardingParties            = Yes
+  AllowPrivateerTowCapture        = Yes
+  AllowCrystalTowCapture          = Yes
+
+### Scanners
+  ScanRange                       = 250
+  SensorRange                     = 250
+  DarkSenseRange                  = 165
+  ExtendedSensorSweep             = No
+  MinesForDetectable              = 20
+  FactoriesForDetectable          = 15
+  DefenseForUndetectable          = 15
+
+### Hiss
+  AllowHiss                       = Yes
+  HissEffectRate                  = 10
+  MaxShipsHissing                 = 5
+
+### Ship Special Functions
+  AllowAlchemy                    = Yes
+  AllowAdvancedRefinery           = Yes
+  AllowScienceMissions            = Yes
+  DamageLevelForTerraformFail     = 51
+  TerraformRate                   = 3
+  AllowHyperWarps                 = Yes
+  DamageLevelForHyperjumpFail     = 51
+  AllowGloryDevice                = Yes
+  AllowGamblingShips              = Yes
+  AllowImperialAssault            = Yes
+  AllowBioscanners                = Yes
+  RamScoopFuelPerLY               = 1
+  AllowChunneling                 = Yes
+  DamageLevelForChunnelFail       = 11
+  AllowAlliedChunneling           = Yes
+  MinimumChunnelDistance          = 100
+
+### Ships in Combat
+  AllowEngineShieldBonus          = Yes
+  AllowESBonusAgainstPlanets      = Yes
+  EngineShieldBonusRate           = 20
+  AllowFedCombatBonus             = Yes
+  AllowInterceptAttack            = Yes
+
+#
+#   Experience
+#   
+
+  NumExperienceLevels       = 6
+  ExperienceLevels          = 0,150,1000,2000,4000,6000 
+  ExperienceLevelNames      = BUG (==soldier),Rookie,Soldier,Veteran,Commandos,Elite,Hero
+
+  EPRecrewScaling           = 30
+  EPShipAging               = 10
+  EPPlanetAging             = 25
+  EPShipMovement100LY       = 50
+  EPShipHyperjump           = 40
+  EPShipChunnel             = 40
+  EPCombatKillScaling       = 800
+  EPCombatDamageScaling     = 200
+  EPShipAlchemy100KT        = 5
+
+  EPCombatBoostLevel        = 0,50,85,98
+  EPCombatBoostRate         = 100,200,300,550
+  EPTrainingScale           = 200
+
+  EModBayRechargeRate             = -10,0,2,4,6,8    
+  EModBayRechargeBonus            = 0,0,0,0,0,0      
+  EModBeamRechargeRate            = -1,0,1,2,3,4     
+  EModBeamRechargeBonus           = 0,0,1,2,3,4      
+  EModTubeRechargeRate            = -10,0,1,2,3,5    
+  EModBeamHitFighterCharge        = 0,0,0,0,0,0      
+  EModTorpHitOdds                 = -20,0,5,10,15,25 
+  EModBeamHitOdds                 = -20,0,4,6,8,10   
+  EModBeamHitBonus                = 0,0,2,3,4,6      
+  EModStrikesPerFighter           = -1,0,0,0,1,2     
+  EModFighterBeamExplosive        = 0,0,0,0,0,0      
+  EModFighterBeamKill             = 0,0,0,0,0,0      
+  EModFighterMovementSpeed        = 0,0,0,0,0,0      
+  EModMaxFightersLaunched         = -8,0,2,4,4,6     
+  EModTorpHitBonus                = 0,0,1,2,3,5      
+  EModTubeRechargeBonus           = 0,0,1,2,3,5      
+  EModExtraFighterBays            = 0,0,0,0,1,2      
+  EModEngineShieldBonusRate       = 0,0,3,6,10,20    
+  EModShieldDamageScaling         = 0                
+  EModShieldKillScaling           = 0                
+  EModHullDamageScaling           = 0                
+  EModCrewKillScaling             = 30,0,-3,-6,-12,-20
+
+  EModMineHitOddsBonus            = -20,0,5,10,15,20
+
+#
+#   Minefields
+#
+
+### General
+  AllowMinefields                 = Yes
+  AllowWebMines                   = Yes
+  MineDecayRate                   = 5
+  WebMineDecayRate                = 3
+  MaximumMinefieldRadius          = 200
+  MaximumWebMinefieldRadius       = 200
+  NumMinefields                   = 500
+  MaximumMinefieldsPerPlayer      = 40,40,40,40,40,40,100,40,40,40,40
+  MineIdNeedsPermission           = Yes
+  UnitsPerTorpRate                = 100,100,100,100,100,100,100,100,400,100,100
+
+### Movement Through Mines
+  MineHitOdds                     = 1
+  WebMineHitOdds                  = 5
+  MineHitOddsWhenCloakedX10       = 5
+  MineOddsWarpBonusX100           = 5
+  CloakMineOddsWarpBonusX100      = 5
+  WebMineOddsWarpBonusX100        = 5
+  MineTravelSafeWarp              = 3
+  WebMineTravelSafeWarp           = 3
+  CloakedMineTravelSafeWarp       = 3
+  HullTechNotSlowedByMines        = 7
+  MineHitDamageFor100KT           = 100
+  WebHitDamageFor100KT            = 10
+  WebHitFuelLoss                  = 50
+  WebDrainFuelLoss                = 25
+
+### Mine Sweeping
+  MineScanRange                   = 250
+  AllowMinesDestroyMines          = Yes
+  AllowMinesDestroyWebs           = No
+  MineSweepRange                  = 5
+  WebMineSweepRange               = 0
+  MineSweepRate                   = 4
+  WebMineSweepRate                = 3
+  FighterSweepRange               = 0,0,0,0,0,0,0,0,0,0,80
+  FighterSweepRate                = 0,0,0,0,0,0,0,0,0,0,15
+  AllowColoniesSweepWebs          = No
+
+#
+#   Combat
+#
+  AllowAlternativeCombat          = Yes
+
+## Beams
+  BeamFiringRange                 = 25000
+  BeamHitShipCharge               = 600
+  BeamHitFighterRange             = 100000
+  BeamHitFighterCharge            = 460,460,460,460,460,460,460,330,460,460,460
+  BeamHitOdds                     = 70
+  BeamHitBonus                    = 12
+  BeamRechargeRate                = 4,4,4,5,4,4,4,4,4,4,4
+  BeamRechargeBonus               = 4,4,4,8,4,4,4,4,4,4,4
+  FireOnAttackFighters            = Yes
+
+## Fighters
+  ExtraFighterBays                = 3,0,0,0,0,0,0,0,0,0,0
+  BayLaunchInterval               = 2
+  BayRechargeRate                 = 40
+  BayRechargeBonus                = 1
+  FighterBeamExplosive            = 9
+  FighterBeamKill                 = 9
+  FighterFiringRange              = 3000
+  FighterKillOdds                 = 10
+  FighterMovementSpeed            = 300
+  MaxFightersLaunched             = 30
+  StrikesPerFighter               = 5,5,5,5,5,5,5,5,5,6,5
+
+## Torpedoes
+  TorpFiringRange                 = 30000
+  TorpHitOdds                     = 50
+  TorpHitBonus                    = 13,13,20,13,13,13,13,13,13,13,13
+  TubeRechargeRate                = 30
+  TubeRechargeBonus               = 7
+  PlanetsHaveTubes                = Yes
+  PlanetaryTorpsPerTube           = 3
+
+## Miscellaneous
+  CrewKillScaling                 = 30,30,30,30,90,30,30,30,30,30,30
+  HullDamageScaling               = 20
+  ShieldDamageScaling             = 40
+  ShieldKillScaling               = 0,0,0,0,40,0,0,0,0,0,0
+  ShipMovementSpeed               = 100
+  StandoffDistance                = 10000
+
+#
+#   Wormholes
+#
+  AllowWormholes                  = Yes
+  WormholeUFOsStartAt             = 51
+  WrmDisplacement                 = 1
+  WrmRandDisplacement             = 0
+  WrmStabilityAddX10              = 0
+  WrmRandStability                = 0
+  WrmMassAdd                      = 0
+  WrmRandMass                     = 0
+  WrmVoluntaryTravel              = Yes
+  WrmTravelDistDivisor            = 100
+  WrmTravelWarpSpeed              = 9
+  WrmTravelCloaked                = No
+  WrmEntryPowerX100               = 25
+
+#
+#  Host order control. Here are all the stage names, in correct order,
+#  set to "Normal" (which happens to be the default configuration).
+#
+
+% PCONTROL
+
+  TransferOwner        = Normal
+  LargeMeteors         = Normal
+  MeteorShowers        = Normal
+  AntiCloak_1          = Normal
+  DeluxeSuperSpy       = Normal
+  NewNativesAppear     = Normal
+  RobMission           = Normal
+  GamblingShips        = Normal
+  CargoDump            = Normal
+  CargoTransfer        = Normal
+  TrimShipCargo        = Normal
+  Training             = Normal
+  BeamTransfers        = Normal
+  GatherMission        = Normal
+  BeamUpCredits        = Normal
+  MinefieldDecay       = Normal
+  MineLaying           = Normal
+  MineSweeping         = Normal
+  MinefieldScan        = Normal
+  WormholeScan         = Normal
+  WebDraining          = Normal
+  SpecialMissions_1    = Normal
+  BuildFighters        = Normal
+  BuildTorpedoes       = Normal
+  Alchemy              = Normal
+  ShipBuildOrders      = Normal
+  ShipBuilding_1       = Normal
+  DumpOldBaseParts     = Normal
+  BaseMissions_1       = Normal
+  SupplyRepair_1       = Normal
+  BoardingParties      = Normal
+  FreeFighters         = Normal
+  TowResolution        = Normal
+  Movement             = Normal
+  GloryDevices         = Normal
+  Chunneling           = Normal
+  AntiCloak_2          = Normal
+  ColonizeMission      = Normal
+  SupplyRepair_2       = Normal
+  BaseMissions_2       = Normal
+  Combat               = Normal
+  SupplyRepair_3       = Normal
+  Terraforming         = Normal
+  SensorSweep          = Normal
+  SpecialMissions_2    = Normal
+  PlanetaryProduction  = Normal
+  PlanetaryHappiness   = Normal
+  PlanetaryTaxation    = Normal
+  PlanetaryGrowth      = Normal
+  PlanetaryLosses      = Normal
+  ShipBuilding_2       = Normal
+  Assimilation         = Normal
+  SuperSpyMission      = Normal
+  ShipExploration      = Normal
+  Experience           = Normal

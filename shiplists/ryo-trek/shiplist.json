@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "ryo-trek",
+  "name": "Ryo Trek List",
+  "version": "(undated)",
+  "author": "Ryo Nakamura (base: Star Trek alt-race list by Biomenaced)",
+  "era": "1997, HOST 3.20.x",
+  "description": "Ryo Trek List (undated) (HOST ship list, 1997, HOST 3.20.x). Author: Ryo Nakamura (base: Star Trek alt-race list by Biomenaced).",
+  "source": "ALIST/RYO_TREK.ZIP::.",
+  "dat_set_sha256": "3e8ad8f4227de2180b60b81e0df9aaf7f4b494bbd810e71b1600b7612b97ebfd",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "Treklist Documentation.txt mentions hconfig.hst, but it is not in the archive",
+    "no RACE.NM/PLANET.NM"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

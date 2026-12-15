@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "glist",
+  "name": "GLIST",
+  "version": "1.0",
+  "author": "Goroh (goroh@ucr.kiev.ua)",
+  "era": "PHost 4 era",
+  "description": "GLIST 1.0 (PHOST ship list, PHost 4 era). Author: Goroh (goroh@ucr.kiev.ua).",
+  "source": "GLIST",
+  "dat_set_sha256": "49244bc5385a502913ae79a947a96e88e22d7578c213ad35cf578621513c2989",
+  "status": "approx",
+  "category": "C",
+  "repair_notes": "-",
+  "warnings": [
+    "no hullfunc: special functions fall back to PHost defaults (approximation)",
+    "no PLANET.NM/XYPLAN.DAT",
+    "no documentation beyond PCONFIG.SRC header"
+  ],
+  "client_hullfunc": null,
+  "combat": "alternative"
+}

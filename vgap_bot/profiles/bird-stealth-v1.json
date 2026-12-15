@@ -1,0 +1,49 @@
+{
+  "id": "bird-stealth-v1",
+  "version": 1,
+  "race": 3,
+  "archetype": "stealth",
+  "description": "Empire of the Birds: cloakers, Super Spy code theft, raid and disappear.",
+  "phases": {
+    "early": {
+      "turns": [1, 20],
+      "objectives": {"expand": 5, "fleet": 5, "deny": 5, "defend": 3, "tech": 3},
+      "economy": {
+        "tax_policy": "growth",
+        "build_priority": ["colony_freighter", "warship", "factories"],
+        "colonize": "best_utility"
+      },
+      "fleet": {"roles": {"scout": 3, "warship_small": 2}, "doctrine": "hunt"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 20 or ship_count >= 6"
+    },
+    "mid": {
+      "turns": [21, 60],
+      "objectives": {"fleet": 7, "deny": 6, "defend": 4, "capture": 4, "tech": 4},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "base", "tech"]},
+      "fleet": {"roles": {"cruiser": 2, "carrier": 1}, "doctrine": "hunt"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 50 or tech_avg >= 5"
+    },
+    "late": {
+      "objectives": {"fleet": 8, "deny": 7, "capture": 6, "defend": 4, "score": 5},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "tech", "base"]},
+      "fleet": {"roles": {"capital": 2, "carrier": 1}, "doctrine": "siege"},
+      "diplomacy": {"stance": "hostile"}
+    }
+  },
+  "counters": [
+    {
+      "when": "neighbor_race in [9]",
+      "then": {"fleet": {"roles": {"sweeper": 2}, "doctrine": "sweep"}}
+    },
+    {
+      "when": "neighbor_race in [4]",
+      "then": {"fleet": {"roles": {"escort": 2}}}
+    },
+    {
+      "when": "neighbor_race in [11]",
+      "then": {"fleet": {"roles": {"cruiser": 1}, "doctrine": "raid"}}
+    }
+  ]
+}

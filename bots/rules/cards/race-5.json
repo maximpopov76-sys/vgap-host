@@ -1,0 +1,872 @@
+{
+  "schema": 1,
+  "draft": true,
+  "scope": {
+    "type": "race",
+    "race": 5
+  },
+  "updated": "2026-12-11",
+  "batches": [
+    "BATCH-01",
+    "BATCH-02",
+    "BATCH-03",
+    "BATCH-04",
+    "BATCH-05",
+    "BATCH-06"
+  ],
+  "sources": [
+    "023_DUEL05.RAR_/VPA5.DB",
+    "025_DUEL_5.RAR_/VPA5.DB",
+    "034_G03_P05.RAR_/VPA5.DB",
+    "039_g05duel.rar_/VPA5.DB",
+    "049_GAME_C_5.RAR_/VPA5.DB",
+    "062_HH_A96_5.RAR_/VPA5.DB",
+    "076_K800ZUEV.RAR_/k800zuev/VPA5.DB",
+    "080_kg2-5.rar_/Kg2-5/Kg2/VPA5.DB",
+    "082_kg2_all5.rar_/VPA5.DB",
+    "088_PRIV110.ZIP_/VPA5.DB",
+    "089_PRIV.RAR_/VPA5.DB",
+    "091_R7-5.RAR_/r7-5/VPA5.DB",
+    "102_sw5-5.rar_/sw5-5/VPA5.DB",
+    "110_W2PRIV.RAR_/VPA5.DB"
+  ],
+  "cards": [
+    {
+      "id": "race-5-aggressive-v0",
+      "version": 0,
+      "draft": true,
+      "race": 5,
+      "archetype": "aggressive",
+      "description": "Draft profile mined from 14 game(s), 726 turns. Verify in a PHost tournament before use.",
+      "scope": {
+        "type": "race",
+        "race": 5,
+        "cluster": "aggressive",
+        "races": [
+          5
+        ]
+      },
+      "support": {
+        "games": 14,
+        "turns": 726,
+        "player_actions": 91131
+      },
+      "signals": {
+        "aggressive": 0.4814,
+        "economic": 0.3986,
+        "defensive": 0.0716,
+        "capture": 0.0484
+      },
+      "objectives": {
+        "expand": 4,
+        "economy": 4,
+        "fleet": 5,
+        "defend": 1,
+        "capture": 0,
+        "tech": 2
+      },
+      "priorities": {
+        "build": {
+          "build_factories": 0.349,
+          "build_mines": 0.2,
+          "build_defense": 0.178,
+          "set_build_queue": 0.09,
+          "build_ship": 0.072,
+          "base_tech_up": 0.041,
+          "set_base_order": 0.031,
+          "build_base": 0.016
+        },
+        "expansion_per_turn": 2.2562,
+        "fleet_growth_per_turn": 1.9601,
+        "tax_policy": "growth",
+        "combat_actions": 939,
+        "losses": 12028
+      },
+      "phases": {
+        "early": {
+          "rules": [
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 4,
+              "occurrences": 27,
+              "when": "build_factories",
+              "then": "set_base_order",
+              "confidence": 0.54,
+              "lift": 35.316
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 157,
+              "when": "build_mines",
+              "then": "build_defense",
+              "confidence": 0.9345,
+              "lift": 19.2041
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 4,
+              "occurrences": 21,
+              "when": "build_mines",
+              "then": "set_base_order",
+              "confidence": 0.5526,
+              "lift": 36.1421
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 9,
+              "occurrences": 107,
+              "when": "load_cargo",
+              "then": "base_tech_up",
+              "confidence": 0.8699,
+              "lift": 28.8784
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 9,
+              "occurrences": 117,
+              "when": "load_cargo",
+              "then": "build_defense",
+              "confidence": 0.9512,
+              "lift": 20.712
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 4,
+              "occurrences": 21,
+              "when": "load_cargo",
+              "then": "set_base_order",
+              "confidence": 0.5526,
+              "lift": 36.1421
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 3,
+              "when": "set_base_order",
+              "then": "build_defense",
+              "confidence": 1.0,
+              "lift": 69.6667
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 132,
+              "when": "set_native_tax",
+              "then": "base_tech_up",
+              "confidence": 0.898,
+              "lift": 30.5988
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 138,
+              "when": "set_native_tax",
+              "then": "build_defense",
+              "confidence": 0.9388,
+              "lift": 19.2915
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 4,
+              "occurrences": 22,
+              "when": "set_native_tax",
+              "then": "set_base_order",
+              "confidence": 0.6667,
+              "lift": 43.6
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 131,
+              "when": "transfer_cargo",
+              "then": "base_tech_up",
+              "confidence": 0.8973,
+              "lift": 30.575
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 140,
+              "when": "transfer_cargo",
+              "then": "build_defense",
+              "confidence": 0.9589,
+              "lift": 19.7051
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 4,
+              "occurrences": 18,
+              "when": "transfer_cargo",
+              "then": "set_base_order",
+              "confidence": 0.5806,
+              "lift": 37.9742
+            }
+          ],
+          "action_mix": {
+            "build_factories": 1522,
+            "build_mines": 765,
+            "build_ship": 392,
+            "colonize": 592,
+            "fuel_change": 3042,
+            "load_cargo": 525,
+            "move_ship": 3428,
+            "set_transfer_order": 714,
+            "unload_cargo": 1013
+          }
+        },
+        "late": {
+          "rules": [
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 8,
+              "when": "build_base",
+              "then": "set_tax",
+              "confidence": 0.8889,
+              "lift": 43.6825
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 107,
+              "when": "build_defense",
+              "then": "set_tax",
+              "confidence": 0.6221,
+              "lift": 40.863
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 9,
+              "occurrences": 74,
+              "when": "build_factories",
+              "then": "set_tax",
+              "confidence": 0.5873,
+              "lift": 45.2412
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 150,
+              "when": "build_mines",
+              "then": "set_native_tax",
+              "confidence": 0.9554,
+              "lift": 22.5397
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 107,
+              "when": "build_mines",
+              "then": "set_tax",
+              "confidence": 0.6815,
+              "lift": 44.7671
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 4,
+              "occurrences": 23,
+              "when": "set_planet_build",
+              "then": "build_base",
+              "confidence": 0.9583,
+              "lift": 43.0771
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 9,
+              "when": "set_planet_build",
+              "then": "set_tax",
+              "confidence": 0.9,
+              "lift": 44.2286
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 51,
+              "when": "set_tax",
+              "then": "build_mines",
+              "confidence": 1.0,
+              "lift": 21.3376
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 50,
+              "when": "set_tax",
+              "then": "set_native_tax",
+              "confidence": 0.9804,
+              "lift": 23.129
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 9,
+              "occurrences": 76,
+              "when": "ship_acquired",
+              "then": "set_tax",
+              "confidence": 0.563,
+              "lift": 43.3663
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 9,
+              "occurrences": 56,
+              "when": "transfer_cargo",
+              "then": "set_tax",
+              "confidence": 0.5045,
+              "lift": 38.8631
+            }
+          ],
+          "action_mix": {
+            "build_defense": 1598,
+            "build_factories": 2215,
+            "build_mines": 185,
+            "fuel_change": 13761,
+            "load_cargo": 1937,
+            "move_ship": 13820,
+            "unload_cargo": 2367
+          }
+        },
+        "mid": {
+          "rules": [
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 119,
+              "when": "base_tech_up",
+              "then": "build_base",
+              "confidence": 0.9015,
+              "lift": 42.1554
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 127,
+              "when": "base_tech_up",
+              "then": "ship_acquired",
+              "confidence": 0.9621,
+              "lift": 24.7616
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 70,
+              "when": "build_factories",
+              "then": "set_tax",
+              "confidence": 0.7609,
+              "lift": 41.0082
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 166,
+              "when": "build_mines",
+              "then": "build_base",
+              "confidence": 0.8973,
+              "lift": 41.9581
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 58,
+              "when": "build_mines",
+              "then": "set_tax",
+              "confidence": 0.7532,
+              "lift": 40.5974
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 146,
+              "when": "build_ship",
+              "then": "build_base",
+              "confidence": 0.869,
+              "lift": 40.6372
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 56,
+              "when": "build_ship",
+              "then": "set_tax",
+              "confidence": 0.8116,
+              "lift": 43.7421
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 13,
+              "when": "colonize",
+              "then": "build_base",
+              "confidence": 0.9286,
+              "lift": 88.2143
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 168,
+              "when": "set_native_tax",
+              "then": "build_base",
+              "confidence": 0.9081,
+              "lift": 42.4636
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 64,
+              "when": "set_native_tax",
+              "then": "set_tax",
+              "confidence": 0.8,
+              "lift": 43.1172
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 9,
+              "occurrences": 70,
+              "when": "set_tax",
+              "then": "build_base",
+              "confidence": 0.9722,
+              "lift": 42.1061
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 6,
+              "when": "set_tax",
+              "then": "set_planet_build",
+              "confidence": 0.8571,
+              "lift": 81.4286
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 9,
+              "occurrences": 121,
+              "when": "transfer_cargo",
+              "then": "build_base",
+              "confidence": 0.9237,
+              "lift": 40.0031
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 4,
+              "occurrences": 36,
+              "when": "transfer_cargo",
+              "then": "set_tax",
+              "confidence": 0.878,
+              "lift": 44.3673
+            }
+          ],
+          "action_mix": {
+            "build_defense": 1310,
+            "build_factories": 2900,
+            "build_mines": 1605,
+            "fuel_change": 9212,
+            "load_cargo": 1561,
+            "move_ship": 10249,
+            "transfer_cargo": 93,
+            "unload_cargo": 1972
+          }
+        }
+      },
+      "evidence": {
+        "sources": [
+          "023_DUEL05.RAR_/VPA5.DB",
+          "025_DUEL_5.RAR_/VPA5.DB",
+          "034_G03_P05.RAR_/VPA5.DB",
+          "039_g05duel.rar_/VPA5.DB",
+          "049_GAME_C_5.RAR_/VPA5.DB",
+          "062_HH_A96_5.RAR_/VPA5.DB",
+          "076_K800ZUEV.RAR_/k800zuev/VPA5.DB",
+          "080_kg2-5.rar_/Kg2-5/Kg2/VPA5.DB",
+          "082_kg2_all5.rar_/VPA5.DB",
+          "088_PRIV110.ZIP_/VPA5.DB",
+          "089_PRIV.RAR_/VPA5.DB",
+          "091_R7-5.RAR_/r7-5/VPA5.DB",
+          "102_sw5-5.rar_/sw5-5/VPA5.DB",
+          "110_W2PRIV.RAR_/VPA5.DB"
+        ],
+        "races": [
+          5
+        ],
+        "top_actions": {
+          "move_ship": 27497,
+          "fuel_change": 26015,
+          "build_factories": 6637,
+          "lose_factories": 5611,
+          "unload_cargo": 5352,
+          "lose_mines": 4567,
+          "load_cargo": 4023,
+          "build_mines": 3804,
+          "build_defense": 3381,
+          "set_transfer_order": 2327,
+          "foreign_owner_change": 1250,
+          "set_native_tax": 187
+        }
+      }
+    },
+    {
+      "id": "race-5-economic-v0",
+      "version": 0,
+      "draft": true,
+      "race": 5,
+      "archetype": "economic",
+      "description": "Draft profile mined from 12 game(s), 655 turns. Verify in a PHost tournament before use.",
+      "scope": {
+        "type": "race",
+        "race": 5,
+        "cluster": "economic",
+        "races": [
+          5
+        ]
+      },
+      "support": {
+        "games": 12,
+        "turns": 655,
+        "player_actions": 86381
+      },
+      "signals": {
+        "aggressive": 0.4816,
+        "economic": 0.4122,
+        "defensive": 0.0671,
+        "capture": 0.0392
+      },
+      "objectives": {
+        "expand": 4,
+        "economy": 4,
+        "fleet": 5,
+        "defend": 1,
+        "capture": 0,
+        "tech": 2
+      },
+      "priorities": {
+        "build": {
+          "build_factories": 0.339,
+          "build_mines": 0.204,
+          "build_defense": 0.178,
+          "set_build_queue": 0.094,
+          "build_ship": 0.07,
+          "base_tech_up": 0.042,
+          "set_base_order": 0.033,
+          "build_base": 0.016
+        },
+        "expansion_per_turn": 2.2198,
+        "fleet_growth_per_turn": 1.9863,
+        "tax_policy": "growth",
+        "combat_actions": 899,
+        "losses": 11677
+      },
+      "phases": {
+        "early": {
+          "rules": [
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 122,
+              "when": "set_native_tax",
+              "then": "base_tech_up",
+              "confidence": 0.9037,
+              "lift": 30.6536
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 124,
+              "when": "transfer_cargo",
+              "then": "base_tech_up",
+              "confidence": 0.8986,
+              "lift": 30.4788
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 129,
+              "when": "load_cargo",
+              "then": "base_tech_up",
+              "confidence": 0.86,
+              "lift": 29.1712
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 144,
+              "when": "load_cargo",
+              "then": "build_defense",
+              "confidence": 0.96,
+              "lift": 19.6955
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 132,
+              "when": "transfer_cargo",
+              "then": "build_defense",
+              "confidence": 0.9565,
+              "lift": 19.6241
+            }
+          ],
+          "action_mix": {
+            "move_ship": 3318,
+            "fuel_change": 2938,
+            "build_factories": 1421,
+            "unload_cargo": 966,
+            "build_mines": 743,
+            "set_transfer_order": 714,
+            "load_cargo": 509,
+            "colonize": 503
+          }
+        },
+        "mid": {
+          "rules": [
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 90,
+              "when": "set_tax",
+              "then": "build_base",
+              "confidence": 0.9783,
+              "lift": 44.6116
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 112,
+              "when": "base_tech_up",
+              "then": "build_base",
+              "confidence": 0.9412,
+              "lift": 42.9204
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 160,
+              "when": "transfer_cargo",
+              "then": "build_base",
+              "confidence": 0.9302,
+              "lift": 42.4213
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 157,
+              "when": "set_native_tax",
+              "then": "build_base",
+              "confidence": 0.9235,
+              "lift": 42.1157
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 155,
+              "when": "build_mines",
+              "then": "build_base",
+              "confidence": 0.9118,
+              "lift": 41.5792
+            }
+          ],
+          "action_mix": {
+            "move_ship": 9812,
+            "fuel_change": 8863,
+            "build_factories": 2659,
+            "unload_cargo": 1868,
+            "build_mines": 1543,
+            "load_cargo": 1478
+          }
+        },
+        "late": {
+          "rules": [
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 93,
+              "when": "build_mines",
+              "then": "set_tax",
+              "confidence": 0.6596,
+              "lift": 45.2615
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 103,
+              "when": "build_factories",
+              "then": "set_tax",
+              "confidence": 0.6319,
+              "lift": 43.3625
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 93,
+              "when": "build_defense",
+              "then": "set_tax",
+              "confidence": 0.6078,
+              "lift": 41.7115
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 90,
+              "when": "ship_acquired",
+              "then": "set_tax",
+              "confidence": 0.5625,
+              "lift": 38.6
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 90,
+              "when": "colonize",
+              "then": "set_tax",
+              "confidence": 0.5521,
+              "lift": 37.8896
+            }
+          ],
+          "action_mix": {
+            "fuel_change": 13040,
+            "move_ship": 12985,
+            "unload_cargo": 2235,
+            "build_factories": 1936,
+            "load_cargo": 1846,
+            "build_defense": 1477
+          }
+        }
+      },
+      "evidence": {
+        "sources": [
+          "023_DUEL05.RAR_/VPA5.DB",
+          "025_DUEL_5.RAR_/VPA5.DB",
+          "034_G03_P05.RAR_/VPA5.DB",
+          "049_GAME_C_5.RAR_/VPA5.DB",
+          "062_HH_A96_5.RAR_/VPA5.DB",
+          "080_kg2-5.rar_/Kg2-5/Kg2/VPA5.DB",
+          "082_kg2_all5.rar_/VPA5.DB",
+          "088_PRIV110.ZIP_/VPA5.DB",
+          "089_PRIV.RAR_/VPA5.DB",
+          "091_R7-5.RAR_/r7-5/VPA5.DB",
+          "102_sw5-5.rar_/sw5-5/VPA5.DB",
+          "110_W2PRIV.RAR_/VPA5.DB"
+        ],
+        "races": [
+          5
+        ],
+        "top_actions": {
+          "move_ship": 26115,
+          "fuel_change": 24841,
+          "build_factories": 6016,
+          "lose_factories": 5454,
+          "unload_cargo": 5069,
+          "lose_mines": 4490,
+          "load_cargo": 3833,
+          "build_mines": 3619,
+          "build_defense": 3150,
+          "set_transfer_order": 2327
+        }
+      }
+    }
+  ]
+}

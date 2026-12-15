@@ -1,0 +1,326 @@
+{
+  "format": 1,
+  "updated": "2026-12-15",
+  "source": "arena/analysis/cycle-04/patterns.md and the earlier patterns.md files it compares with",
+  "status_values": {
+    "open": "механизм описан и не закрыт панелью",
+    "fixed": "проба на панели улучшилась до порога (не «строка исчезла из лога»)",
+    "moved": "проба изменилась, но механизм остался",
+    "unobserved": "в последнем разборе проба не дала наблюдений; это не доказательство фикса"
+  },
+  "patterns": [
+    {
+      "id": "fuel-dead-end",
+      "title": "Сухой корабль стоит в космосе, ожидание топлива не заканчивается",
+      "aliases": [
+        "fuel-wait-terminal"
+      ],
+      "root_mechanism": "dry-ветка idle-задачи ставит explore/sweep вместо gather-fuel, а write-off ждёт mission=gather-fuel, поэтому ожидание не сбрасывается никогда",
+      "probes": [
+        "dry_fleet_pct",
+        "max_dry_streak",
+        "tanker_wait_max",
+        "write_off_count",
+        "fuel_delivered_kt",
+        "hold_with_fuel_unjustified_pct",
+        "fuel_budget_short_pct"
+      ],
+      "threshold": [
+        {
+          "probe": "max_dry_streak",
+          "op": "<=",
+          "value": 10
+        },
+        {
+          "probe": "dry_fleet_pct",
+          "op": "<=",
+          "value": 20
+        }
+      ],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "tanker-pair-terminal",
+      "title": "Танкерная пара назначена, но доставки нет ход за ходом",
+      "aliases": [
+        "tanker-pair-dead-end"
+      ],
+      "root_mechanism": "пара выбирается без проверки живой tow-связи и фактического продвижения; ETA в причине не уменьшается, получатель остаётся сухим",
+      "probes": [
+        "tanker_wait_max",
+        "fuel_delivered_kt",
+        "dry_fleet_pct",
+        "tanker_pair_split_count"
+      ],
+      "threshold": [
+        {
+          "probe": "tanker_wait_max",
+          "op": "<=",
+          "value": 3
+        }
+      ],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "rotation-no-exit",
+      "title": "Ротация парковки меняет роль, но возвращает тот же hold",
+      "aliases": [
+        "sensor-sweep-parked",
+        "parked-sensor-sweep"
+      ],
+      "root_mechanism": "после PARKED_TURN_LIMIT ротация меняет task.role, но не фиксирует новую точку; следующий ход снова выбирает тот же sweep/reserve, и счётчик парковки обнуляется",
+      "probes": [
+        "deep_parked_count",
+        "max_park_streak",
+        "zero_speed_with_fuel_pct",
+        "rotation_same_point_pct"
+      ],
+      "threshold": [
+        {
+          "probe": "deep_parked_count",
+          "op": "<=",
+          "value": 10
+        },
+        {
+          "probe": "max_park_streak",
+          "op": "<=",
+          "value": 20
+        }
+      ],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "pingpong-handoff-hold",
+      "title": "После handoff от ping-pong корабль встаёт в hold на месте",
+      "aliases": [
+        "cross-planner-pingpong",
+        "pingpong-self-alternation"
+      ],
+      "root_mechanism": "после исчерпания банов A-B-A задача передаётся defender-у, тот выбирает ближайший свой мир (часто текущую точку) и заканчивает hold-ом; баны продолжают взводиться на ту же пару",
+      "probes": [
+        "handoff_to_hold_pct",
+        "max_park_streak",
+        "preempt_to_hold_pct"
+      ],
+      "threshold": [
+        {
+          "probe": "handoff_to_hold_pct",
+          "op": "<=",
+          "value": 20
+        }
+      ],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": [
+        "FIX-13"
+      ]
+    },
+    {
+      "id": "credit-hoard",
+      "title": "Кредиты копятся у одной расы и не тратятся",
+      "aliases": [],
+      "root_mechanism": "surplus-логика баз останавливается на двух базах, а доход растёт быстрее стоков; audit-строка при выбранном сайте базы не пишется",
+      "probes": [
+        "credit_concentration"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "freighter-combat-role",
+      "title": "Грузовой корпус получает боевую роль, боевые корпуса не строятся",
+      "aliases": [],
+      "root_mechanism": "plan_base выбирает корпус по роли без согласованности «боевая роль → боевой корпус»; флот становится гражданским",
+      "probes": [
+        "combat_ship_count",
+        "role_mismatch_pct"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "role-cooldown-hold",
+      "title": "Ролевой cooldown держит роль, которую планировщик уже хочет сменить",
+      "aliases": [],
+      "root_mechanism": "stabilize_roles удерживает роль по cooldown, но задача удержания пустая (garrison без контакта), а причина не говорит, когда cooldown кончится",
+      "probes": [
+        "role_cooldown_hold_count",
+        "role_mismatch_pct"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "weak-heuristic-justification",
+      "title": "Причина не называет драйвер, альтернатива обосновывает то же действие",
+      "aliases": [],
+      "root_mechanism": "hold-production строки пишут шаблонную причину («mines come after factories») даже когда в том же решении строится шахта; альтернатива описывает не отказ, а оплачиваемость",
+      "probes": [
+        "weak_heuristic_count"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "first-wave-empty-cargo",
+      "title": "Первая волна летит в колонизационный рейс с нулём колонистов",
+      "aliases": [],
+      "root_mechanism": "_first_wave_cycle продолжает рейс после высадки, не проверяя остаток колонистов на борту",
+      "probes": [
+        "first_wave_empty_cargo_count"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "support-hull-idle",
+      "title": "Support-корпус зарезервирован, но работа для него не заказывается",
+      "aliases": [],
+      "root_mechanism": "hullfunc классифицирует alchemy/refinery/terraformer, но refinery-задачи в планировщике нет; резерв бессрочный и ротация возвращает ту же роль",
+      "probes": [
+        "support_hull_idle_count",
+        "deep_parked_count"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "base-defence-sink",
+      "title": "Оборона базы поднимается до 100 без угрозы и цены",
+      "aliases": [],
+      "root_mechanism": "plan_base поднимает defence при «богатой» планете; причина шаблонная, угроза и альтернатива не оцениваются",
+      "probes": [
+        "base_defence_100_count"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "idle-hold-no-reason",
+      "title": "Hold-отписка «нет выгодного хода» без перечня проверенных вариантов",
+      "aliases": [],
+      "root_mechanism": "player.py пишет hold position без списка рассмотренных альтернатив и следующего шага",
+      "probes": [
+        "idle_hold_no_reason_count",
+        "useful_mission_pct"
+      ],
+      "threshold": [],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "hiss-zero-yield",
+      "title": "Hissssss заказывается там, где отдача нулевая",
+      "aliases": [],
+      "root_mechanism": "hiss-задача ставится на планету без проверки фактического дохода (capacity 0 или доход уже на капе), корабль остаётся на mission 9",
+      "probes": [
+        "hiss_zero_yield_count"
+      ],
+      "threshold": [],
+      "status": "unobserved",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "tow-without-rendezvous",
+      "title": "Приказ tow выдан, когда буксир и цель в разных точках",
+      "aliases": [],
+      "root_mechanism": "tow-задача не проверяет совпадение координат буксира и цели; PHost поднимает Yellow Alert и удаляет команды",
+      "probes": [
+        "tow_without_rendezvous"
+      ],
+      "threshold": [
+        {
+          "probe": "tow_without_rendezvous",
+          "op": "<=",
+          "value": 0
+        }
+      ],
+      "status": "unobserved",
+      "first_seen": null,
+      "last_verified": "cycle-04",
+      "fixes": []
+    },
+    {
+      "id": "intent-churn",
+      "title": "Одна задача ходит между владельцами и заканчивается hold",
+      "aliases": [],
+      "root_mechanism": "у ShipTask нет идентичности/владельца/срока, _dedupe_tasks последним выигрывает, пост-проходы и финализатор перетирают задачу без события",
+      "probes": [
+        "intent_owner_churn_pct",
+        "tanker_idle_overlap_pct",
+        "hold_with_fuel_unjustified_pct",
+        "preempt_to_hold_pct",
+        "rotation_same_point_pct",
+        "task_id_reuse_violations",
+        "tanker_pair_split_count",
+        "blocked_without_deadline_count"
+      ],
+      "threshold": [
+        {
+          "probe": "intent_owner_churn_pct",
+          "op": "<=",
+          "value": 25
+        },
+        {
+          "probe": "tanker_idle_overlap_pct",
+          "op": "<=",
+          "value": 5
+        },
+        {
+          "probe": "task_id_reuse_violations",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "probe": "tanker_pair_split_count",
+          "op": "<=",
+          "value": 0
+        },
+        {
+          "probe": "blocked_without_deadline_count",
+          "op": "<=",
+          "value": 0
+        }
+      ],
+      "status": "open",
+      "first_seen": null,
+      "last_verified": null,
+      "fixes": []
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+   5690 CC&8
+   6494 tdTY;
+   7365 +-K}
+   7377 00=c
+   7525 |h<+t
+   7531 <-u5
+   7592 <.t2<9w+<0r',0
+   7805 <euR
+   7826 YY<+t
+   7856 YY<9w
+   8081 |s<Nuo
+   8104 |\<FuX
+   8147 |1<Au-
+   8892 Itg3
+   9433 =@Cs
+   9515 =@Cs
+   9769 =@Cs
+  10053 +'YYP
+  11888 u3SQR
+  14367 F+6{
+  15237 I,"t
+  15243 "<\u
+  15684 !r`;V
+  15697 sZ)F
+  16016 ub&9W
+  16057 &)7P&
+  16138 !r$RP
+  20829 P"r;
+  20851 8"PR
+  20873 8"PR
+  21475 YYPR3
+  21751 wsul
+  22390 6` R
+  22516 6` R
+  23780 6` R
+  23845 6` R
+  23879 6` R
+  23906 6` R
+  23935 6` R
+  24816 6` R
+  24918 6` R
+  24951 6` R
+  25029 6` R
+  25250  .u-
+  25395 6` R
+  25433 6` R
+  25469 F;6b |
+  25517 6` R
+  25595 6` R
+  25925 YY^]
+  40565 u#YYP
+  40587 _#YYP
+  40609 I#YYP
+  40675 #YYP
+  40697 "YYP
+  40719 "YYP
+  40805 "YYP
+  40826 p"YYP
+  40861 M"YYP
+  40896 *"YYP
+  41051 !YYP
+  41072 z!YYP
+  41094 d!YYP
+  41116 N!YYP
+  41208  YYP
+  41230  YYP
+  41252  YYP
+  41274  YYP
+  41296  YYP
+  41318  YYP
+  41437  YYP
+  43942 (@tX
+  45693 ;	PW
+  45752 W	PW
+  45811 |	PW
+  48377 G)@P
+  48458 G)@P
+  49327 ?SWSaSkSuS
+  49405 /F7F@FIFQF^F/FgFpFrF
+  49495 }5}5}5}5}5}5}5
+  49516 /`?ARqT
+  50657 ~	)v
+  50671 ~	)v
+  53462  H~u
+  53524 "H~7
+  53905  H}y
+  53944  H~R
+  53966 "H}<
+  54143  Hu	
+  54152 "Ht$
+  54954 PSQR
+  55019 =VEu
+  55159 ZY[X
+  55248 _[X]
+  56416 YY_^
+  57367 YY_^]
+  58341 @&9G
+  58731 NH&;G
+  58757 NH&;G
+  58990 YY_^
+  59219 NH&;G
+  59245 NH&;G
+  59541 YY^]
+  59642 JHF;6Z
+  59693 YY^]
+  59913 NH&;G
+  59939 NH&;G
+  60064 NH&;G
+  60090 NH&;G
+  61224 H&9G
+  61321 NH&;G
+  61346 NH&;G
+  61507 H&9G
+  61561 NH&;
+  61585 NH&;G
+  61856 H&9G
+  61972 H&9G
+  62121 YYF;6Z
+  62289 G0F;6
+  62367 G,HP
+  63910 &9?tr3
+  64047 G,;F
+  64069 G.;F
+  64093 G0@;F
+  65798 YY_^
+  66494 G,;F
+  66621 G,;F
+  67560 G,;F
+  67694 G,;F
+  67784 &+G,
+  67806 &+G.
+  69923 &+G(H
+  69937 &+G*H
+  70536 &+G(H;F
+  70552 &+G*H;F
+  71300 YY_^]
+  73048 t"=H
+  74778 &;G }	
+  74872 &+G 
+  75071 &+G 
+  75142 &;G }	
+  75563 &)G 
+  76260 &+G @P
+  76309 &+G @P
+  78881 YY_^
+  79358  F;v
+  79482 YY^]
+  80371 LtJ{H
+  80978 <	w	
+  81058 ZY[^
+  81121 VSQR
+  81372 ZY[^
+  81466 ->@2
+  81940 Borland C++ - Copyright 1991 Borland Intl.
+  81983 Divide error
+  81997 Abnormal program termination
+  82084 DIRECTORY
+  82094 Open a file
+  82119 Files
+  82153 Cancel
+  82372 File
+  82377 About...
+  82386 Load map...
+  82398 Save map...
+  82410 Import map from XYPLAN.DAT
+  82437 Export map to XYPLAN.DAT
+  82462 Export map to .BMP...
+  82484 Exit
+  82489 Generator
+  82499 Options...
+  82510 Generate & View
+  82626 Version 1.13.
+  82640 XYPlan version 1.13.
+  82661 (c) 1997-99 by Dmitry Kuzmin (2:5002/21@fidonet) & Dmitry Tetuhin (/42).
+  82734 Map generator for VGA Planets.
+  82765 System requirements:
+  82786 SuperVGA videocard with full support VESA BIOS extensions (in other case
+  82859 use UNIVBE driver), no less 512kb videomemory available.
+  82916 Status
+  82923 RANDOM
+  82930 SPIRAL
+  82937 CIRCLE
+  82944 STAR CLUSTERS
+  82958 ARTIFICIAL
+  82969 BRANCH
+  82976 DOMAINS
+  82984 CIRRUS
+  82991 RIPPLES
+  82999 HONEYCOMB
+  83009 ROUND DANCE
+  83021 Generated:
+  83032 Loaded:
+  83040 Universe type:
+  83055 Not saved!
+  83066 Map from XYPLAN.DAT!
+  83094 ?Random
+  83102 Spiral
+  83132 BBranch
+  83146 HBPlace domains
+  83162 Coords calculating
+  83181 Adjust X sum
+  83194 Adjust Y sum
+  83207 Place planets
+  83221 Place vectors
+  83246 @Settling
+  83256 Place congestions
+  83293 @Adjust check sum
+  83311 Mixing
+  83324 0Axyplan.cfg
+  83337 About XYPlan
+  83353 XYPlan options
+  83368 Universe type
+  83382 1. Random (usual)
+  83400 2. Spiral
+  83410 3. Circle
+  83420 4. Star clusters
+  83437 5. Artificial
+  83451 6. Branch
+  83461 7. Domains
+  83472 8. Cirrus
+  83482 9. Ripples
+  83493 10. Honeycomb
+  83507 11. Round dance
+  83523 Generator
+  83533 Adjust checksum
+  83549 Mix up the numbers
+  83568 Viewer
+  83575 Homes visible
+  83589 Show ring/domains
+  83607 Show graphic
+  83620 1-6,8,11. Ring size (radius), ly:
+  83654 1-8,10,11. Players quantity:
+  83683 Advanced options (3,4,6,7,9-11)...
+  83718 Cancel
+  83725 Advanced options (
+  83744 Message
+  83752 Circle)
+  83760 Star clusters)
+  83775 Branch)
+  83783 Domains)
+  83792 Ripples)
+  83801 Honeycomb)
+  83812 Round dance)
+  83825 Minimum circle radius, ly:
+  83852 Maximum circle radius, ly:
+  83879 Planets quantity in circle:
+  83907 Clusters quantity:
+  83926 Planets per cluster:
+  83947 Cluster size (radius), ly:
+  83974 Branches quantity:
+  83993 Branch angle, degree:
+  84015 Angle multiple:
+  84031 Planets per branches:
+  84053 Additional options
+  84072 Exclude case planets into domains
+  84106 Planets per domain:
+  84126 Domain size (radius), ly:
+  84152 Minimal distance, ly:
+  84174 Maximal distance, ly:
+  84196 Internal circle radius, ly:
+  84224 Planets quantity in internal circle:
+  84261 Players quantity for internal circle:
+  84299 External circle radius, ly:
+  84327 Planets quantity in external circle:
+  84364 Players quantity for external circle:
+  84402 Honeycomb segment length, ly:
+  84432 Honeycomb pitch, degree:
+  84457 Planets per congestion:
+  84481 Congestion radius, ly:
+  84504 Advanced options is not available for selected type of the universe.
+  84588 CScale: 1/5
+  84600 Scale: 2/1
+  84611 Image for export:
+  84629 Allocation graphic:
+  84649 Planets in Formation(s)
+  84673 Free planets
+  84686 Universe type: 
+  84709 Universe type: IMPORTED
+  84733 Return to text mode (Esc)
+  84759 *.map
+  84765 Save map
+  84774 Enter filename (without extension):
+  84810 Save
+  84815 xyplan.dat
+  84826 homes.lst
+  84839 Export map to .BMP
+  84858 Export
+  84865 .bmp
+  84870 xytitle.bmp
+  84882 XYTITLE.BMP error
+  84900 8pro.fon
+  84909 8PRO.FON error
+  84924 Greeting to all VGA Planets fans!
+  84958 XYPlan is a best map generator for VGA Planets. It support considerable quantity of the various maps, have a fine potential for adjusting,
+  85097 friendly interface, built-in viewer, export maps to a small monochrome .BMP for transmit through electronic mail, etc.
+  87556 Run-time error(s) on executing startup.
+  87598 Your BIOS is not supported VESA.
+  87634 qpqx 
+  87644 0?1/0
+  87652  */xp
+  87791 100%
+  87890 DOMAIN
+  87897 SING
+  87902 OVERFLOW
+  87911 UNDERFLOW
+  87921 TLOSS
+  87927 PLOSS
+  88000 Domain
+  88007 Denormal
+  88016 Divide by 0
+  88028 Overflow
+  88037 Underflow
+  88047 Partial loss of precision
+  88073 Stack fault
+  88085 Floating point error: %s.
+  88240 hypot
+  88270 %s: %s error
+  88299          !!!!!                  
+  88332 @@@@@@@@@@@@@@@
+  88357 @@@@@@@
+  88390 @@@@@@
+  88422 @@@@ 
+  89038 ),(((((),(((
+  89074 *(((
+  89108 Pure virtual function called
+  89137 Pure virtual function called
+  89172 (null)
+  89276 print scanf : floating point formats not linked
+  89546 Error 0
+  89554 Invalid function number
+  89578 No such file or directory
+  89604 Path not found
+  89619 Too many open files
+  89639 Permission denied
+  89657 Bad file number
+  89673 Memory arena trashed
+  89694 Not enough memory
+  89712 Invalid memory block address
+  89741 Invalid environment
+  89761 Invalid format
+  89776 Invalid access code
+  89796 Invalid data
+  89810 No such device
+  89825 Attempted to remove current directory
+  89863 Not same device
+  89879 No more files
+  89893 Invalid argument
+  89910 Arg list too big
+  89927 Exec format error
+  89945 Cross-device link
+  89973 Math argument
+  89987 Result too large
+  90004 File already exists
+  90024 Possible deadlock
+  90053 Unknown error
+  90067 %s: %s

@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "altlist2",
+  "name": "Altlist 2",
+  "version": "2",
+  "author": "Jan Peter Dijkstra (Sysma Automatisering)",
+  "era": "1994-04, HOST 3.x",
+  "description": "Altlist 2 (HOST ship list, 1994-04, HOST 3.x). Author: Jan Peter Dijkstra (Sysma Automatisering).",
+  "source": "ALTLIST2",
+  "dat_set_sha256": "0d4061cbaec30765b24c00f3a7a2d07ef02d3469fd4fb712cc1378d8063813b7",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "HOST-only, no PHost pconfig/hullfunc by design",
+    "includes XYPLAN.DAT and HCONFIG.HST"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

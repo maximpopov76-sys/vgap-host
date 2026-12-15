@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "plist-24",
+  "name": "PLIST 2.4",
+  "version": "2.4",
+  "author": "Degi / PLIST2 team",
+  "era": "2002, PHost 3.x/4.x",
+  "description": "PLIST 2.4 (PHOST ship list, 2002, PHost 3.x/4.x). Author: Degi / PLIST2 team.",
+  "source": "PLIST24",
+  "dat_set_sha256": "b9c48c8bab999a74e4202c90837a1e9d66c8aaf52d4ae6dc79e061289294b183",
+  "status": "repaired",
+  "category": "B",
+  "repair_notes": "Replace HTML HULLFUNC.TXT by real hullfunc.txt from PLIST/v2/plist24.zip (or strip <pre>); PLIST24/PCONFIG.SRC is a shiplist-level config for PList 2.3/2.4 (all 11 %PHOST keys exist in assets/phost/pconfig.src template) -> assemble game pconfig.src from template + %PHOST section; RACE.NM/PLANET.NM absent -> standard assets/specs",
+  "warnings": [
+    "HTML wrapper instead of HULLFUNC.TXT in the directory",
+    "PCONFI~1.FRA is an HTML fragment of a French pconfig, not a full config",
+    "no game pconfig.src in the package"
+  ],
+  "client_hullfunc": "hullfunc.txt",
+  "combat": "alternative"
+}

@@ -1,0 +1,1147 @@
+{
+  "schema": 1,
+  "draft": true,
+  "scope": {
+    "type": "race",
+    "race": 11
+  },
+  "updated": "2026-12-11",
+  "batches": [
+    "BATCH-01",
+    "BATCH-02",
+    "BATCH-03",
+    "BATCH-04",
+    "BATCH-05",
+    "BATCH-06"
+  ],
+  "sources": [
+    "013_CHYDRAM.RAR_/VPA11.DB",
+    "017_D_1-11P.RAR_/VPA11.DB",
+    "026_DUEL9-11.RAR_/VPA11.DB",
+    "027_dw5_11.rar_/VPA11.DB",
+    "041_G2P11-98.RAR_/VPA11.DB",
+    "043_G410_4B.RAR_/VPA11.DB",
+    "044_G413_4B.RAR_/VPA11.DB",
+    "052_GAME_G.RAR_/VPA11.DB",
+    "066_JOIN121.ZIP_/VPA11.DB",
+    "067_K799-11.ZIP_/K799-11/VPA11.DB",
+    "069_K800_11.RAR_/K800_11/VPA11.DB",
+    "076_K800ZUEV.RAR_/k800zuev/VPA11.DB",
+    "077_kg1-11.rar_/VPA11.DB",
+    "083_LKKS-D_2.RAR_/VPA11.DB"
+  ],
+  "cards": [
+    {
+      "id": "race-11-aggressive-v0",
+      "version": 0,
+      "draft": true,
+      "race": 11,
+      "archetype": "aggressive",
+      "description": "Draft profile mined from 14 game(s), 721 turns. Verify in a PHost tournament before use.",
+      "scope": {
+        "type": "race",
+        "race": 11,
+        "cluster": "aggressive",
+        "races": [
+          11
+        ]
+      },
+      "support": {
+        "games": 14,
+        "turns": 721,
+        "player_actions": 69732
+      },
+      "signals": {
+        "aggressive": 0.4191,
+        "economic": 0.4391,
+        "defensive": 0.0817,
+        "capture": 0.0602
+      },
+      "objectives": {
+        "expand": 4,
+        "economy": 4,
+        "fleet": 4,
+        "defend": 1,
+        "capture": 1,
+        "tech": 3
+      },
+      "priorities": {
+        "build": {
+          "build_factories": 0.367,
+          "build_defense": 0.277,
+          "build_mines": 0.115,
+          "set_build_queue": 0.069,
+          "build_ship": 0.044,
+          "base_tech_up": 0.04,
+          "set_base_order": 0.029,
+          "build_fighters": 0.025
+        },
+        "expansion_per_turn": 1.2178,
+        "fleet_growth_per_turn": 1.0749,
+        "tax_policy": "growth",
+        "combat_actions": 458,
+        "losses": 9352
+      },
+      "phases": {
+        "early": {
+          "rules": [
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 123,
+              "when": "colonize",
+              "then": "load_cargo",
+              "confidence": 0.8723,
+              "lift": 15.6444
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 134,
+              "when": "colonize",
+              "then": "set_native_tax",
+              "confidence": 0.9504,
+              "lift": 18.3961
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 173,
+              "when": "set_transfer_order",
+              "then": "colonize",
+              "confidence": 1.0,
+              "lift": 17.2979
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 151,
+              "when": "set_transfer_order",
+              "then": "load_cargo",
+              "confidence": 0.8728,
+              "lift": 15.6532
+            },
+            {
+              "phase": "early",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 164,
+              "when": "set_transfer_order",
+              "then": "set_native_tax",
+              "confidence": 0.948,
+              "lift": 18.3501
+            }
+          ],
+          "action_mix": {
+            "build_defense": 674,
+            "build_factories": 1594,
+            "build_mines": 724,
+            "fuel_change": 2257,
+            "load_cargo": 556,
+            "move_ship": 2639,
+            "transfer_cargo": 373,
+            "unload_cargo": 779
+          }
+        },
+        "late": {
+          "rules": [
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 157,
+              "when": "build_defense",
+              "then": "build_mines",
+              "confidence": 0.9023,
+              "lift": 20.8648
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 182,
+              "when": "build_factories",
+              "then": "build_mines",
+              "confidence": 0.9381,
+              "lift": 21.6937
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 185,
+              "when": "build_factories",
+              "then": "colonize",
+              "confidence": 0.9536,
+              "lift": 19.1204
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 133,
+              "when": "build_mines",
+              "then": "colonize",
+              "confidence": 0.9708,
+              "lift": 19.4652
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 118,
+              "when": "build_mines",
+              "then": "set_transfer_order",
+              "confidence": 0.9219,
+              "lift": 21.7963
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 138,
+              "when": "colonize",
+              "then": "set_transfer_order",
+              "confidence": 0.9079,
+              "lift": 21.4657
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 14,
+              "occurrences": 156,
+              "when": "set_native_tax",
+              "then": "colonize",
+              "confidence": 0.9455,
+              "lift": 18.957
+            },
+            {
+              "phase": "late",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 12,
+              "occurrences": 144,
+              "when": "set_native_tax",
+              "then": "set_transfer_order",
+              "confidence": 0.9231,
+              "lift": 21.8247
+            }
+          ],
+          "action_mix": {
+            "build_defense": 2331,
+            "build_factories": 2478,
+            "fuel_change": 8118,
+            "load_cargo": 2028,
+            "move_ship": 10383,
+            "unload_cargo": 2462
+          }
+        },
+        "mid": {
+          "rules": [
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 179,
+              "when": "build_mines",
+              "then": "colonize",
+              "confidence": 0.9521,
+              "lift": 22.109
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 134,
+              "when": "colonize",
+              "then": "set_transfer_order",
+              "confidence": 0.9853,
+              "lift": 22.3853
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 161,
+              "when": "set_native_tax",
+              "then": "colonize",
+              "confidence": 0.9758,
+              "lift": 22.6577
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 158,
+              "when": "set_native_tax",
+              "then": "set_transfer_order",
+              "confidence": 0.9576,
+              "lift": 21.7556
+            },
+            {
+              "phase": "mid",
+              "context": "race:aggressive",
+              "kind": "association",
+              "support_games": 13,
+              "occurrences": 136,
+              "when": "set_transfer_order",
+              "then": "colonize",
+              "confidence": 0.9784,
+              "lift": 22.7194
+            }
+          ],
+          "action_mix": {
+            "build_defense": 1954,
+            "build_factories": 2512,
+            "fuel_change": 5637,
+            "load_cargo": 1538,
+            "move_ship": 7051,
+            "unload_cargo": 1819
+          }
+        }
+      },
+      "evidence": {
+        "sources": [
+          "013_CHYDRAM.RAR_/VPA11.DB",
+          "017_D_1-11P.RAR_/VPA11.DB",
+          "026_DUEL9-11.RAR_/VPA11.DB",
+          "027_dw5_11.rar_/VPA11.DB",
+          "041_G2P11-98.RAR_/VPA11.DB",
+          "043_G410_4B.RAR_/VPA11.DB",
+          "044_G413_4B.RAR_/VPA11.DB",
+          "052_GAME_G.RAR_/VPA11.DB",
+          "066_JOIN121.ZIP_/VPA11.DB",
+          "067_K799-11.ZIP_/K799-11/VPA11.DB",
+          "069_K800_11.RAR_/K800_11/VPA11.DB",
+          "076_K800ZUEV.RAR_/k800zuev/VPA11.DB",
+          "077_kg1-11.rar_/VPA11.DB",
+          "083_LKKS-D_2.RAR_/VPA11.DB"
+        ],
+        "races": [
+          11
+        ],
+        "top_actions": {
+          "move_ship": 20073,
+          "fuel_change": 16012,
+          "build_factories": 6584,
+          "unload_cargo": 5060,
+          "build_defense": 4959,
+          "lose_factories": 4706,
+          "load_cargo": 4122,
+          "lose_mines": 3020,
+          "build_mines": 2056,
+          "transfer_cargo": 1986
+        }
+      }
+    },
+    {
+      "id": "race-11-economic-3-v0",
+      "version": 0,
+      "draft": true,
+      "race": 11,
+      "archetype": "economic",
+      "description": "Draft profile mined from 8 game(s), 500 turns. Verify in a PHost tournament before use.",
+      "scope": {
+        "type": "race",
+        "race": 11,
+        "cluster": "economic-3",
+        "races": [
+          11
+        ]
+      },
+      "support": {
+        "games": 8,
+        "turns": 500,
+        "player_actions": 55194
+      },
+      "signals": {
+        "aggressive": 0.412,
+        "economic": 0.4484,
+        "defensive": 0.1029,
+        "capture": 0.0366
+      },
+      "objectives": {
+        "expand": 4,
+        "economy": 4,
+        "fleet": 4,
+        "defend": 1,
+        "capture": 0,
+        "tech": 3
+      },
+      "priorities": {
+        "build": {
+          "build_factories": 0.359,
+          "build_defense": 0.299,
+          "build_mines": 0.111,
+          "set_build_queue": 0.063,
+          "base_tech_up": 0.043,
+          "build_ship": 0.036,
+          "set_base_order": 0.029,
+          "build_fighters": 0.023
+        },
+        "expansion_per_turn": 1.2,
+        "fleet_growth_per_turn": 1.202,
+        "tax_policy": "growth",
+        "combat_actions": 434,
+        "losses": 7543
+      },
+      "phases": {
+        "early": {
+          "rules": [
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 1,
+              "occurrences": 3,
+              "when": "build_defense",
+              "then": "base_tech_up",
+              "confidence": 0.75,
+              "lift": 105.0
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 1,
+              "occurrences": 6,
+              "when": "build_mines",
+              "then": "base_tech_up",
+              "confidence": 0.8571,
+              "lift": 120.0
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 91,
+              "when": "colonize",
+              "then": "load_cargo",
+              "confidence": 0.9286,
+              "lift": 15.7419
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 94,
+              "when": "colonize",
+              "then": "set_native_tax",
+              "confidence": 0.9592,
+              "lift": 17.4106
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 40,
+              "when": "colonize",
+              "then": "set_tax",
+              "confidence": 0.678,
+              "lift": 26.884
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 1,
+              "occurrences": 4,
+              "when": "load_cargo",
+              "then": "base_tech_up",
+              "confidence": 0.8,
+              "lift": 112.0
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 1,
+              "occurrences": 4,
+              "when": "load_cargo",
+              "then": "set_tax",
+              "confidence": 0.8,
+              "lift": 112.0
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 118,
+              "when": "set_transfer_order",
+              "then": "colonize",
+              "confidence": 1.0,
+              "lift": 18.3367
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 113,
+              "when": "set_transfer_order",
+              "then": "set_native_tax",
+              "confidence": 0.9576,
+              "lift": 17.3824
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 88,
+              "when": "set_transfer_order",
+              "then": "set_tax",
+              "confidence": 0.7458,
+              "lift": 23.5112
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 1,
+              "occurrences": 4,
+              "when": "transfer_cargo",
+              "then": "base_tech_up",
+              "confidence": 0.8,
+              "lift": 112.0
+            }
+          ],
+          "action_mix": {
+            "build_defense": 613,
+            "build_factories": 1263,
+            "build_mines": 623,
+            "colonize": 26,
+            "fuel_change": 1734,
+            "load_cargo": 434,
+            "move_ship": 1996,
+            "set_native_tax": 23,
+            "set_transfer_order": 38,
+            "transfer_cargo": 307,
+            "unload_cargo": 561
+          }
+        },
+        "late": {
+          "rules": [
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 118,
+              "when": "build_defense",
+              "then": "build_mines",
+              "confidence": 0.9008,
+              "lift": 22.8126
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 72,
+              "when": "build_defense",
+              "then": "set_tax",
+              "confidence": 0.9351,
+              "lift": 38.5577
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 125,
+              "when": "build_factories",
+              "then": "build_mines",
+              "confidence": 0.9398,
+              "lift": 23.8025
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 13,
+              "when": "build_factories",
+              "then": "set_tax",
+              "confidence": 1.0,
+              "lift": 41.2
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 53,
+              "when": "build_mines",
+              "then": "set_tax",
+              "confidence": 0.9298,
+              "lift": 38.3416
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 83,
+              "when": "build_mines",
+              "then": "set_transfer_order",
+              "confidence": 0.9326,
+              "lift": 23.0994
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 63,
+              "when": "colonize",
+              "then": "set_tax",
+              "confidence": 0.8873,
+              "lift": 36.5891
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 95,
+              "when": "colonize",
+              "then": "set_transfer_order",
+              "confidence": 0.95,
+              "lift": 23.5308
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 73,
+              "when": "set_native_tax",
+              "then": "set_tax",
+              "confidence": 0.9241,
+              "lift": 38.1035
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 108,
+              "when": "set_native_tax",
+              "then": "set_transfer_order",
+              "confidence": 0.9231,
+              "lift": 22.8639
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 52,
+              "when": "set_transfer_order",
+              "then": "set_tax",
+              "confidence": 0.8667,
+              "lift": 35.7373
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 11,
+              "when": "transfer_cargo",
+              "then": "set_tax",
+              "confidence": 0.9167,
+              "lift": 37.7667
+            }
+          ],
+          "action_mix": {
+            "build_defense": 2215,
+            "build_factories": 2220,
+            "build_mines": 77,
+            "build_ship": 32,
+            "fuel_change": 6198,
+            "load_cargo": 1555,
+            "move_ship": 8029,
+            "set_transfer_order": 55,
+            "unload_cargo": 1871
+          }
+        },
+        "mid": {
+          "rules": [
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 12,
+              "when": "build_factories",
+              "then": "set_tax",
+              "confidence": 0.9231,
+              "lift": 21.0
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 93,
+              "when": "colonize",
+              "then": "set_native_tax",
+              "confidence": 0.9789,
+              "lift": 19.0065
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 69,
+              "when": "colonize",
+              "then": "set_tax",
+              "confidence": 0.92,
+              "lift": 38.5859
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 94,
+              "when": "colonize",
+              "then": "set_transfer_order",
+              "confidence": 0.9895,
+              "lift": 24.9108
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 10,
+              "when": "load_cargo",
+              "then": "set_tax",
+              "confidence": 0.9091,
+              "lift": 20.6818
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 114,
+              "when": "set_native_tax",
+              "then": "colonize",
+              "confidence": 0.9661,
+              "lift": 23.2983
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 112,
+              "when": "set_native_tax",
+              "then": "set_transfer_order",
+              "confidence": 0.9492,
+              "lift": 23.8957
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 33,
+              "when": "set_tax",
+              "then": "set_transfer_order",
+              "confidence": 0.9706,
+              "lift": 21.9692
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 8,
+              "occurrences": 88,
+              "when": "set_transfer_order",
+              "then": "colonize",
+              "confidence": 0.967,
+              "lift": 23.3208
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 5,
+              "occurrences": 57,
+              "when": "set_transfer_order",
+              "then": "set_tax",
+              "confidence": 0.9048,
+              "lift": 37.9468
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 2,
+              "occurrences": 12,
+              "when": "unload_cargo",
+              "then": "set_tax",
+              "confidence": 0.9231,
+              "lift": 21.0
+            }
+          ],
+          "action_mix": {
+            "build_defense": 1809,
+            "build_factories": 2082,
+            "build_mines": 45,
+            "fuel_change": 4260,
+            "load_cargo": 1201,
+            "move_ship": 5410,
+            "set_native_tax": 26,
+            "set_transfer_order": 33,
+            "unload_cargo": 1430
+          }
+        }
+      },
+      "evidence": {
+        "sources": [
+          "043_G410_4B.RAR_/VPA11.DB",
+          "044_G413_4B.RAR_/VPA11.DB",
+          "052_GAME_G.RAR_/VPA11.DB",
+          "066_JOIN121.ZIP_/VPA11.DB",
+          "067_K799-11.ZIP_/K799-11/VPA11.DB",
+          "069_K800_11.RAR_/K800_11/VPA11.DB",
+          "077_kg1-11.rar_/VPA11.DB",
+          "083_LKKS-D_2.RAR_/VPA11.DB"
+        ],
+        "races": [
+          11
+        ],
+        "top_actions": {
+          "move_ship": 15435,
+          "fuel_change": 12192,
+          "build_factories": 5565,
+          "build_defense": 4637,
+          "unload_cargo": 3862,
+          "lose_factories": 3768,
+          "load_cargo": 3190,
+          "lose_mines": 2375,
+          "build_mines": 1723,
+          "transfer_cargo": 1364,
+          "foreign_owner_change": 1200,
+          "set_transfer_order": 126,
+          "set_native_tax": 77,
+          "build_ship": 65,
+          "colonize": 61
+        }
+      }
+    },
+    {
+      "id": "race-11-economic-v0",
+      "version": 0,
+      "draft": true,
+      "race": 11,
+      "archetype": "economic",
+      "description": "Draft profile mined from 6 game(s), 364 turns. Verify in a PHost tournament before use.",
+      "scope": {
+        "type": "race",
+        "race": 11,
+        "cluster": "economic",
+        "races": [
+          11
+        ]
+      },
+      "support": {
+        "games": 6,
+        "turns": 364,
+        "player_actions": 46956
+      },
+      "signals": {
+        "aggressive": 0.398,
+        "economic": 0.4532,
+        "defensive": 0.1054,
+        "capture": 0.0435
+      },
+      "objectives": {
+        "expand": 5,
+        "economy": 5,
+        "fleet": 4,
+        "defend": 1,
+        "capture": 0,
+        "tech": 3
+      },
+      "priorities": {
+        "build": {
+          "build_factories": 0.358,
+          "build_defense": 0.313,
+          "build_mines": 0.111,
+          "set_build_queue": 0.059,
+          "base_tech_up": 0.043,
+          "build_ship": 0.033,
+          "set_base_order": 0.029,
+          "build_base_defense": 0.02
+        },
+        "expansion_per_turn": 1.4451,
+        "fleet_growth_per_turn": 1.4945,
+        "tax_policy": "growth",
+        "combat_actions": 411,
+        "losses": 7182
+      },
+      "phases": {
+        "early": {
+          "rules": [
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 66,
+              "when": "set_transfer_order",
+              "then": "set_tax",
+              "confidence": 0.7586,
+              "lift": 25.5935
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 56,
+              "when": "colonize",
+              "then": "set_tax",
+              "confidence": 0.7467,
+              "lift": 25.1902
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 87,
+              "when": "set_transfer_order",
+              "then": "colonize",
+              "confidence": 1.0,
+              "lift": 17.0933
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 71,
+              "when": "colonize",
+              "then": "set_native_tax",
+              "confidence": 0.9467,
+              "lift": 15.3624
+            },
+            {
+              "phase": "early",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 82,
+              "when": "set_transfer_order",
+              "then": "set_native_tax",
+              "confidence": 0.9425,
+              "lift": 15.2952
+            }
+          ],
+          "action_mix": {
+            "move_ship": 1466,
+            "fuel_change": 1307,
+            "build_factories": 955,
+            "build_defense": 533,
+            "build_mines": 484,
+            "unload_cargo": 415,
+            "load_cargo": 315,
+            "set_native_tax": 219
+          }
+        },
+        "mid": {
+          "rules": [
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 82,
+              "when": "colonize",
+              "then": "set_tax",
+              "confidence": 0.9318,
+              "lift": 31.3302
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 70,
+              "when": "set_transfer_order",
+              "then": "set_tax",
+              "confidence": 0.9211,
+              "lift": 30.9682
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 88,
+              "when": "colonize",
+              "then": "set_transfer_order",
+              "confidence": 1.0,
+              "lift": 23.4474
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 52,
+              "when": "set_tax",
+              "then": "set_transfer_order",
+              "confidence": 0.9811,
+              "lift": 23.005
+            },
+            {
+              "phase": "mid",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 76,
+              "when": "set_transfer_order",
+              "then": "colonize",
+              "confidence": 1.0,
+              "lift": 20.25
+            }
+          ],
+          "action_mix": {
+            "move_ship": 4345,
+            "fuel_change": 3448,
+            "build_factories": 1845,
+            "build_defense": 1640,
+            "unload_cargo": 1201,
+            "load_cargo": 988
+          }
+        },
+        "late": {
+          "rules": [
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 93,
+              "when": "build_defense",
+              "then": "set_tax",
+              "confidence": 0.949,
+              "lift": 30.0623
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 73,
+              "when": "build_mines",
+              "then": "set_tax",
+              "confidence": 0.9481,
+              "lift": 30.0329
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 82,
+              "when": "colonize",
+              "then": "set_tax",
+              "confidence": 0.9111,
+              "lift": 28.8627
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 68,
+              "when": "set_transfer_order",
+              "then": "set_tax",
+              "confidence": 0.8947,
+              "lift": 28.344
+            },
+            {
+              "phase": "late",
+              "context": "race:economic",
+              "kind": "association",
+              "support_games": 6,
+              "occurrences": 88,
+              "when": "colonize",
+              "then": "set_transfer_order",
+              "confidence": 0.9778,
+              "lift": 22.8234
+            }
+          ],
+          "action_mix": {
+            "move_ship": 7036,
+            "fuel_change": 5454,
+            "build_defense": 2108,
+            "build_factories": 2092,
+            "unload_cargo": 1672,
+            "load_cargo": 1365
+          }
+        }
+      },
+      "evidence": {
+        "sources": [
+          "043_G410_4B.RAR_/VPA11.DB",
+          "044_G413_4B.RAR_/VPA11.DB",
+          "066_JOIN121.ZIP_/VPA11.DB",
+          "067_K799-11.ZIP_/K799-11/VPA11.DB",
+          "069_K800_11.RAR_/K800_11/VPA11.DB",
+          "083_LKKS-D_2.RAR_/VPA11.DB"
+        ],
+        "races": [
+          11
+        ],
+        "top_actions": {
+          "move_ship": 12847,
+          "fuel_change": 10209,
+          "build_factories": 4892,
+          "build_defense": 4281,
+          "lose_factories": 3644,
+          "unload_cargo": 3288,
+          "load_cargo": 2668,
+          "lose_mines": 2302,
+          "build_mines": 1518,
+          "foreign_owner_change": 1324
+        }
+      }
+    }
+  ]
+}

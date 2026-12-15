@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "plist-32-heavy",
+  "name": "PLIST 3.2 Heavy",
+  "version": "3.2 Heavy",
+  "author": "PLIST team / Vagabund-Team",
+  "era": "2009, PHost 4",
+  "description": "PLIST 3.2 Heavy (PHOST ship list, 2009, PHost 4). Author: PLIST team / Vagabund-Team.",
+  "source": "PLIST/v3/pl32_hvy.zip::plist3.2 heavy version",
+  "dat_set_sha256": "75cfc84e3e5663b950ffab147b322c810ac05327ea3fa5baeac63c0bd8979da6",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "pconfig.src only in zip settings/"
+  ],
+  "client_hullfunc": "shiplist.txt",
+  "combat": "alternative"
+}

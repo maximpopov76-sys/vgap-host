@@ -1,0 +1,175 @@
+path	kind	md5	bytes	gamename	phost_options	pcontrol_stages
+assets/phost/pconfig.src	distribution	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+backups/G1-pre-100turns/pconfig.src	backup	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+backups/PL1_G1-pre-100turns/pconfig.src	backup	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+clients/PL1_G1/pconfig.src	client	8490491dd984a770a67b9c74f4eaaca1	4737	-	83	0
+clients/PL1_G2/pconfig.src	client	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+clients/PL4_G1/pconfig.src	client	8490491dd984a770a67b9c74f4eaaca1	4737	-	83	0
+games/G1/pconfig.src	game	26d6998c99997cdfc7909f3d460c07f7	4873	-	83	0
+games/G2/pconfig.src	game	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+shiplists/glist/PCONFIG.SRC	ship-list	8598dc4b78a0dac6fb358314545c0784	16079	GLIST1.01	282	55
+shiplists/plist-1/PCONFIG.SRC	ship-list	611be0d7a15006c045f6bd73fc8fd5e1	6116	-	140	0
+shiplists/plist-212/PCONFIG.SRC	ship-list	f9c3a2ee7d2cf30861f0ab89e5fbd82d	11573	PLIST 2.12 Alternative Combat Game	220	50
+shiplists/plist-22-lite/PCONFIG.SRC	ship-list	f885095af4320b5ff9f56c17e480f892	11463	PLIST 2.2 Alternative Combat Game	220	50
+shiplists/plist-22/PCONFIG.SRC	ship-list	c9bcdc1b8e89457ea209ef42cf0a583a	12619	PLIST 2.2 Alternative Combat Game	220	50
+shiplists/plist-24/PCONFIG.SRC	ship-list	26d6998c99997cdfc7909f3d460c07f7	4873	-	83	0
+shiplists/plist-32-work/PCONFIG.SRC	ship-list	e9eb78ed7a3d1a58a2c85409801f9d8f	10479	Pleiades 9	211	0
+/tmp/opencode/pconfig-study/dosf-archive/01NOV3-3.RAR-root/PCONFIG.SRC	other	78b62cb10be30506e885d780ef0f2df6	14109	01NOV	220	50
+/tmp/opencode/pconfig-study/dosf-archive/01NOV3-3.zip-root/PCONFIG.SRC	other	78b62cb10be30506e885d780ef0f2df6	14109	01NOV	220	50
+/tmp/opencode/pconfig-study/dosf-archive/02NCRYS.RAR-root/PCONFIG.SRC	other	995aa7ed0f41ba4263097bd716923792	14126	02NOV	220	50
+/tmp/opencode/pconfig-study/dosf-archive/3d-all.rar-3D-ALL/PCONFIG.SRC	other	2acf53291c1602a211cd2cd1b3a229f8	11868	3D-World	220	50
+/tmp/opencode/pconfig-study/dosf-archive/3d-all.rar-3D-ALL_SUPPORT_INI/PCONFIG.SRC	other	2acf53291c1602a211cd2cd1b3a229f8	11868	3D-World	220	50
+/tmp/opencode/pconfig-study/dosf-archive/3d-r4.rar-3D-R4_3_INI/PCONFIG.SRC	other	2acf53291c1602a211cd2cd1b3a229f8	11868	3D-World	220	50
+/tmp/opencode/pconfig-study/dosf-archive/3d-r7.rar-root/PCONFIG.SRC	other	2acf53291c1602a211cd2cd1b3a229f8	11868	3D-World	220	50
+/tmp/opencode/pconfig-study/dosf-archive/4multiscore.rar-4multiscore_GameData/PCONFIG.SRC	other	3329f7d81349b35b44691cc0b4a381e9	20699	GLIST 3.1	303	56
+/tmp/opencode/pconfig-study/dosf-archive/BANDE.zip-root/pconfig.src	other	e89fbde72e5114bd09c4a4f63e14ead5	16188	PLIST2.4	281	55
+/tmp/opencode/pconfig-study/dosf-archive/BANDE_plist24.ZIP-root/pconfig.src	other	e89fbde72e5114bd09c4a4f63e14ead5	16188	PLIST2.4	281	55
+/tmp/opencode/pconfig-study/dosf-archive/CRAZY198.RAR-root/PCONFIG.SRC	other	5dfe5c0e869f259244ac2735c4998bc6	7217	Crazy1-98	181	0
+/tmp/opencode/pconfig-study/dosf-archive/CSIM.ZIP-data32/PCONFIG.SRC	other	b56a5580f1b65da499039e03562d6a3a	7191	PHOST Game	180	0
+/tmp/opencode/pconfig-study/dosf-archive/G3P3FLSH.RAR-root/PCONFIG.SRC	other	2927721d17742592cdddffa279aacc78	13426	PHOST Game 3 (Flash Host)	219	50
+/tmp/opencode/pconfig-study/dosf-archive/GARZ.RAR-root/PCONFIG.SRC	other	35edd6d9a2be053e47e8ad0c796d06e5	11402	PHOST Game	219	50
+/tmp/opencode/pconfig-study/dosf-archive/GPL07P10.RAR-root/PCONFIG.SRC	other	51d576ba8b23111bf74f789c5561962f	11136	Pleiades 7	211	0
+/tmp/opencode/pconfig-study/dosf-archive/JOIN121.ZIP-root/PCONFIG.SRC	other	ae6373a98bc7f3d8bdc8bdfde05deaa1	11833	PHOST Game	219	50
+/tmp/opencode/pconfig-study/dosf-archive/K799-11.ZIP-K799-11/PCONFIG.SRC	other	b134deb964fada0ba8a3e2fdb0e8a07a	11433	K799	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800ZUEV.RAR-k800zuev/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_1.RAR-K800_1/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_1.RAR-K800_1A/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_10.RAR-K800_10/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_11.RAR-K800_11/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_2.RAR-K800_2/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_3.RAR-K800_3/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_6.RAR-K800_6/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_8.RAR-root/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/K800_9.RAR-K800_9/PCONFIG.SRC	other	2230e48e481188513817337e56d841a6	11885	— ©­ЁЄЁ Џе®бв  - 1 (k800)	220	50
+/tmp/opencode/pconfig-study/dosf-archive/MAXBULD.RAR-root/PCONFIG.SRC	other	5f84b40b7a925952c9e1ad5698a47b5f	11401	PHOST Game	219	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST.ZIP-PHOST/PCONFIG.SRC	distribution	775a230ccede0abdd81e45ac97c5800a	9499	VPL, UMUTS GAME0 - FIRST WAR !	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST.ZIP-PHOST_GAME0/PCONFIG.SRC	distribution	775a230ccede0abdd81e45ac97c5800a	9499	VPL, UMUTS GAME0 - FIRST WAR !	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST.ZIP-phost3/PCONFIG.SRC	distribution	775a230ccede0abdd81e45ac97c5800a	9499	VPL, UMUTS GAME0 - FIRST WAR !	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST.ZIP-root/PCONFIG4.SRC	distribution	3848361b3c1f0270cec0adb21ce4163e	7102	HOST-Compatible Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST213.ZIP-root/PCONFIG.SRC	distribution	1f65dd909f1d9b776013a54f6554940c	7180	PHOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST213.ZIP-root/PCONFIG2.SRC	distribution	ec76c32ff874471f4836cadd2c1098a0	10633	PHOST Alternative Combat Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST213.ZIP-root/PCONFIG3.SRC	distribution	9fba61b77d97e8f79528b282df5ca45e	7079	PLIST Alternative Combat Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST213.ZIP-root/PCONFIG4.SRC	distribution	3848361b3c1f0270cec0adb21ce4163e	7102	HOST-Compatible Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3.ZIP-root/PCONFIG.SRC	distribution	c2749ae3843cd267ae35180ef6579ced	11485	PHOST Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3.ZIP-root/PCONFIG2.SRC	distribution	bef73dd3223a3c52016cf1499d932b24	14545	PHOST Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3.ZIP-root/PCONFIG3.SRC	distribution	ff005bdb333567845a6702f1d644f080	11427	PLIST Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3.ZIP-root/PCONFIG4.SRC	distribution	a9f94e1ccfc7f2a4cfbb499b333cbd36	10993	HOST-Compatible Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3X.ZIP-root/PCONFIG.SRC	other	c2749ae3843cd267ae35180ef6579ced	11485	PHOST Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3X.ZIP-root/PCONFIG2.SRC	other	bef73dd3223a3c52016cf1499d932b24	14545	PHOST Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3X.ZIP-root/PCONFIG3.SRC	other	ff005bdb333567845a6702f1d644f080	11427	PLIST Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PHOST3X.ZIP-root/PCONFIG4.SRC	other	a9f94e1ccfc7f2a4cfbb499b333cbd36	10993	HOST-Compatible Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PH_DOCS1.RAR-root/PCONFIG.SRC	other	3039011e59496929b9ed5bc03e2dfd94	9499	VPL UMUTS GAME 1.	181	0
+/tmp/opencode/pconfig-study/dosf-archive/PL-FILES.ZIP-root/pconfig.src	other	c27abe11e93eabc2156a2210629bd967	9672	Phoenix 4	205	0
+/tmp/opencode/pconfig-study/dosf-archive/PLAYER_1.ZIP-root/pconfig.src	other	068426bf63109c5e4dabb446a27df22b	10505	North Star 1	212	0
+/tmp/opencode/pconfig-study/dosf-archive/PLIST.ZIP-root/PCONFIG.SRC	ship-list	611be0d7a15006c045f6bd73fc8fd5e1	6116	-	140	0
+/tmp/opencode/pconfig-study/dosf-archive/PLIST212.ZIP-root/Pconfig.src	ship-list	f9c3a2ee7d2cf30861f0ab89e5fbd82d	11573	PLIST 2.12 Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PLIST22.ZIP-Lite/Pconfig.src	ship-list	f885095af4320b5ff9f56c17e480f892	11463	PLIST 2.2 Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PLIST22.ZIP-root/Pconfig.src	ship-list	c9bcdc1b8e89457ea209ef42cf0a583a	12619	PLIST 2.2 Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/PL_FILES.ZIP-root/pconfig.src	other	e9eb78ed7a3d1a58a2c85409801f9d8f	10479	Pleiades 9	211	0
+/tmp/opencode/pconfig-study/dosf-archive/W2PRIV.RAR-root/PCONFIG.SRC	other	4390789105a27c0a173bb097734917a8	13693	Wolfish-2	219	50
+/tmp/opencode/pconfig-study/dosf-archive/glist-all.rar-root/PCONFIG.SRC	ship-list	f622e3006c7525211c466e726b9e3fc5	16231	GLIST1.01	282	55
+/tmp/opencode/pconfig-study/dosf-archive/glist_9.rar-glist_9/PCONFIG.SRC	ship-list	f67afb4ac14f7d0db4aec25677e68bea	17169	GLIST1.01	282	55
+/tmp/opencode/pconfig-study/dosf-archive/lstar-4.rar-lstar-4/PCONFIG.SRC	other	2cac5ba436b7e2e35c8cb34684710aa2	11888	PLIST 2.2 Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf-archive/p3sim007.rar-sandbox/pconfig.src	other	1f2122ab5472563945b476ad0cd6ec8f	11614	FlagWar Test Game 1	220	50
+/tmp/opencode/pconfig-study/dosf-archive/p3sim007x.rar-sandbox/pconfig.src	other	1f2122ab5472563945b476ad0cd6ec8f	11614	FlagWar Test Game 1	220	50
+/tmp/opencode/pconfig-study/dosf-archive/pdv442.arj-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv450.rar-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv451.rar-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv453.rar-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv454.rar-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv455.rar-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv455fp.rar-VP_PDV_HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv455fp.rar-VP_PHOST4/PCONFIG.SRC	other	c0914427d36e3905de5842f699d0c1e8	16082	PLIST 3.0	291	56
+/tmp/opencode/pconfig-study/dosf-archive/pdv456.rar-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/pdv457.rar-HOSTTPL/PCONFIG.SRC	other	18a5ab819966d70791f04beaa54d8c43	8120	HOST Game	181	0
+/tmp/opencode/pconfig-study/dosf-archive/phost34e.zip-root/pconfig.src	distribution	d3f8665d973ed1f0f2e9034c3e4ecdf3	13456	PHOST Game	240	52
+/tmp/opencode/pconfig-study/dosf-archive/phost34e.zip-root/pconfig2.src	distribution	db1c22a83d997e0b6aa9577564c084c4	16596	PHOST Alternative Combat Game	240	52
+/tmp/opencode/pconfig-study/dosf-archive/phost34e.zip-root/pconfig3.src	distribution	78dab29689c53f5a28c8191a30bda47e	13378	PLIST Alternative Combat Game	240	52
+/tmp/opencode/pconfig-study/dosf-archive/phost34e.zip-root/pconfig4.src	distribution	88a187b4ebd5154a10540569618b8380	12965	HOST-Compatible Game	240	52
+/tmp/opencode/pconfig-study/dosf-archive/phost34e.zip-root/pconfig5.src	distribution	f1e8f6d94e02647635abd81d388832eb	13830	PHOST Game (PBPs)	240	52
+/tmp/opencode/pconfig-study/dosf-archive/phost34f.zip-root/PCONFIG.SRC	distribution	40be04860ba344e0e9944e570c771158	13488	PHOST Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34f.zip-root/PCONFIG2.SRC	distribution	104909dbd304a15034aa2308aa70e24a	16628	PHOST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34f.zip-root/PCONFIG3.SRC	distribution	f06c19daf4ae134a956d658ac31a2c13	13410	PLIST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34f.zip-root/PCONFIG4.SRC	distribution	1f3ebcf83198a82fd1b715fceab9e848	12997	HOST-Compatible Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34f.zip-root/PCONFIG5.SRC	distribution	b1cf566c46984e086b7ed39e6ac0e3c2	13862	PHOST Game (PBPs)	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34g.zip-root/PCONFIG.SRC	distribution	40be04860ba344e0e9944e570c771158	13488	PHOST Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34g.zip-root/PCONFIG2.SRC	distribution	104909dbd304a15034aa2308aa70e24a	16628	PHOST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34g.zip-root/PCONFIG3.SRC	distribution	f06c19daf4ae134a956d658ac31a2c13	13410	PLIST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34g.zip-root/PCONFIG4.SRC	distribution	1f3ebcf83198a82fd1b715fceab9e848	12997	HOST-Compatible Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34g.zip-root/PCONFIG5.SRC	distribution	b1cf566c46984e086b7ed39e6ac0e3c2	13862	PHOST Game (PBPs)	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34h.zip-root/PCONFIG.SRC	distribution	40be04860ba344e0e9944e570c771158	13488	PHOST Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34h.zip-root/PCONFIG2.SRC	distribution	104909dbd304a15034aa2308aa70e24a	16628	PHOST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34h.zip-root/PCONFIG3.SRC	distribution	f06c19daf4ae134a956d658ac31a2c13	13410	PLIST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34h.zip-root/PCONFIG4.SRC	distribution	1f3ebcf83198a82fd1b715fceab9e848	12997	HOST-Compatible Game	240	53
+/tmp/opencode/pconfig-study/dosf-archive/phost34h.zip-root/PCONFIG5.SRC	distribution	b1cf566c46984e086b7ed39e6ac0e3c2	13862	PHOST Game (PBPs)	240	53
+/tmp/opencode/pconfig-study/dosf-archive/pl32_hvy.zip-settings/pconfig.src	other	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf-archive/pl32_lit.zip-settings/pconfig.src	other	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf-archive/pl32_std.zip-settings/pconfig.src	other	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf-archive/plist31.zip-settings/pconfig.src	ship-list	41bd1fd4d273b68645b64858320b120f	16983	PLIST 3.1	303	56
+/tmp/opencode/pconfig-study/dosf-archive/plist32heavyplayerfiles.zip-settings/pconfig.src	ship-list	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf-archive/plist32liteplayerfiles.zip-settings/pconfig.src	ship-list	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf-archive/plist32standardplayerfiles.zip-settings/pconfig.src	ship-list	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf-archive/ukr-6.rar-UKR-6/PCONFIG.SRC	other	10d556b6a8aa376f44947291a3fcfb4e	13012	UKRAINE-2000	220	50
+/tmp/opencode/pconfig-study/dosf/!SHIPLST/GLIST/PCONFIG.SRC	ship-list	8598dc4b78a0dac6fb358314545c0784	16079	GLIST1.01	282	55
+/tmp/opencode/pconfig-study/dosf/!SHIPLST/PLIST/PCONFIG.SRC	ship-list	611be0d7a15006c045f6bd73fc8fd5e1	6116	-	140	0
+/tmp/opencode/pconfig-study/dosf/!SHIPLST/PLIST212/PCONFIG.SRC	ship-list	f9c3a2ee7d2cf30861f0ab89e5fbd82d	11573	PLIST 2.12 Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf/!SHIPLST/PLIST22/LITE/PCONFIG.SRC	ship-list	f885095af4320b5ff9f56c17e480f892	11463	PLIST 2.2 Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf/!SHIPLST/PLIST22/PCONFIG.SRC	ship-list	c9bcdc1b8e89457ea209ef42cf0a583a	12619	PLIST 2.2 Alternative Combat Game	220	50
+/tmp/opencode/pconfig-study/dosf/!SHIPLST/PLIST24/PCONFIG.SRC	ship-list	26d6998c99997cdfc7909f3d460c07f7	4873	-	83	0
+/tmp/opencode/pconfig-study/dosf/!SHIPLST/plist32/PCONFIG.SRC	ship-list	e9eb78ed7a3d1a58a2c85409801f9d8f	10479	Pleiades 9	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/HOST/HST_base_files/pconfig.src	other	dfa3c3402d3e6c333f4585a7411cbabf	10479	Pleiades 6	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/NS1.PS/PCONFIG.SRC	other	068426bf63109c5e4dabb446a27df22b	10505	North Star 1	212	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/PH4.PS/PCONFIG.SRC	other	c27abe11e93eabc2156a2210629bd967	9672	Phoenix 4	205	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/PH5.PS/PCONFIG.SRC	other	257e7ee7e75adb1a0935053a0c3a439d	9672	Phoenix 5	205	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/PL10.PS/PCONFIG.SRC	other	44175dd31362b0258d2e95df13f95771	10480	Pleiades 10	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/PL11.PS/PCONFIG.SRC	other	dadff616ae88fb01aef79c96c6af2900	10480	Pleiades 11	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/PL9.PS/PCONFIG.SRC	other	e9eb78ed7a3d1a58a2c85409801f9d8f	10479	Pleiades 9	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/SIMS/AFSIM/PCONFIG.SRC	other	51d576ba8b23111bf74f789c5561962f	11136	Pleiades 7	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/SIMS/CSIM/DATA32/PCONFIG.SRC	other	b56a5580f1b65da499039e03562d6a3a	7191	PHOST Game	180	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/SIMS/avcr/PCONFIG.SRC	other	51d576ba8b23111bf74f789c5561962f	11136	Pleiades 7	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/TITAN5.PS/PCONFIG.SRC	other	a446ddf92c448e56d95198dde45dd0d7	9482	Titan 5	196	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/_HST_base.DAT/pconfig.src	other	dfa3c3402d3e6c333f4585a7411cbabf	10479	Pleiades 6	211	0
+/tmp/opencode/pconfig-study/dosf/ARCHIV/PLANETS.wrk/_PLAYER.DAT/PCONFIG.SRC	other	f622e3006c7525211c466e726b9e3fc5	16231	GLIST1.01	282	55
+/tmp/opencode/pconfig-study/dosf/PHOST025/MH-001/PCONFIG.SRC	other	322a51966b433511dbf5036983e7b022	9954	PHost tries to be HOST	182	0
+/tmp/opencode/pconfig-study/dosf/PHOST025/PCONFIG.SRC	other	322a51966b433511dbf5036983e7b022	9954	PHost tries to be HOST	182	0
+/tmp/opencode/pconfig-study/dosf/Ph3/PCONFIG.SRC	other	40be04860ba344e0e9944e570c771158	13488	PHOST Game	240	53
+/tmp/opencode/pconfig-study/dosf/Ph3/PCONFIG2.SRC	other	104909dbd304a15034aa2308aa70e24a	16628	PHOST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf/Ph3/PCONFIG3.SRC	other	f06c19daf4ae134a956d658ac31a2c13	13410	PLIST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf/Ph3/PCONFIG4.SRC	other	1f3ebcf83198a82fd1b715fceab9e848	12997	HOST-Compatible Game	240	53
+/tmp/opencode/pconfig-study/dosf/Ph3/PCONFIG5.SRC	other	b1cf566c46984e086b7ed39e6ac0e3c2	13862	PHOST Game (PBPs)	240	53
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/B_SIM/PCONFIG.SRC	distribution	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G-BACKUP/PCONFIG.SRC	distribution	e9eb78ed7a3d1a58a2c85409801f9d8f	10479	Pleiades 9	211	0
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G1-VPA/PCONFIG.SRC	distribution	322a51966b433511dbf5036983e7b022	9954	PHost tries to be HOST	182	0
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G1/PCONFIG.SRC	distribution	b7812fb53239e21fa40253d956f23343	17131	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G2-VPA/PCONFIG.SRC	distribution	322a51966b433511dbf5036983e7b022	9954	PHost tries to be HOST	182	0
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G4-VPA/PCONFIG.SRC	distribution	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G5-VPA/PCONFIG.SRC	distribution	e9eb78ed7a3d1a58a2c85409801f9d8f	10479	Pleiades 9	211	0
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G8-VPA/PCONFIG.SRC	distribution	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf/Ph41hw32/G8-VPA/settings/pconfig.src	distribution	f222179725b5d83e14a233449a6b56bd	17115	PLIST 3.2	306	56
+/tmp/opencode/pconfig-study/dosf/Phost/GAME0/PCONFIG.SRC	distribution	775a230ccede0abdd81e45ac97c5800a	9499	VPL, UMUTS GAME0 - FIRST WAR !	181	0
+/tmp/opencode/pconfig-study/dosf/Phost/PCONFIG.SRC	distribution	775a230ccede0abdd81e45ac97c5800a	9499	VPL, UMUTS GAME0 - FIRST WAR !	181	0
+/tmp/opencode/pconfig-study/dosf/Phost/config/PCONFIG.SRC	distribution	a8f973f0db1a36aa69ce53581e151730	9485	Scramble scramble...	181	0
+/tmp/opencode/pconfig-study/dosf/Phost/config/PCONFIG4.SRC	distribution	3848361b3c1f0270cec0adb21ce4163e	7102	HOST-Compatible Game	181	0
+/tmp/opencode/pconfig-study/dosf/VPA351E/PCONFIG.SRC	other	775a230ccede0abdd81e45ac97c5800a	9499	VPL, UMUTS GAME0 - FIRST WAR !	181	0
+/tmp/opencode/pconfig-study/dosf/VPA351E/PL.N/PCONFIG.SRC	other	775a230ccede0abdd81e45ac97c5800a	9499	VPL, UMUTS GAME0 - FIRST WAR !	181	0
+/tmp/opencode/pconfig-study/dosf/need2see/!VGAP.DST/SHIPLIST/GLIST/PCONFIG.SRC	ship-list	8598dc4b78a0dac6fb358314545c0784	16079	GLIST1.01	282	55
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/HOST/HST_base_files/pconfig.src	other	dfa3c3402d3e6c333f4585a7411cbabf	10479	Pleiades 6	211	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/NS1.PS/PCONFIG.SRC	other	068426bf63109c5e4dabb446a27df22b	10505	North Star 1	212	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/PH4.PS/PCONFIG.SRC	other	c27abe11e93eabc2156a2210629bd967	9672	Phoenix 4	205	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/PH5.PS/PCONFIG.SRC	other	257e7ee7e75adb1a0935053a0c3a439d	9672	Phoenix 5	205	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/PL10.PS/PCONFIG.SRC	other	44175dd31362b0258d2e95df13f95771	10480	Pleiades 10	211	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/PL11.PS/PCONFIG.SRC	other	dadff616ae88fb01aef79c96c6af2900	10480	Pleiades 11	211	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/PL9.PS/PCONFIG.SRC	other	e9eb78ed7a3d1a58a2c85409801f9d8f	10479	Pleiades 9	211	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/SIMS/AFSIM/PCONFIG.SRC	other	51d576ba8b23111bf74f789c5561962f	11136	Pleiades 7	211	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/SIMS/CSIM/DATA32/PCONFIG.SRC	other	b56a5580f1b65da499039e03562d6a3a	7191	PHOST Game	180	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/SIMS/avcr/PCONFIG.SRC	other	51d576ba8b23111bf74f789c5561962f	11136	Pleiades 7	211	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/TITAN5.PS/PCONFIG.SRC	other	a446ddf92c448e56d95198dde45dd0d7	9482	Titan 5	196	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/_HST_base.DAT/pconfig.src	other	dfa3c3402d3e6c333f4585a7411cbabf	10479	Pleiades 6	211	0
+/tmp/opencode/pconfig-study/dosf/need2see/PLANETS.wrk/_PLAYER.DAT/PCONFIG.SRC	other	f622e3006c7525211c466e726b9e3fc5	16231	GLIST1.01	282	55
+/tmp/opencode/pconfig-study/dosf/need2see/Ph41hw32/G1-VPA/PCONFIG.SRC	distribution	322a51966b433511dbf5036983e7b022	9954	PHost tries to be HOST	182	0
+/tmp/opencode/pconfig-study/dosf/need2see/Ph41hw32/G1/PCONFIG.SRC	distribution	84a2669e3bd5fb81c67d06e665d1c875	9953	PHost tries to be HOST	182	0
+/tmp/opencode/pconfig-study/dosf/phost34h/PCONFIG.SRC	distribution	40be04860ba344e0e9944e570c771158	13488	PHOST Game	240	53
+/tmp/opencode/pconfig-study/dosf/phost34h/PCONFIG2.SRC	distribution	104909dbd304a15034aa2308aa70e24a	16628	PHOST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf/phost34h/PCONFIG3.SRC	distribution	f06c19daf4ae134a956d658ac31a2c13	13410	PLIST Alternative Combat Game	240	53
+/tmp/opencode/pconfig-study/dosf/phost34h/PCONFIG4.SRC	distribution	1f3ebcf83198a82fd1b715fceab9e848	12997	HOST-Compatible Game	240	53
+/tmp/opencode/pconfig-study/dosf/phost34h/PCONFIG5.SRC	distribution	b1cf566c46984e086b7ed39e6ac0e3c2	13862	PHOST Game (PBPs)	240	53

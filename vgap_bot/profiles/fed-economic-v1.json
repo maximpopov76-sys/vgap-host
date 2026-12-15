@@ -1,0 +1,52 @@
+{
+  "id": "fed-economic-v1",
+  "version": 1,
+  "race": 1,
+  "archetype": "economic",
+  "description": "Federation: tax-driven economy, Super Refit conveyor, strong tech.",
+  "phases": {
+    "early": {
+      "turns": [1, 20],
+      "objectives": {"expand": 6, "economy": 6, "fleet": 3, "defend": 3, "tech": 4, "diplomacy": 2},
+      "economy": {
+        "tax_policy": "growth",
+        "build_priority": ["colony_freighter", "supply_freighter", "factories"],
+        "colonize": "best_utility"
+      },
+      "fleet": {"roles": {"colony_freighter": 5, "supply_freighter": 2, "warship_small": 1}, "doctrine": "defend"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "bases >= 2 or turn >= 20"
+    },
+    "mid": {
+      "turns": [21, 60],
+      "objectives": {"expand": 4, "economy": 5, "fleet": 6, "defend": 4, "tech": 6, "deny": 2},
+      "economy": {
+        "tax_policy": "balanced",
+        "build_priority": ["base", "factories", "warship"]
+      },
+      "fleet": {"roles": {"cruiser": 2, "escort": 2}, "doctrine": "raid"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "enemy_fleet_ratio > 1.5 or tech_avg >= 6"
+    },
+    "late": {
+      "objectives": {"fleet": 8, "defend": 5, "tech": 6, "deny": 3, "score": 6},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "base", "tech"]},
+      "fleet": {"roles": {"capital": 2, "carrier": 1}, "doctrine": "siege"},
+      "diplomacy": {"stance": "hostile"}
+    }
+  },
+  "counters": [
+    {
+      "when": "neighbor_race in [3, 4]",
+      "then": {"tech_bias": "weapons", "fleet": {"roles": {"escort": 2}, "doctrine": "hunt"}}
+    },
+    {
+      "when": "neighbor_race in [7]",
+      "then": {"fleet": {"roles": {"sweeper": 2, "minelayer": 1}, "doctrine": "sweep"}}
+    },
+    {
+      "when": "neighbor_race in [9]",
+      "then": {"tech_bias": "weapons", "fleet": {"roles": {"sweeper": 2}, "doctrine": "sweep"}}
+    }
+  ]
+}

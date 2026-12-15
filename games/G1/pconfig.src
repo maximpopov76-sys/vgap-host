@@ -1,0 +1,136 @@
+##
+##  Ship list configuration for PList 2
+##
+##  This file contains the parameters which are fixed for this ship
+##  list, and are usually never changed. The game configuration is in a
+##  separate file, pconfig.src.
+##
+##  Detailed informations about PList and recommended settings read at
+##  http://www.geocities.com/the_vagabund/PList2/plist2.html
+##  http://www.geocities.com/the_vagabund/PList2/pconfig.html
+##
+##  Shortcut: PList offers more powerful ships to all races, carrying
+##  up to 20 main weapons (Death Star Carrier). Taking into
+##  consideration race advantages, race-typical tactics and true
+##  battlepower the PList shiplist is very balanced.
+##
+##  This file should work with PList 2.3 and PList 2.4.
+##
+##  PList2 is a non-beginner shiplist.
+##         -- Degi
+##  ...but some beginners find it quite natural to play.
+##         -- Stefan
+##
+##  Instructions: copy this file into your game directory, and
+##  rename it to "shiplist.txt".
+##
+
+% PHOST
+  AllowEngineShieldBonus          = Yes
+  AllowESBonusAgainstPlanets      = Yes
+  EngineShieldBonusRate           = 20
+
+  AllowAlternativeCombat          = Yes
+
+## Beams
+  BeamFiringRange                 = 25000
+  BeamHitShipCharge               = 600
+  BeamHitFighterRange             = 100000
+  BeamHitFighterCharge            = 460
+  BeamHitOdds                     = 70
+  BeamHitBonus                    = 12
+  BeamRechargeRate                = 4
+  BeamRechargeBonus               = 4
+  FireOnAttackFighters            = Yes
+
+## Fighters
+  ExtraFighterBays                = 3,0,0,0,0,0,0,0,0,0,0
+  BayLaunchInterval               = 2
+  BayRechargeRate                 = 40
+  BayRechargeBonus                = 1
+  FighterBeamExplosive            = 9
+  FighterBeamKill                 = 9
+  FighterFiringRange              = 3000
+  FighterKillOdds                 = 10
+  FighterMovementSpeed            = 300
+  MaxFightersLaunched             = 30
+  StrikesPerFighter               = 5
+
+## Torpedoes
+  TorpFiringRange                 = 30000
+  TorpHitOdds                     = 50
+  TorpHitBonus                    = 13
+  TubeRechargeRate                = 30
+  TubeRechargeBonus               = 7
+  PlanetsHaveTubes                = No
+  PlanetaryTorpsPerTube           = 0
+
+## Miscellaneous
+  CrewKillScaling                 = 30
+  HullDamageScaling               = 20
+  ShieldDamageScaling             = 40
+  ShieldKillScaling               = 0
+  ShipMovementSpeed               = 100
+  StandoffDistance                = 10000
+
+## Towing configuration. In case alternative towing is used with this
+## ship list, parameters are as follows:
+
+  TowStrengthEngineScale          = 1
+  TowStrengthDistanceScale        = 9
+
+## Experience. This configures four experience levels. To enable this,
+## say "NumExperienceLevels = 4" in pconfig.src.
+
+  EPTrainingScale                 = 55,48,55,55,80,52,55,48,71,67,67
+
+  EPRecrewScaling           = 30
+  EPShipAging               = 15
+  EPPlanetAging             = 25
+  EPShipMovement100LY       = 40
+  EPShipHyperjump           = 30
+  EPShipChunnel             = 30
+  EPCombatKillScaling       = 800
+  EPCombatDamageScaling     = 200
+  EPShipAlchemy100KT        = 5
+
+  EModBayRechargeRate             = 4,8,5,0
+  EModBayRechargeBonus            = 0,0,0,0
+  EModBeamRechargeRate            = 0,1,1,2
+  EModBeamRechargeBonus           = 0,0,1,1
+  EModTubeRechargeRate            = 1,2,3,5
+  EModBeamHitFighterCharge        = 0,0,0,0
+  EModTorpHitOdds                 = 1,2,3,5
+  EModBeamHitOdds                 = 4,4,5,8
+  EModBeamHitBonus                = 2,2,3,5
+  EModStrikesPerFighter           = 0,0,0,1
+  EModFighterBeamExplosive        = 0,0,0,0
+  EModFighterBeamKill             = 0,0,0,0
+  EModFighterMovementSpeed        = 0,0,0,0
+  EModMaxFightersLaunched         = 2,4,4,4
+  EModTorpHitBonus                = 1,2,3,4
+  EModTubeRechargeBonus           = 1,1,2,3
+  EModExtraFighterBays            = 0,0,1,1
+  EModEngineShieldBonusRate       = 2,4,6,8
+  EModShieldDamageScaling         = 0
+  EModShieldKillScaling           = 0
+  EModHullDamageScaling           = 0
+  EModCrewKillScaling             = -3,-6,-9,-12
+  EModPlanetaryTorpsPerTube       = 0,0,0,0
+
+
+% PHOST
+## PlanetsCentral: Some options are conventionally, but not technically,
+## ship-list specific.
+
+DamageLevelForChunnelFail = 11
+DamageLevelForCloakFail   = 21
+FighterSweepRange         = 0,0,0,0,0,0,0,0,0,0,80
+FighterSweepRate          = 0,0,0,0,0,0,0,0,0,0,15
+FreeFighters              = 0,0,1,1,1,1,1,15,0,0,0
+MaximumMinefieldRadius    = 200
+RamScoopFuelPerLY         = 1
+RGANeedsBeams             = Yes
+RobFailureOdds            = 5
+ShipCloneCostRate         = 300,300,200,200,2000,200,1000,200,200,300,200
+TowedShipsBreakFree       = Yes

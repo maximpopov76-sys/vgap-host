@@ -1,0 +1,32 @@
+{
+  "case": "a6_domains",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "settings": {
+    "universe_type_index": 7,
+    "universe_type_value_in_MAP": 64,
+    "type_name": "Domains",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": {
+      "status": "observed trailer; field names/order inferred from author docs; not independently varied",
+      "trailer_words_u16_le": [25,100,350,450,1],
+      "documented_defaults": {"exclude_case_planets_into_domains":true,"planets_per_domain":25,"domain_size_radius_ly":100,"minimal_distance_ly":350,"maximal_distance_ly":450}
+    }
+  },
+  "artifacts": {"map":"a6.map","screenshot":null,"xyplan_dat":null,"homes_lst":null,"bmp":null},
+  "map_header_words": [64,800,11,53,185,387,425,23,38,105,126,358,235,496,0,1],
+  "map_size": 2042,
+  "header_len": 32,
+  "trailer_len": 10,
+  "trailer_words_u16_le": [25,100,350,450,1],
+  "trailer_raw_hex": "19 00 64 00 5e 01 c2 01 01 00",
+  "homes_1based": [54,186,388,426,24,39,106,127,359,236,497],
+  "geometry": {"n":500,"sumX":993629,"sumY":1005161,"minX":1005,"maxX":2993,"minY":1001,"maxY":2973,"cx":1987.3,"cy":2010.3,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI Advanced options + flags check","independent field-name/order verification"]
+}

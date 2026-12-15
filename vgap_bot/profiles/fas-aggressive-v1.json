@@ -1,0 +1,49 @@
+{
+  "id": "fas-aggressive-v1",
+  "version": 1,
+  "race": 4,
+  "archetype": "aggressive",
+  "description": "Fascist Empire: pillage, Glory Device against bases, fast capture.",
+  "phases": {
+    "early": {
+      "turns": [1, 20],
+      "objectives": {"expand": 5, "fleet": 7, "deny": 4, "capture": 4, "defend": 2},
+      "economy": {
+        "tax_policy": "growth",
+        "build_priority": ["warship", "factories", "colony_freighter"],
+        "colonize": "nearest"
+      },
+      "fleet": {"roles": {"warship_small": 3, "transport": 2}, "doctrine": "raid"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 15 or enemy_fleet_ratio > 1.0"
+    },
+    "mid": {
+      "turns": [21, 60],
+      "objectives": {"fleet": 8, "capture": 6, "deny": 5, "defend": 3, "score": 4},
+      "economy": {"tax_policy": "balanced", "build_priority": ["warship", "base", "factories"]},
+      "fleet": {"roles": {"cruiser": 2, "capital": 1}, "doctrine": "siege"},
+      "diplomacy": {"stance": "neutral"},
+      "next_when": "turn >= 50 or enemy_fleet_ratio > 1.5"
+    },
+    "late": {
+      "objectives": {"fleet": 9, "capture": 7, "deny": 6, "defend": 3, "score": 6},
+      "economy": {"tax_policy": "max", "build_priority": ["warship", "base", "tech"]},
+      "fleet": {"roles": {"capital": 3, "carrier": 1}, "doctrine": "siege"},
+      "diplomacy": {"stance": "hostile"}
+    }
+  },
+  "counters": [
+    {
+      "when": "neighbor_race in [6]",
+      "then": {"fleet": {"roles": {"capital": 1}}}
+    },
+    {
+      "when": "neighbor_race in [11]",
+      "then": {"fleet": {"roles": {"escort": 1}, "doctrine": "hunt"}}
+    },
+    {
+      "when": "neighbor_race in [1]",
+      "then": {"fleet": {"doctrine": "raid"}}
+    }
+  ]
+}

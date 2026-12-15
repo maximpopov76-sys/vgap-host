@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "plist-1",
+  "name": "PLIST (original)",
+  "version": "1.x",
+  "author": "PLIST team (Pinnow, Voigt, Pietsch, Mueller)",
+  "era": "1995, PHost 1.x",
+  "description": "PLIST (original) 1.x (PHOST ship list, 1995, PHost 1.x). Author: PLIST team (Pinnow, Voigt, Pietsch, Mueller).",
+  "source": "PLIST",
+  "dat_set_sha256": "3bb5943eac91d178c9efa6b67ac48b8230329ed441a630f70c02d441006b9c79",
+  "status": "approx",
+  "category": "C",
+  "repair_notes": "-",
+  "warnings": [
+    "no hullfunc: custom abilities of PLIST 1.x not recoverable from DAT (design decision)",
+    "PCONFIG.SRC is for PHost 1.6",
+    "PLISTRUS.ZIP = Russian translation (CP866)"
+  ],
+  "client_hullfunc": null,
+  "combat": "alternative"
+}

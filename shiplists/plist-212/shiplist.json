@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "plist-212",
+  "name": "PLIST 2.12",
+  "version": "2.12",
+  "author": "Degi / PLIST2 team",
+  "era": "1998-11, PHost 3.x",
+  "description": "PLIST 2.12 (PHOST ship list, 1998-11, PHost 3.x). Author: Degi / PLIST2 team.",
+  "source": "PLIST212",
+  "dat_set_sha256": "720b45a1568c5fcc13f433c947907091bf072997fb95310669ad8223b6fc9de0",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "no documentation",
+    "no RACE.NM/PLANET.NM",
+    "PATH.DAT is a 0-byte helper file (harmless)",
+    "PCONFIG.SRC is PHost 3.x-era"
+  ],
+  "client_hullfunc": "hullfunc.txt",
+  "combat": "alternative"
+}

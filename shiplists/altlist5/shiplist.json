@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "altlist5",
+  "name": "Team-Shiplist",
+  "version": "1.0",
+  "author": "L. Schoonhoven",
+  "era": "1994-10/11, HOST 3.1",
+  "description": "Team-Shiplist 1.0 (HOST ship list, 1994-10/11, HOST 3.1). Author: L. Schoonhoven.",
+  "source": "ALTLIST5",
+  "dat_set_sha256": "1899a695b6fc3506be437d2345c6fdbb6b0584cdca823765defcef915da88f32",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "HOST-only",
+    "includes XYPLAN.DAT"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

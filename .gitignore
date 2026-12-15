@@ -1,0 +1,52 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Frontend
+web/frontend/node_modules/
+web/frontend/dist/
+
+# Games created through the web panel
+# Keep a clean G1 fixture for tests; ignore runtime state books and other games.
+games/*
+!games/G1/
+!games/G2/
+games/G1/.mp_player-*
+games/G2/*
+!games/G2/player2.rst
+clients/
+
+# Local workspace settings and backups
+/config/
+*.BAK*
+
+# Proprietary VPA / VGA Planets files (Constitution art. 2)
+VPA/PLANETS.EXE
+VPA/PLANETS.EXE.shareware-original
+VPA/RESOURCE.PLN
+VPA/REG.KEY
+VPA/VPH35.DLL
+
+# Local artifacts
+*.log.gz
+bot-logs/
+
+# Ship-list fixtures used by tests (keep small library in repo)
+
+# Local tooling/state and large runtime artifacts (release prep)
+.pytest_cache/
+.ruff_cache/
+.opencode/
+backups/
+*.log
+arena/matches/
+arena/series/
+arena/analysis/panels/*/matches/
+arena/analysis/panels/*/series/
+
+# Local proprietary/licence files and VPA runtime (never publish)
+KEYS/
+VPA/
+VPAHELP.INI
+VPAHELP.BAK

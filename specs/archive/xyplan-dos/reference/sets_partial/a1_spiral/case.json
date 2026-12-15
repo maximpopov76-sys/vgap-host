@@ -1,0 +1,36 @@
+{
+  "case": "a1_spiral",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "settings": {
+    "universe_type_index": 2,
+    "universe_type_value_in_MAP": 2,
+    "type_name": "Spiral",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "w14_meaning": "candidate Adjust checksum; not independently verified",
+    "w15_meaning": "candidate Mix up the numbers; not independently verified",
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": "not_applicable_type"
+  },
+  "artifacts": {
+    "map": "a1.map",
+    "screenshot": null,
+    "xyplan_dat": null,
+    "homes_lst": null,
+    "bmp": null
+  },
+  "map_header_words": [2,800,11,422,97,216,228,56,101,470,161,407,187,444,0,1],
+  "map_size": 2032,
+  "header_len": 32,
+  "trailer_len": 0,
+  "trailer_words_u16_le": [],
+  "trailer_raw_hex": "",
+  "homes_1based": [423,98,217,229,57,102,471,162,408,188,445],
+  "geometry": {"n":500,"sumX":994193,"sumY":1012546,"minX":1061,"maxX":2904,"minY":1064,"maxY":2966,"cx":1988.4,"cy":2025.1,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI flags check"]
+}

@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "kind": "regression-baseline",
+  "name": "s6004-r9-t43-50",
+  "note": "Captures the behaviour of one bot build for regression; it is not a reference for correct play.",
+  "totals": {
+    "commands": 2129,
+    "decisions": 1188
+  },
+  "turns": [
+    {
+      "commands": 253,
+      "commands_sha256": "703358897d8e987efe508d0b115f75bd46be56c0b3d2ce0531f258d34e1b9181",
+      "decisions": 133,
+      "decisions_sha256": "c6e9437a3e0167b660dbb1fb49eef3b1ad6f240af16f7de6e31cdc0e6644bdab",
+      "race": 9,
+      "turn": 43
+    },
+    {
+      "commands": 258,
+      "commands_sha256": "91f0e2b753b9f85b859ee45b443aa3a0cf137f28ddc59fcf4cf798a39e3c39c7",
+      "decisions": 137,
+      "decisions_sha256": "4d58a8d8a6ee41e727bffd437fbe9f5a21e3a0a1050b9a2b4d2878d08e4f9e04",
+      "race": 9,
+      "turn": 44
+    },
+    {
+      "commands": 261,
+      "commands_sha256": "d8faf1232b7f02de7d614e4b545a23184ea7b52acf100d804f7bb178d80cd202",
+      "decisions": 140,
+      "decisions_sha256": "215efa059a6e36c7a67b916937194cca0caef51f43dc429dadc1a500df398357",
+      "race": 9,
+      "turn": 45
+    },
+    {
+      "commands": 271,
+      "commands_sha256": "d13062eac2ad907394c064efb3f3578c57a0f38b8ad369c8347040bed2042ad4",
+      "decisions": 150,
+      "decisions_sha256": "5b0c58cf21351f11ebcc6fc0e2611b9d0ccbc8603481641667cbb89e759d74c8",
+      "race": 9,
+      "turn": 46
+    },
+    {
+      "commands": 272,
+      "commands_sha256": "f105cf388cf4d54109192b6c4bab969f76a4a54c60753410323afcd36ab7f21c",
+      "decisions": 156,
+      "decisions_sha256": "045b373b0540c627c345eec8e6c55207dc929c62a7269f7b4a6c43ad3dcda332",
+      "race": 9,
+      "turn": 47
+    },
+    {
+      "commands": 268,
+      "commands_sha256": "28f1447fcb1f0f4f50d3478a381309df26385d5c3892a7b9ea1c21eec13182ab",
+      "decisions": 152,
+      "decisions_sha256": "83053b1627475b53a4b1c4f3b9efa620eb790a32e0197a82d65c18f16838291e",
+      "race": 9,
+      "turn": 48
+    },
+    {
+      "commands": 268,
+      "commands_sha256": "b289a09fd1f19853e2822ae3b4229c57faa1ee5d204cce5e634c4b506b68d8b3",
+      "decisions": 155,
+      "decisions_sha256": "b324a7b83db4cb96651e048a88d21192b95be7d19de90951f80998afeabeacc0",
+      "race": 9,
+      "turn": 49
+    },
+    {
+      "commands": 278,
+      "commands_sha256": "2825f4e3f2806eef349451554b52e761449c3004867c704a370e6a34ee271854",
+      "decisions": 165,
+      "decisions_sha256": "2968a6c978d21645c2dd644bf82d1a671739d650d366c853c328c2c1db17a4f7",
+      "race": 9,
+      "turn": 50
+    }
+  ]
+}

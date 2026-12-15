@@ -1,0 +1,32 @@
+{
+  "case": "a2_circle",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "settings": {
+    "universe_type_index": 3,
+    "universe_type_value_in_MAP": 4,
+    "type_name": "Circle",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": {
+      "status": "observed trailer; field names/order inferred from author docs; not independently varied",
+      "trailer_words_u16_le": [750,850,250],
+      "documented_defaults": {"minimum_circle_radius_ly":750,"maximum_circle_radius_ly":850,"planets_quantity_in_circle":250}
+    }
+  },
+  "artifacts": {"map":"a2.map","screenshot":null,"xyplan_dat":null,"homes_lst":null,"bmp":null},
+  "map_header_words": [4,800,11,153,397,342,108,479,5,297,39,392,150,406,0,1],
+  "map_size": 2038,
+  "header_len": 32,
+  "trailer_len": 6,
+  "trailer_words_u16_le": [750,850,250],
+  "trailer_raw_hex": "ee 02 52 03 fa 00",
+  "homes_1based": [154,398,343,109,480,6,298,40,393,151,407],
+  "geometry": {"n":500,"sumX":1006706,"sumY":999766,"minX":1001,"maxX":2993,"minY":1001,"maxY":2977,"cx":2013.4,"cy":1999.5,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI Advanced options + flags check","independent field-name/order verification"]
+}

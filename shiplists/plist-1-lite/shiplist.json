@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "plist-1-lite",
+  "name": "PLIST (original) Lite",
+  "version": "1.x Lite",
+  "author": "PLIST team",
+  "era": "1995, PHost 1.x",
+  "description": "PLIST (original) Lite 1.x Lite (PHOST ship list, 1995, PHost 1.x). Author: PLIST team.",
+  "source": "PLIST/LIGHT~",
+  "dat_set_sha256": "cbd7e2b6c2e90adb81509eac569e1297fcc76a01fddd67b1cb53fcf1464d3c4a",
+  "status": "approx",
+  "category": "C",
+  "repair_notes": "-",
+  "warnings": [
+    "no hullfunc (same as plist-1)",
+    "no PCONFIG.SRC in LIGHT",
+    "LIGHT~ is an incomplete extraction: adds ENGINESL.TXT/HULLSL.TXT/TORPSL.TXT"
+  ],
+  "client_hullfunc": null,
+  "combat": "alternative"
+}

@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "plist-32-work",
+  "name": "PLIST 3.2 (working dir plist32)",
+  "version": "3.2 (edited)",
+  "author": "PLIST team / Vagabund-Team, locally edited",
+  "era": "2009, PHost 4",
+  "description": "PLIST 3.2 (working dir plist32) 3.2 (edited) (PHOST ship list, 2009, PHost 4). Author: PLIST team / Vagabund-Team, locally edited.",
+  "source": "plist32",
+  "dat_set_sha256": "284787f03e4147945c6dcfbaa662da2ca029ef85d4bf465d46b4da40ed07c842",
+  "status": "ok",
+  "category": "A",
+  "repair_notes": "-",
+  "warnings": [
+    "HULLSPEC.DAT/ENGSPEC.DAT differ from every official PLIST archive (manual edits): provenance risk",
+    "BEAMSPEC/TORPSPEC/TRUEHULL equal pl32_std",
+    "has MAP.INI/MISSION.INI (VPA client files)"
+  ],
+  "client_hullfunc": "shiplist.txt",
+  "combat": "alternative"
+}

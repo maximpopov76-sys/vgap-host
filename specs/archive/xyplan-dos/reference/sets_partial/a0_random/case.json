@@ -1,0 +1,36 @@
+{
+  "case": "a0_random",
+  "program": "XYPlan 1.13 (DOS)",
+  "status": "partial_generated_map_only",
+  "settings": {
+    "universe_type_index": 1,
+    "universe_type_value_in_MAP": 1,
+    "type_name": "Random",
+    "ring_size_ly": 800,
+    "players": 11,
+    "adjust_checksum": "not_independently_verified",
+    "mix_up_the_numbers": "not_independently_verified",
+    "w14": 0,
+    "w15": 1,
+    "w14_meaning": "candidate Adjust checksum; not independently verified",
+    "w15_meaning": "candidate Mix up the numbers; not independently verified",
+    "viewer_flags": "not_captured_per_case",
+    "advanced_options": "not_applicable_type"
+  },
+  "artifacts": {
+    "map": "a0.map",
+    "screenshot": null,
+    "xyplan_dat": null,
+    "homes_lst": null,
+    "bmp": null
+  },
+  "map_header_words": [1,800,11,193,326,399,441,312,263,260,367,240,343,229,0,1],
+  "map_size": 2032,
+  "header_len": 32,
+  "trailer_len": 0,
+  "trailer_words_u16_le": [],
+  "trailer_raw_hex": "",
+  "homes_1based": [194,327,400,442,313,264,261,368,241,344,230],
+  "geometry": {"n":500,"sumX":984580,"sumY":991416,"minX":1005,"maxX":2993,"minY":1001,"maxY":2993,"cx":1969.2,"cy":1982.8,"coordinates_in_0_3000":true},
+  "missing": ["screenshot matching this generated map","XYPLAN.DAT exported by XYPlan for this case","HOMES.LST exported by XYPlan for this case","BMP exported by XYPlan for this case","explicit GUI flags check"]
+}

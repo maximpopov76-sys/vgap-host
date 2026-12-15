@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "tlist-original",
+  "name": "TIM original ship list",
+  "version": "original (1992-93)",
+  "author": "Tim Wisseman",
+  "era": "1992-93, HOST",
+  "description": "TIM original ship list original (1992-93) (HOST ship list, 1992-93, HOST). Author: Tim Wisseman.",
+  "source": "T-LIST/TList.zip::.",
+  "dat_set_sha256": "06e3c9829207190ae255221c0778ca20962024610755fb7106554c71cf8c911a",
+  "status": "repaired",
+  "category": "B",
+  "repair_notes": "TRUEHULL.DAT 940 -> 440: keep first 440 bytes; validated, and sha256(first440)=63cf7f5c... equals TRUEHULL.DAT from TList 1.1",
+  "warnings": [
+    "TRUEHULL.DAT 940 bytes (tail = disk-sector garbage)",
+    "no documentation in the archive"
+  ],
+  "client_hullfunc": null,
+  "combat": "standard"
+}

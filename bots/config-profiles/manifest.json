@@ -1,0 +1,181 @@
+{
+  "generated": "2026-12-12",
+  "phost_version": "4.1h",
+  "generator": "bots/tools/compare_pconfig.py",
+  "full_max": {
+    "profile": "full-max.pconfig.src",
+    "source_md5": "5facf189a47a7090baaba82c4370b0e0",
+    "phost_options": 320,
+    "pcontrol_stages": 61,
+    "documented_options": 335,
+    "obsolete_commented": 15,
+    "note": "All PHost 4.1h documented options with documented defaults; obsolete options commented out; AllowIncompatibleConfiguration=Yes."
+  },
+  "profiles": [
+    {
+      "profile": "glist-1.01.pconfig.src",
+      "shiplist": "GLIST 1.01",
+      "source": "shiplists/glist/PCONFIG.SRC",
+      "source_md5": "8598dc4b78a0dac6fb358314545c0784",
+      "source_bytes": 16079,
+      "gamename": "GLIST1.01",
+      "phost_options": 282,
+      "pcontrol_stages": 55,
+      "note": "Project runtime copy of the GLIST ship list."
+    },
+    {
+      "profile": "glist-1.01-all.pconfig.src",
+      "shiplist": "GLIST 1.01 (glist-all)",
+      "source": "/home/max/DOS_F/ARCHIV/BASES/glist-all.rar::PCONFIG.SRC",
+      "source_md5": "f622e3006c7525211c466e726b9e3fc5",
+      "source_bytes": 16231,
+      "gamename": "GLIST1.01",
+      "phost_options": 282,
+      "pcontrol_stages": 55,
+      "note": "Same GameName, different values from the project copy."
+    },
+    {
+      "profile": "glist-1.01-9.pconfig.src",
+      "shiplist": "GLIST 1.01 (glist_9)",
+      "source": "/home/max/DOS_F/ARCHIV/BASES/glist_9.rar::glist_9/PCONFIG.SRC",
+      "source_md5": "f67afb4ac14f7d0db4aec25677e68bea",
+      "source_bytes": 17169,
+      "gamename": "GLIST1.01",
+      "phost_options": 282,
+      "pcontrol_stages": 55,
+      "note": "Same GameName, different values again."
+    },
+    {
+      "profile": "glist-3.1.pconfig.src",
+      "shiplist": "GLIST 3.1",
+      "source": "/home/max/DOS_F/GM.UTL/SCENARIO/4multiscore.rar::4multiscore/GameData/PCONFIG.SRC",
+      "source_md5": "3329f7d81349b35b44691cc0b4a381e9",
+      "source_bytes": 20699,
+      "gamename": "GLIST 3.1",
+      "phost_options": 303,
+      "pcontrol_stages": 56,
+      "note": "From a 4multiscore game data directory."
+    },
+    {
+      "profile": "plist-1.pconfig.src",
+      "shiplist": "PLIST (old, no GameName)",
+      "source": "shiplists/plist-1/PCONFIG.SRC",
+      "source_md5": "611be0d7a15006c045f6bd73fc8fd5e1",
+      "source_bytes": 6116,
+      "gamename": "",
+      "phost_options": 140,
+      "pcontrol_stages": 0,
+      "note": "Oldest PLIST config; uses RaceTaxRate and ColonialFighterSweep*."
+    },
+    {
+      "profile": "plist-2.12.pconfig.src",
+      "shiplist": "PLIST 2.12 Alternative Combat",
+      "source": "shiplists/plist-212/PCONFIG.SRC",
+      "source_md5": "f9c3a2ee7d2cf30861f0ab89e5fbd82d",
+      "source_bytes": 11573,
+      "gamename": "PLIST 2.12 Alternative Combat Game",
+      "phost_options": 220,
+      "pcontrol_stages": 50,
+      "note": ""
+    },
+    {
+      "profile": "plist-2.2.pconfig.src",
+      "shiplist": "PLIST 2.2 Alternative Combat",
+      "source": "shiplists/plist-22/PCONFIG.SRC",
+      "source_md5": "c9bcdc1b8e89457ea209ef42cf0a583a",
+      "source_bytes": 12619,
+      "gamename": "PLIST 2.2 Alternative Combat Game",
+      "phost_options": 220,
+      "pcontrol_stages": 50,
+      "note": ""
+    },
+    {
+      "profile": "plist-2.2-lite.pconfig.src",
+      "shiplist": "PLIST 2.2 Alternative Combat (Lite)",
+      "source": "shiplists/plist-22-lite/PCONFIG.SRC",
+      "source_md5": "f885095af4320b5ff9f56c17e480f892",
+      "source_bytes": 11463,
+      "gamename": "PLIST 2.2 Alternative Combat Game",
+      "phost_options": 220,
+      "pcontrol_stages": 50,
+      "note": ""
+    },
+    {
+      "profile": "plist-2.2-lstar.pconfig.src",
+      "shiplist": "PLIST 2.2 Alternative Combat (lstar-4)",
+      "source": "/home/max/DOS_F/ARCHIV/BASES/lstar-4.rar::lstar-4/PCONFIG.SRC",
+      "source_md5": "2cac5ba436b7e2e35c8cb34684710aa2",
+      "source_bytes": 11888,
+      "gamename": "PLIST 2.2 Alternative Combat Game",
+      "phost_options": 220,
+      "pcontrol_stages": 50,
+      "note": "Variant of PLIST 2.2 with a different md5."
+    },
+    {
+      "profile": "plist-2.4-min.pconfig.src",
+      "shiplist": "PLIST 2.3/2.4 minimal fragment",
+      "source": "shiplists/plist-24/PCONFIG.SRC",
+      "source_md5": "26d6998c99997cdfc7909f3d460c07f7",
+      "source_bytes": 4873,
+      "gamename": "",
+      "phost_options": 83,
+      "pcontrol_stages": 0,
+      "note": "The config currently used by game G1; only 83 options, everything else is PHost default."
+    },
+    {
+      "profile": "plist-2.4.pconfig.src",
+      "shiplist": "PLIST 2.4 (BANDE)",
+      "source": "/home/max/DOS_F/CLIENTS/VPA/vpa_sup/BANDE.zip::pconfig.src",
+      "source_md5": "e89fbde72e5114bd09c4a4f63e14ead5",
+      "source_bytes": 16188,
+      "gamename": "PLIST2.4",
+      "phost_options": 281,
+      "pcontrol_stages": 55,
+      "note": "Full PLIST 2.4 reference config."
+    },
+    {
+      "profile": "plist-3.0.pconfig.src",
+      "shiplist": "PLIST 3.0",
+      "source": "/home/max/DOS_F/CLIENTS/PDV/pdv455fp.rar::VP/PHOST4/PCONFIG.SRC",
+      "source_md5": "c0914427d36e3905de5842f699d0c1e8",
+      "source_bytes": 16082,
+      "gamename": "PLIST 3.0",
+      "phost_options": 291,
+      "pcontrol_stages": 56,
+      "note": ""
+    },
+    {
+      "profile": "plist-3.1.pconfig.src",
+      "shiplist": "PLIST 3.1",
+      "source": "/home/max/DOS_F/!SHIPLST/PLIST/v3/plist31.zip::settings/pconfig.src",
+      "source_md5": "41bd1fd4d273b68645b64858320b120f",
+      "source_bytes": 16983,
+      "gamename": "PLIST 3.1",
+      "phost_options": 303,
+      "pcontrol_stages": 56,
+      "note": ""
+    },
+    {
+      "profile": "plist-3.2.pconfig.src",
+      "shiplist": "PLIST 3.2",
+      "source": "/home/max/DOS_F/!SHIPLST/PLIST/v3/pl32_std.zip::settings/pconfig.src",
+      "source_md5": "f222179725b5d83e14a233449a6b56bd",
+      "source_bytes": 17115,
+      "gamename": "PLIST 3.2",
+      "phost_options": 306,
+      "pcontrol_stages": 56,
+      "note": "Identical to assets/phost/pconfig.src, games/G2 and clients/PL1_G2."
+    },
+    {
+      "profile": "pleiades-9.pconfig.src",
+      "shiplist": "Pleiades 9",
+      "source": "shiplists/plist-32-work/PCONFIG.SRC",
+      "source_md5": "e9eb78ed7a3d1a58a2c85409801f9d8f",
+      "source_bytes": 10479,
+      "gamename": "Pleiades 9",
+      "phost_options": 211,
+      "pcontrol_stages": 0,
+      "note": "Despite the directory name, this is not PLIST 3.2."
+    }
+  ]
+}

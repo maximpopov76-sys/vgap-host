@@ -153,24 +153,30 @@ class EconomySettings:
     #: ``"max"`` maps to ``None`` in enforce.  Existing factories are never
     #: scrapped.
     factory_target: int | None = None
-    #: Mine target from playbook policy (``economy.mine_target``).
+    #: Mine ceiling from playbook policy (``economy.mine_target``).
     #: ``None`` keeps the classic population cap, a non-negative integer
     #: caps the requested mines at ``min(population cap, mine_target)``.
+    #: This is a ceiling, not a quota: mines already above it are kept
+    #: (nothing is scrapped) and the population cap can still be lower.
     mine_target: int | None = None
     #: Happiness threshold for the ``max`` tax policy
     #: (``economy.happy_target``).  ``max`` uses a negative happiness margin
     #: only when happiness is strictly above this value; at or below it the
     #: margin is neutral (0.0).  Default 60 preserves the classic behavior.
     happy_target: int = TAX_MARGIN_MAX_HAPPINESS
-    #: Upper bound for the colonist tax rate from playbook policy
-    #: (``economy.colonist_tax_target``).  ``None`` keeps the happiness/income
-    #: policy unchanged; an integer 0..100 caps the chosen rate and never
-    #: raises it (a target above the policy's own choice changes nothing).
+    #: Guard for the colonist tax of *small* colonies, from playbook policy
+    #: (``economy.colonist_tax_target``).  It only applies below the classic
+    #: one-million-colonist threshold, where the base behaviour is already 0
+    #: (``MIN_TAXABLE_COLONIST_CLANS``); on larger colonies it is ignored, so
+    #: it can never zero the empire's main tax income.  This mirrors
+    #: ``PB-GEN-ECO-003`` (``scope: planet``): a per-planet guard, not a
+    #: global revenue lever.  ``None`` (default) changes nothing.
     colonist_tax_target: int | None = None
     #: Upper bound for the native tax rate (``economy.native_tax_target``).
-    #: Same cap semantics as :attr:`colonist_tax_target`; ``None`` preserves
-    #: the happiness/income policy.  The one-million colonist threshold and
-    #: the amorphous-natives exemption are unaffected.
+    #: ``None`` preserves the happiness/income policy; an integer 0..100 only
+    #: lowers the rate the policy already chose (never raises it).  No natives,
+    #: amorphous natives, happiness below 30 and ``MaxPlanetaryIncome`` are
+    #: all decided before this cap and stay intact.
     native_tax_target: int | None = None
 
 
@@ -796,11 +802,19 @@ def choose_colonist_tax(
     one allows the tax to be five points higher for the same happiness.
     *limit* (``MaxPlanetaryIncome``) lowers the rate to the point where more
     tax would no longer raise the planet's income (E8).
+
+    ``settings.colonist_tax_target`` is a guard for small colonies only:
+    it is applied below the one-million-colonist threshold, where the rate
+    is already 0, and ignored above it.  ``PB-GEN-ECO-003`` is scoped to a
+    planet with ``planet_population < 1000000``; treating its target as a
+    global cap would zero the tax on every large colony (A/B 07, R5).
     """
     if planet.colonists < MIN_TAXABLE_COLONIST_CLANS:
         # Below one million colonists (10,000 clans) the colony grows
         # fastest untaxed; the few credits are not worth the happiness.
-        return 0
+        # The playbook target may only tighten this guard; it never turns
+        # into a tax on a bigger colony.
+        return _target_cap(0, settings.colonist_tax_target)
     margin = tax_margin(
         settings.tax_policy, planet.happiness, happy_target=settings.happy_target
     )
@@ -829,7 +843,9 @@ def choose_colonist_tax(
         ),
         limit,
     )
-    return _target_cap(target, settings.colonist_tax_target)
+    # Deliberately no ``_target_cap`` here: ECO-003 is a per-planet guard
+    # for small colonies, not a global revenue lever (A/B 07, R5).
+    return target
 
 
 def choose_native_tax(
@@ -930,8 +946,9 @@ def production_targets(
     ``settings.factory_target`` / ``settings.mine_target`` (playbook policy
     targets) optionally cap the population-based limits: ``None`` keeps the
     classic cap, a non-negative integer applies ``min(population cap,
-    target)`` (including bootstrap).  Existing structures above the target
-    are never scrapped (``_pay_for_builds`` only builds up).
+    target)`` (including bootstrap).  ``mine_target`` is a ceiling, not a
+    quota: the population cap can still be lower and mines already above the
+    target are never scrapped (``_pay_for_builds`` only builds up).
 
     ``settings.planet_dp_mode`` (object-aware playbook target
     ``defense.dp_mode``) adjusts only the defence request of the named

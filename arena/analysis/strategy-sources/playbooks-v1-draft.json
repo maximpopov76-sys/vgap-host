@@ -1950,7 +1950,7 @@
           "then": {
             "set": {
               "economy.factory_target": "max",
-              "economy.mine_target": 50
+              "economy.mine_target": 100
             }
           },
           "expected": [

@@ -170,3 +170,15 @@ def test_v1_draft_nat_rules_are_false_for_other_native_types() -> None:
     )
     assert missing == {}
     assert value is False
+
+
+def test_v1_draft_mine_target_uses_source_upper_bound() -> None:
+    # A/B 07: a hard 50 throttled developed planets.  The v1 draft uses the
+    # upper bound of the source range (50-100); v0 keeps its golden value.
+    v0 = load_playbooks(V0)
+    v1 = load_playbooks(V1)
+    rule0 = v0.find_rule("PB-GEN-ECO-001")
+    rule1 = v1.find_rule("PB-GEN-ECO-001")
+    assert rule0 is not None and rule1 is not None
+    assert rule0.then.set["economy.mine_target"] == 50
+    assert rule1.then.set["economy.mine_target"] == 100

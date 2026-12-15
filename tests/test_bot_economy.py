@@ -267,36 +267,46 @@ class TaxPolicyTests(unittest.TestCase):
             choose_colonist_tax(strained, settings),
         )
 
-    def test_colonist_tax_target_caps_but_never_raises(self):
+    def test_colonist_tax_target_is_ignored_above_the_threshold(self):
+        # A/B 07 (R5): PB-GEN-ECO-003 is scoped to planet_population < 1M.
+        # Its target must never zero the tax of a large colony.
         planet = make_planet(colonists=20000, Ctax=0, Chappy=100)
         base = choose_colonist_tax(planet, EconomySettings())
         self.assertGreater(base, 0)
-        # Default None keeps the policy's own choice.
+        for target in (None, 0, 1, 100):
+            self.assertEqual(
+                choose_colonist_tax(
+                    planet, EconomySettings(colonist_tax_target=target)
+                ),
+                base,
+                target,
+            )
+
+    def test_colonist_tax_target_threshold_boundary(self):
+        # Exactly one million colonists (10,000 clans) is above the guard:
+        # only strictly smaller colonies are covered by the target.
+        at_threshold = make_planet(
+            colonists=MIN_TAXABLE_COLONIST_CLANS, Ctax=0, Chappy=100
+        )
+        below = make_planet(
+            colonists=MIN_TAXABLE_COLONIST_CLANS - 1, Ctax=20, Chappy=100
+        )
+        base = choose_colonist_tax(at_threshold, EconomySettings())
+        self.assertGreater(base, 0)
         self.assertEqual(
             choose_colonist_tax(
-                planet, EconomySettings(colonist_tax_target=None)
+                at_threshold, EconomySettings(colonist_tax_target=0)
             ),
             base,
         )
-        # A cap below the choice lowers it; a cap above it changes nothing.
-        self.assertEqual(
-            choose_colonist_tax(
-                planet, EconomySettings(colonist_tax_target=0)
-            ),
-            0,
-        )
-        self.assertEqual(
-            choose_colonist_tax(
-                planet, EconomySettings(colonist_tax_target=1)
-            ),
-            min(base, 1),
-        )
-        self.assertEqual(
-            choose_colonist_tax(
-                planet, EconomySettings(colonist_tax_target=100)
-            ),
-            base,
-        )
+        for target in (None, 0, 6, 100):
+            self.assertEqual(
+                choose_colonist_tax(
+                    below, EconomySettings(colonist_tax_target=target)
+                ),
+                0,
+                target,
+            )
 
     def test_native_tax_target_caps_but_never_raises(self):
         planet = make_planet(natives=5000, nrace=2, Ntax=0, Nhappy=100)
@@ -327,19 +337,37 @@ class TaxPolicyTests(unittest.TestCase):
             base,
         )
 
-    def test_tax_target_boundary_is_inclusive(self):
-        planet = make_planet(colonists=20000, Ctax=0, Chappy=100)
-        base = choose_colonist_tax(planet, EconomySettings())
+    def test_native_tax_target_keeps_exemptions_and_income_cap(self):
+        # No natives and amorphous natives are decided before the cap.
+        empty = make_planet(colonists=20000)
+        amorphous = make_planet(natives=5000, nrace=5, Ntax=0, Nhappy=100)
+        for target in (0, 6, 100):
+            settings = EconomySettings(native_tax_target=target)
+            self.assertEqual(choose_native_tax(empty, settings), 0)
+            self.assertEqual(choose_native_tax(amorphous, settings), 0)
+        # MaxPlanetaryIncome still lowers the rate first; the cap only
+        # lowers it further, never raises it.
+        rich = make_planet(natives=500_000, nrace=2, Ntax=0, Nhappy=100)
+        income_capped = choose_native_tax(rich, EconomySettings(), limit=100)
+        capped = choose_native_tax(
+            rich, EconomySettings(native_tax_target=6), limit=100
+        )
+        self.assertLessEqual(capped, 6)
+        self.assertLessEqual(capped, income_capped)
+
+    def test_native_tax_target_boundary_is_inclusive(self):
+        planet = make_planet(natives=5000, nrace=2, Ntax=0, Nhappy=100)
+        base = choose_native_tax(planet, EconomySettings())
         self.assertGreater(base, 1)
         self.assertEqual(
-            choose_colonist_tax(
-                planet, EconomySettings(colonist_tax_target=base)
+            choose_native_tax(
+                planet, EconomySettings(native_tax_target=base)
             ),
             base,
         )
         self.assertEqual(
-            choose_colonist_tax(
-                planet, EconomySettings(colonist_tax_target=base - 1)
+            choose_native_tax(
+                planet, EconomySettings(native_tax_target=base - 1)
             ),
             base - 1,
         )
@@ -353,7 +381,7 @@ class TaxPolicyTests(unittest.TestCase):
             0,
         )
 
-    def test_plan_economy_uses_tax_target_caps(self):
+    def test_plan_economy_uses_tax_targets(self):
         planet = make_planet(
             Id=5,
             colonists=20000,
@@ -365,14 +393,16 @@ class TaxPolicyTests(unittest.TestCase):
             Nhappy=100,
         )
         world = make_world([planet])
-        capped = plan_economy(
+        default = plan_economy(world).planet(5)
+        targeted = plan_economy(
             world,
             EconomySettings(colonist_tax_target=0, native_tax_target=1),
         ).planet(5)
-        self.assertEqual(capped.colonist_tax, 0)
-        self.assertLessEqual(capped.native_tax, 1)
-        default = plan_economy(world).planet(5)
+        # The colonist target is a small-colony guard: a >1M colony keeps
+        # its tax.  The native target is a real cap.
+        self.assertEqual(targeted.colonist_tax, default.colonist_tax)
         self.assertGreater(default.colonist_tax, 0)
+        self.assertLessEqual(targeted.native_tax, 1)
         self.assertGreater(default.native_tax, 0)
 
 
@@ -2176,6 +2206,24 @@ class ProductionTargetTests(unittest.TestCase):
         )
         self.assertEqual(factories, planet.factory_cap)
         self.assertEqual(mines, 50)
+
+    def test_mine_target_100_is_a_ceiling(self):
+        # The v1 draft uses the source's upper bound (100).  It is still a
+        # ceiling: the population cap can be lower, and it never scraps.
+        planet = self._planet(colonists=10000, factories=500, mines=0)
+        settings = EconomySettings(mine_target=100)
+        _factories, mines, _defposts = production_targets(
+            planet, value=100.0, settings=settings
+        )
+        self.assertGreater(planet.mine_cap, 100)
+        self.assertEqual(mines, 100)
+
+        small = self._planet(colonists=50, factories=500, mines=0)
+        _factories, small_mines, _defposts = production_targets(
+            small, value=100.0, settings=settings
+        )
+        self.assertEqual(small_mines, small.mine_cap)
+        self.assertLess(small.mine_cap, 100)
 
     def test_mine_target_zero(self):
         planet = self._planet(colonists=10000, factories=500, mines=0)

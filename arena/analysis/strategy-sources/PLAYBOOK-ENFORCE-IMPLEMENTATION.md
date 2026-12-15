@@ -51,9 +51,9 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
 | `economy.tax_policy` | `EconomySettings.tax_policy` | `TAX_POLICIES` |
 | `economy.credit_reserve` | `EconomySettings.credit_reserve` | int >= 0 |
 | `economy.factory_target` | `EconomySettings.factory_target` | `"max"` -> `None`, `"none"` -> `0`, int >= 0 |
-| `economy.mine_target` | `EconomySettings.mine_target` | `"max"` -> `None`, `"none"` -> `0`, int >= 0 |
+| `economy.mine_target` | `EconomySettings.mine_target` | `"max"` -> `None`, `"none"` -> `0`, int >= 0 (потолок) |
 | `economy.happy_target` | `EconomySettings.happy_target` | int 0..100 |
-| `economy.colonist_tax_target` | `EconomySettings.colonist_tax_target` | int 0..100 (cap, не floor) |
+| `economy.colonist_tax_target` | `EconomySettings.colonist_tax_target` | int 0..100 (guard для малых колоний, не floor) |
 | `economy.native_tax_target` | `EconomySettings.native_tax_target` | int 0..100 (cap, не floor) |
 | `fleet.doctrine` | `MilitarySettings.doctrine` | `DOCTRINES` |
 | `fleet.roles.<role>` | `MilitarySettings.role_bias[role]` | только роли planner'а, int >= 0 |
@@ -202,6 +202,23 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
 - `tests.test_bot_economy tests.test_bot_military tests.test_playbook_enforce
   tests.test_playbook_v1_draft`: **568 OK**; `ruff` изменённых py-файлов
   чисто.
+
+## R5 (2026-12-16): семантика после A/B 07
+
+Разбор: `PLAYBOOK-ENFORCE-AB-07.md` (−35.8% MP на seeds 6001–6003).
+
+- `economy.colonist_tax_target` больше не глобальный cap: `choose_colonist_tax`
+  применяет его только ниже порога `MIN_TAXABLE_COLONIST_CLANS` (1 млн
+  колонистов), где налог и так 0. На крупных колониях target игнорируется.
+  Это соответствует `scope: planet` правила `PB-GEN-ECO-003` и не позволяет
+  правилу обнулить основной налог империи.
+- `economy.native_tax_target` остаётся cap (0..100): он только понижает
+  ставку, выбранную happiness/income-политикой; аморфы, отсутствие
+  аборигенов, порог счастья 30 и `MaxPlanetaryIncome` не затрагиваются.
+- `economy.mine_target` — потолок, не квота; v1 draft (`PB-GEN-ECO-001`)
+  использует 100 (верхняя граница источника 50–100), v0 остаётся 50.
+- `tests.test_bot_economy tests.test_playbook_enforce
+  tests.test_playbook_v1_draft`: OK; `ruff` изменённых py-файлов чисто.
 
 ## Следующий шаг: A/B
 

@@ -21,11 +21,14 @@ table: an empty header over the value columns, an ``Avg`` row averaged over
 every recorded match and a ``Last`` row for the newest one.  Only the MP
 seat (our bot) is reported: the arena no longer has a second bot.
 ``run.name`` is the series identifier (``MatchConfig.series_name``, written
-as ``series`` in ``match.json``).
+as ``series`` in ``match.json``).  The ``Last`` cells carry a comparison
+marker against ``Avg``: ``↑`` (green, higher), ``↓`` (red, lower) or ``=``
+(muted, equal); ``Avg`` itself has no markers.
 
 Table columns: ``PL`` planets, ``BS`` bases, ``SHP`` ships, ``MND`` mined
 resources in Mt (``RaceMetrics.mined`` is in kt, divided by 1000), ``ALC``
-alchemists, ``DRY`` dry ships and ``TimS`` score.
+alchemists, ``DRY`` dry ships and ``TimS`` score.  The registry also keeps
+``htech``, ``warships`` and ``freighters`` for future rows.
 
 The old ``.opencode/resilience/arena.json`` (format 2) is no longer read by
 the plugin.  ``migrate`` converts it into the new widget without losing the
@@ -36,6 +39,7 @@ Usage::
     python -m bots.tools.arena_stats record /tmp/opencode/arena_try9/s409-...
     python -m bots.tools.arena_stats live /mnt/vgap-arena-ram/vgap-arena/s410-...
     python -m bots.tools.arena_stats sync DIR [DIR ...]
+    python -m bots.tools.arena_stats backfill [--root DIR ...]
     python -m bots.tools.arena_stats migrate [arena.json] [--to widget.json]
     python -m bots.tools.arena_stats show
 """
@@ -61,6 +65,7 @@ __all__ = [
     "TABLE_HEADER",
     "WIDGET_ID",
     "WIDGET_SCHEMA",
+    "backfill",
     "average_rows",
     "build_display",
     "match_record",
@@ -86,6 +91,14 @@ DISPLAY_PATH = Path(
 )
 #: The format-2 document the old plugin rendered; only ``migrate`` reads it.
 LEGACY_DISPLAY_PATH = PROJECT_ROOT / ".opencode" / "resilience" / "arena.json"
+#: Where ``backfill`` looks for the match archives, in priority order.  The
+#: R5 panel archives hold the freshest mined totals; older matches live in
+#: ``arena/matches``.
+DEFAULT_ARCHIVE_ROOTS = (
+    Path("/tmp/opencode/r5-panel/matches-off"),
+    Path("/tmp/opencode/r5-panel/matches-enforce"),
+    PROJECT_ROOT / "arena" / "matches",
+)
 WIDGET_SCHEMA = 1
 WIDGET_ID = "vgap-arena"
 #: The widget goes muted after this long without an update.
@@ -192,6 +205,10 @@ _SEAT_ATTRS = {
     "alchemists": "alchemy",
     "factories": "factories",
     "mines": "mines",
+    # Kept in the registry for future widget rows, not shown in FIELDS.
+    "htech": "htech",
+    "warships": "warships",
+    "freighters": "freighters",
 }
 
 
@@ -478,28 +495,99 @@ def _dry_role(value) -> str:
     return "red" if _cell(value) != "0" and float(value or 0) > 0 else "green"
 
 
-def _seat_cells(seat: dict) -> list[str]:
+def _number(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _compared(value, reference) -> tuple[str, str]:
+    """Comparison marker and role of a ``Last`` cell against ``Avg``."""
+    current, previous = _number(value), _number(reference)
+    if current > previous + 1e-9:
+        return "↑", "green"
+    if current < previous - 1e-9:
+        return "↓", "red"
+    return "=", "muted"
+
+
+def _compare_cell(field: str, value, reference) -> tuple[str, str]:
+    """Compare two values as they are displayed, to avoid misleading arrows."""
+    format_cell = _CELL_FORMATTERS.get(field, _cell)
+    return _compared(format_cell(value), format_cell(reference))
+
+
+def _seat_cells(seat: dict, reference: dict | None = None) -> list[str]:
+    cells = []
+    for field in FIELDS:
+        value = seat.get(field, 0)
+        cell = _CELL_FORMATTERS.get(field, _cell)(value)
+        if reference is not None:
+            marker, _ = _compare_cell(field, value, reference.get(field, 0))
+            cell += marker
+        cells.append(cell)
+    return cells
+
+
+def _table_cells(seats: list[dict], reference: dict | None) -> list[list[str]]:
+    """Display rows of *seats*, optionally compared against *reference*."""
     return [
-        _CELL_FORMATTERS.get(field, _cell)(seat.get(field, 0))
-        for field in FIELDS
+        [label, *_seat_cells(seat, reference)]
+        for label, seat in seats
     ]
 
 
-def _table_widths(seats: list[dict]) -> list[int]:
+def _table_widths(
+    cells: list[list[str]], arrows: bool = False
+) -> list[int]:
     widths = list(TABLE_MIN_WIDTHS)
+    if arrows:
+        widths = [widths[0], *[width + 1 for width in widths[1:]]]
     for index, header in enumerate(TABLE_HEADER):
         widths[index] = max(widths[index], len(header))
-    for seat in seats:
-        for index, cell in enumerate(_seat_cells(seat), start=1):
+    for row in cells:
+        for index, cell in enumerate(row):
             widths[index] = max(widths[index], len(cell))
     return widths
 
 
-def _table_row(seat: dict, label: str, label_role: str) -> dict:
-    cells = [label, *_seat_cells(seat)]
+def _fit_widths(widths: list[int], contents: list[list[str]]) -> list[int]:
+    """Keep the table within 40 columns by trimming columns with slack."""
+    widths = list(widths)
+    exact = [
+        max([len(TABLE_HEADER[index])] + [len(row[index]) for row in contents])
+        for index in range(len(widths))
+    ]
+    while sum(widths) + len(widths) - 1 > LINE_WIDTH:
+        slack = [
+            (width - minimum, index)
+            for index, (width, minimum) in enumerate(zip(widths, exact))
+            if width > minimum
+        ]
+        if not slack:
+            break
+        _, index = max(slack)
+        widths[index] -= 1
+    return widths
+
+
+def _table_row(
+    seat: dict,
+    label: str,
+    label_role: str,
+    reference: dict | None = None,
+    mark: bool = True,
+) -> dict:
+    cells = [label, *_seat_cells(seat, reference if mark else None)]
     roles = [label_role]
     for role, field in zip(TABLE_ROLES, FIELDS):
-        roles.append(_dry_role(seat.get(field, 0)) if role is None else role)
+        if reference is None or not mark:
+            roles.append(_dry_role(seat.get(field, 0)) if role is None else role)
+        else:
+            roles.append(
+                _compare_cell(field, seat.get(field, 0), reference.get(field, 0))[1]
+            )
     return {"cells": cells, "roles": roles}
 
 
@@ -540,6 +628,7 @@ def _layout(
     average: list[dict],
     last: list[dict],
     last_match: str | None = None,
+    compare: bool = True,
 ) -> list[dict]:
     """A valid layout: run line first, then one optional Avg/Last table."""
     line, matches_shown = _run_line(run, matches)
@@ -553,13 +642,25 @@ def _layout(
                 "role": "muted",
             }
         )
-    widths = _table_widths([*average, *last])
-    rows = []
+    reference = average[0] if compare and average and last else None
+    labels = []
     if average:
-        rows.append(_table_row(average[0], "Avg", "green"))
+        labels.append(("Avg", average[0]))
     if last:
-        rows.append(_table_row(last[0], "Last", "blue"))
-    if rows:
+        labels.append(("Last", last[0]))
+    rows = []
+    if labels:
+        contents = _table_cells(labels, reference)
+        widths = _fit_widths(
+            _table_widths(contents, arrows=reference is not None),
+            contents,
+        )
+        for index, ((label, seat), label_role) in enumerate(
+            zip(labels, ("green", "blue"))
+        ):
+            rows.append(
+                _table_row(seat, label, label_role, reference, mark=index > 0)
+            )
         layout.append(_table(rows, widths))
     if last and last_match:
         layout.append(
@@ -583,6 +684,9 @@ def build_display(
 ) -> dict:
     """Build the sidebar widget document from the registry records."""
     last = _last_record(records)
+    comparable = sum(
+        1 for record in records if isinstance(record.get("mp"), dict)
+    ) > 1
     return {
         "schema": WIDGET_SCHEMA,
         "id": WIDGET_ID,
@@ -594,6 +698,7 @@ def build_display(
             average_rows(records),
             average_rows([last]) if last else [],
             last.get("matchId") if last else None,
+            compare=comparable,
         ),
     }
 
@@ -657,6 +762,70 @@ def record_match(match: Path, *, display: Path = DISPLAY_PATH) -> dict:
     document = build_display(records)
     _write_json(display, document)
     return record
+
+
+def _archive_series(match: Path) -> str | None:
+    """Series name of an archive: ``match.json`` first, then the live config."""
+    match_json = _read_json(match / "match.json") or {}
+    series = match_json.get("series")
+    if series:
+        return str(series)
+    config = (_read_json(match / "state.json") or {}).get("config") or {}
+    name = config.get("series_name") or config.get("series")
+    return str(name) if name else None
+
+
+def _backfill_archive(match_id: str, run, roots: list[Path]) -> Path | None:
+    """Archive of *match_id*, preferring the one from the record's run."""
+    candidates = [
+        root / match_id
+        for root in roots
+        if (root / match_id / "match.json").is_file()
+    ]
+    if not candidates:
+        return None
+    if run:
+        for match in candidates:
+            if _archive_series(match) == str(run):
+                return match
+    return candidates[0]
+
+
+def backfill(
+    roots=DEFAULT_ARCHIVE_ROOTS,
+    *,
+    registry: Path = REGISTRY_PATH,
+    display: Path = DISPLAY_PATH,
+) -> dict:
+    """Recompute registry records from their archives and rewrite the widget.
+
+    Old records may predate ``mined`` (and ``htech``/``warships``/
+    ``freighters``).  Each match id is looked up under *roots*; an archive
+    whose series matches the recorded ``run`` wins over the root order, and
+    the root order is the fallback.  :func:`match_record` then rebuilds the
+    metrics with the current collector.  The existing ``run`` label is
+    preserved so the sidebar keeps the same series name.  Returns the new
+    widget document.
+    """
+    stored = _read_json(Path(registry)) or {}
+    roots = [Path(root) for root in roots]
+    updated = {}
+    for key, record in stored.items():
+        if not isinstance(record, dict) or not record.get("matchId"):
+            continue
+        merged = dict(record)
+        match = _backfill_archive(
+            str(record["matchId"]), record.get("run"), roots
+        )
+        if match is not None:
+            merged.update(match_record(match))
+            if record.get("run"):
+                merged["run"] = record["run"]
+        updated[key] = merged
+    _write_json(Path(registry), updated)
+    document = build_display(list(updated.values()))
+    _write_json(Path(display), document)
+    return document
 
 
 def _is_widget(document) -> bool:
@@ -735,6 +904,16 @@ def main(argv: list[str] | None = None) -> int:
         "legacy", type=Path, nargs="?", default=LEGACY_DISPLAY_PATH
     )
     migrate.add_argument("--to", type=Path, default=DISPLAY_PATH)
+    back = sub.add_parser("backfill", help="recompute registry metrics from archives")
+    back.add_argument(
+        "--root",
+        type=Path,
+        action="append",
+        dest="roots",
+        help="archive parent directory (repeatable, highest priority first)",
+    )
+    back.add_argument("--registry", type=Path, default=REGISTRY_PATH)
+    back.add_argument("--to", type=Path, default=DISPLAY_PATH)
     sub.add_parser("show", help="print the widget document")
     args = parser.parse_args(argv)
     try:
@@ -749,6 +928,13 @@ def main(argv: list[str] | None = None) -> int:
                 update_live(args.live)
         elif args.command == "migrate":
             document = migrate_legacy(args.legacy, display=args.to)
+            print(json.dumps(document, ensure_ascii=False))
+        elif args.command == "backfill":
+            document = backfill(
+                args.roots or DEFAULT_ARCHIVE_ROOTS,
+                registry=args.registry,
+                display=args.to,
+            )
             print(json.dumps(document, ensure_ascii=False))
         elif DISPLAY_PATH.is_file():
             print(DISPLAY_PATH.read_text(encoding="utf-8"))

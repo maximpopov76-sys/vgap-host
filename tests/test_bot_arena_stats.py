@@ -14,6 +14,7 @@ from bots.tools import arena_stats
 from bots.tools.arena_stats import (
     FIELDS,
     average_rows,
+    backfill,
     build_display,
     match_record,
     migrate_legacy,
@@ -284,7 +285,7 @@ class ArenaStatsTests(unittest.TestCase):
         self.assertEqual(
             [row["cells"][0] for row in last["rows"]], ["Avg", "Last"]
         )
-        self.assertEqual(last["rows"][1]["cells"][-1], "967")
+        self.assertEqual(last["rows"][1]["cells"][-1], "967↑")
         match = next(
             node for node in document["layout"] if node.get("kind") == "match"
         )
@@ -306,6 +307,148 @@ class ArenaStatsTests(unittest.TestCase):
                 cell = arena_stats._mined_cell(kt)
                 self.assertEqual(cell, text)
                 self.assertLessEqual(len(cell), 4)
+
+    def test_last_row_arrows_and_widths(self):
+        document = build_display(
+            [
+                record(
+                    "a",
+                    mp=seat(
+                        planets=100,
+                        bases=10,
+                        ships=100,
+                        mined=50000,
+                        alchemists=1,
+                        dry=0,
+                        score=100,
+                    ),
+                    started="2026-12-13T10:00:00",
+                ),
+                record(
+                    "b",
+                    mp=seat(
+                        planets=110,
+                        bases=10,
+                        ships=90,
+                        mined=60000,
+                        alchemists=1,
+                        dry=1,
+                        score=100,
+                    ),
+                    started="2026-12-13T11:00:00",
+                ),
+            ]
+        )
+        grid = table(document)
+        self.assertEqual(
+            grid["rows"][0]["cells"],
+            ["Avg", "105", "10", "95", "55.0", "1", "0", "100"],
+        )
+        self.assertEqual(
+            grid["rows"][1]["cells"],
+            ["Last", "110↑", "10=", "90↓", "60.0↑", "1=", "1↑", "100="],
+        )
+        self.assertEqual(
+            grid["rows"][1]["roles"],
+            ["blue", "green", "muted", "red", "green", "muted", "green", "muted"],
+        )
+        self.assertEqual(grid["header"], ["", "PL", "BS", "SHP", "MND", "ALC", "DRY", "TimS"])
+        self.assertEqual(grid["widths"], [4, 4, 3, 4, 5, 4, 4, 5])
+        self.assertLessEqual(
+            sum(grid["widths"]) + len(grid["widths"]) - 1, 40
+        )
+
+    def test_backfill_recomputes_metrics_and_keeps_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            match = root / "m1"
+            match.mkdir()
+            (match / "match.json").write_text("{}", encoding="utf-8")
+            registry = root / "registry.json"
+            display = root / "widget.json"
+            old = record("m1", mp=seat(mined=0))
+            registry.write_text(json.dumps({"m1": old}), encoding="utf-8")
+            fresh = dict(old)
+            fresh["run"] = "different-series"
+            fresh["mp"] = seat(mined=101126)
+            with mock.patch.object(
+                arena_stats, "match_record", return_value=fresh
+            ):
+                document = backfill([root], registry=registry, display=display)
+            stored = json.loads(registry.read_text(encoding="utf-8"))
+            self.assertEqual(stored["m1"]["mp"]["mined"], 101126)
+            self.assertEqual(stored["m1"]["run"], "series-a")
+            self.assertEqual(table(document)["rows"][0]["cells"][4], "101")
+
+    def test_backfill_prefers_the_archive_of_the_recorded_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            off = root / "first" / "m1"
+            enforce = root / "second" / "m1"
+            off.mkdir(parents=True)
+            enforce.mkdir(parents=True)
+            (off / "match.json").write_text(
+                json.dumps({"series": "panel-r5-off"}), encoding="utf-8"
+            )
+            # Series only in the live config, as old archives store it.
+            (enforce / "match.json").write_text("{}", encoding="utf-8")
+            (enforce / "state.json").write_text(
+                json.dumps({"config": {"series_name": "panel-r5-enforce"}}),
+                encoding="utf-8",
+            )
+            registry = root / "registry.json"
+            display = root / "widget.json"
+            old = record("m1", mp=seat(), run="panel-r5-enforce")
+            registry.write_text(json.dumps({"m1": old}), encoding="utf-8")
+            seen = []
+
+            def fake_match_record(match):
+                seen.append(Path(match))
+                fresh = dict(old)
+                fresh["mp"] = seat(mined=101126 if match == enforce else 5000)
+                return fresh
+
+            with mock.patch.object(
+                arena_stats, "match_record", side_effect=fake_match_record
+            ):
+                backfill(
+                    [root / "first", root / "second"],
+                    registry=registry,
+                    display=display,
+                )
+            self.assertEqual(seen, [enforce])
+            stored = json.loads(registry.read_text(encoding="utf-8"))
+            self.assertEqual(stored["m1"]["mp"]["mined"], 101126)
+            self.assertEqual(stored["m1"]["run"], "panel-r5-enforce")
+
+    def test_backfill_falls_back_to_root_order_without_a_series_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "first" / "m1"
+            second = root / "second" / "m1"
+            first.mkdir(parents=True)
+            second.mkdir(parents=True)
+            (first / "match.json").write_text("{}", encoding="utf-8")
+            (second / "match.json").write_text("{}", encoding="utf-8")
+            registry = root / "registry.json"
+            display = root / "widget.json"
+            old = record("m1", mp=seat(), run="unknown-series")
+            registry.write_text(json.dumps({"m1": old}), encoding="utf-8")
+            seen = []
+
+            def fake_match_record(match):
+                seen.append(Path(match))
+                return dict(old)
+
+            with mock.patch.object(
+                arena_stats, "match_record", side_effect=fake_match_record
+            ):
+                backfill(
+                    [root / "first", root / "second"],
+                    registry=registry,
+                    display=display,
+                )
+            self.assertEqual(seen, [first])
 
     def test_old_record_without_mined_shows_zero(self):
         old = seat()
@@ -446,7 +589,7 @@ class ArenaStatsTests(unittest.TestCase):
         )
         self.assertEqual(
             rows[1]["cells"],
-            ["Last", "205", "12", "390", "0.0", "11", "77", "5068"],
+            ["Last", "205↓", "12↓", "390↓", "0.0=", "11=", "77↓", "5068↓"],
         )
         match = next(
             node for node in document["layout"] if node.get("kind") == "match"
@@ -525,6 +668,9 @@ class ArenaStatsTests(unittest.TestCase):
                     mines=20,
                     mined=54300,
                     alchemy=1,
+                    htech=7,
+                    warships=9,
+                    freighters=11,
                     score=100,
                 )
             ]
@@ -536,6 +682,9 @@ class ArenaStatsTests(unittest.TestCase):
             self.assertEqual(result["mp"]["score"], 100)
             self.assertEqual(result["mp"]["mined"], 54300)
             self.assertEqual(result["mp"]["factories"], 10)
+            self.assertEqual(result["mp"]["htech"], 7)
+            self.assertEqual(result["mp"]["warships"], 9)
+            self.assertEqual(result["mp"]["freighters"], 11)
             self.assertTrue(set(FIELDS) <= set(result["mp"]))
 
     def test_match_record_uses_state_series_name_and_metrics_dry(self):

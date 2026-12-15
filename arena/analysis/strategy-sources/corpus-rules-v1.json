@@ -1,0 +1,1583 @@
+{
+  "format": "corpus-rules-candidates/1",
+  "generated": "2026-12-15",
+  "status": "draft",
+  "scope": "Stage 3F corpus extraction (new candidates, not included in v0)",
+  "source_corpus": {
+    "read": [
+      "arena/analysis/strategy-sources/SOURCE-INVENTORY.md",
+      "arena/analysis/strategy-sources/PLAYBOOK-SCHEMA.md",
+      "arena/analysis/strategy-sources/DERIVED-RULES-v0.md",
+      "arena/analysis/strategy-sources/playbooks-v0.json",
+      "arena/analysis/strategy-sources/PLAYBOOK-CODE-AUDIT.md",
+      "arena/analysis/strategy-sources/PLAYBOOK-OBJECT-TARGETS.md",
+      "arena/analysis/strategy-sources/PLAYBOOK-POLICY-FIELDS.md",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_STRAT.txt (235 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_MINES.txt (206 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_CLOAC.txt (131 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_BATTL.txt (116 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_NATIV.txt (141 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ALLIA.txt (296 lines, skimmed)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ORDER.FAQ.txt (193 lines, skimmed)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST02A.txt (Lizard, 71 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST03A.txt (Bird, 49 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST04A.txt (Fascist, 211 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST05A.txt (Privateer, 223 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST06A.txt (Borg, 71 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST07A.txt (Crystal, 87 lines)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST08.M01.txt (Robot, 224 lines, read to ~60)",
+      "/tmp/opencode/strategy-sources/vf_utf8/VP_ST09.M01.txt (Empire, 35 lines header+start; also inspected later section to 260 in separate read)",
+      "/tmp/opencode/strategy-sources/shaskov/tactics.html (index page, links only)",
+      "/tmp/opencode/strategy-sources/otc/BORG.txt (presence/keyword scan only; no usable extracted rules due encoding/noise)"
+    ],
+    "not_read_deeply": [
+      "FIDO_ECH JAM (128MB, 76771 messages) — not read; would need targeted JAM parser/filter by subject keywords",
+      "Planeteer PLN09/10 PDFs/TXTs — not read in this pass",
+      "Most Shaskov race HTML pages beyond tactics index — not read in this pass",
+      "OTC narrative reports (BORG/G04P04/VVHOST) — only keyword scan, content not reliably parseable quickly",
+      "VGA2000-2003 text dumps, STRAT.RAR, PIRATE.TXT, FEDS.DOC (already mined in v0)"
+    ]
+  },
+  "notes": "Candidates are paraphrases with attribution; no long source quotes. IDs use 101+ to avoid v0 collisions. Not merged into playbooks-v0.json.",
+  "candidates": [
+    {
+      "id": "PB-GEN-MIN-101",
+      "kind": "strategic",
+      "title": "Перекрывающиеся минные поля эффективнее одного большого",
+      "when": "(in_early or in_mid) and threat_level >= 2",
+      "unless": null,
+      "then": {
+        "set": {
+          "defense.mine_policy": "chokepoints",
+          "fleet.roles.minelayer": 1
+        },
+        "actions": [
+          "mission.lay_mines"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "minefield_coverage_pct",
+          "op": ">=",
+          "value": 50
+        }
+      ],
+      "priority": 165,
+      "scope": "global",
+      "for_turns": 1,
+      "cooldown": 0,
+      "probes": [
+        "minefield_coverage_pct"
+      ],
+      "objectives": [
+        "defend",
+        "deny"
+      ],
+      "source": [
+        "VP_MINES.txt (VPL3 FAQ, FIDO echo) §перекрытие полей/сетки; Alex Ivlev 2:5002/2, 1998; VGAPHINT.TXT §III.B/IV"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost Mine Hits"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "mines",
+        "defense",
+        "refines-PB-GEN-DEF-004"
+      ],
+      "conflicts_with": [],
+      "notes": "Уточняет PB-GEN-DEF-004: вероятность подрыва считается отдельно по каждому полю за каждый пройденный ly, поэтому несколько малых/перекрывающихся полей дают больше попыток подрыва чем одно большое; web=5%/ly. Не копируем расчёты дословно."
+    },
+    {
+      "id": "PB-GEN-MIN-102",
+      "kind": "pitfall",
+      "title": "В ионном шторме минные поля не видны и не свипаются (кроме колонистов)",
+      "when": "in_mid and threat_level >= 2",
+      "unless": null,
+      "then": {
+        "set": {
+          "defense.mine_policy": "chokepoints"
+        },
+        "actions": [
+          "mission.lay_mines"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "minefield_coverage_pct",
+          "op": ">=",
+          "value": 50
+        }
+      ],
+      "priority": 155,
+      "scope": "global",
+      "probes": [
+        "minefield_coverage_pct"
+      ],
+      "objectives": [
+        "defend",
+        "survive"
+      ],
+      "source": [
+        "VP_MINES.txt §ion storm (John Matvievsky 2:5040/15, FIDO VGA.PLANETS); VP_CLOAC.txt упоминание шторма"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "disputed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "HOST behavior note in VP_MINES"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "mines",
+        "storm",
+        "host-specific"
+      ],
+      "conflicts_with": [],
+      "notes": "HOST: при storm hide mines=yes поля невидимы/несвипаемы; колонисты могут свипать файтерами в шторме, но web в шторме обычно не свипается. В PHost поведение может отличаться — нужна проверка настроек матча. Правило скорее как предостережение/доктрина, не прямой action."
+    },
+    {
+      "id": "PB-GEN-CLK-101",
+      "kind": "mechanic",
+      "title": "Клокер уязвим: урон >1%, нет топлива, Loki в 10 ly (кроме Fed/Lizard), ионный шторм",
+      "when": "neighbor_race in [3,4,5,7,10] or threat_level >= 3",
+      "unless": null,
+      "then": {
+        "set": {
+          "defense.mine_policy": "chokepoints",
+          "fleet.roles.escort": 1
+        },
+        "actions": [
+          "mission.lay_mines",
+          "mission.patrol.loki"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "loki_escort_pct",
+          "op": ">=",
+          "value": 50
+        }
+      ],
+      "priority": 235,
+      "scope": "global",
+      "probes": [
+        "loki_escort_pct",
+        "minefield_coverage_pct"
+      ],
+      "objectives": [
+        "defend",
+        "deny",
+        "survive"
+      ],
+      "source": [
+        "VP_CLOAC.txt (VPL3 FAQ, date 15.04.99) §§Корабли-невидимки/Борьба с клокерами"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "confirmed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost cloak/Loki rules, RACE_01 notes"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "cloak",
+        "anti-cloak",
+        "loki",
+        "mines"
+      ],
+      "conflicts_with": [],
+      "notes": "Уточняет анти-клок доктрину: Loki действует в радиусе 10 ly до и после движения; Fed (1) и Lizard (2) иммунны. GD по клокеру в той же точке; web ловит клокеров (5%). Для бота это прежде всего стимул держать Loki/mines против cloaker-рас."
+    },
+    {
+      "id": "PB-GEN-NAT-101",
+      "kind": "economic",
+      "title": "Бовиноидов и рептилоидов на ценной планете ценить выше: supplies/двойная добыча",
+      "when": "planet_has_natives and (in_early or in_mid)",
+      "unless": "planet_natives_population < 100",
+      "then": {
+        "set": {
+          "expansion.target_bias": "natives"
+        },
+        "actions": [
+          "expansion.colonize.best_utility"
+        ]
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы ценности/типа аборигенов в owned-planets и привязки к добыче/ supplies; нужен native_type feature.",
+      "priority": 145,
+      "scope": "target",
+      "probes": [],
+      "objectives": [
+        "economy",
+        "expand"
+      ],
+      "source": [
+        "VP_NATIV.txt (VPL3 FAQ, date 25.11.97) §§Bovinoid/Reptilian; RACE_01.TXT Fed 70% mining контекст"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "confirmed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost formulas/spec behavior implied by native types"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "natives",
+        "economy",
+        "expansion"
+      ],
+      "conflicts_with": [],
+      "notes": "Bovinoid: 100 кланов дают 1 supply/ход (нужен 1 клан колониста на supply). Reptilian: >=100 кланов удваивают добычу. Это усиливает PB-FED-EXP-002, но применимо и к другим расам."
+    },
+    {
+      "id": "PB-GEN-NAT-102",
+      "kind": "economic",
+      "title": "Авиане позволяют сверхналог: +10 к счастью аборигенов каждый ход",
+      "when": "planet_has_natives and planet_happiness >= 70",
+      "unless": null,
+      "then": {
+        "set": {
+          "economy.native_tax_target": 11
+        },
+        "actions": [
+          "economy.tax.growth"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "tax_happiness_margin",
+          "op": ">=",
+          "value": 0
+        }
+      ],
+      "priority": 142,
+      "scope": "planet",
+      "probes": [
+        "tax_happiness_margin"
+      ],
+      "objectives": [
+        "economy"
+      ],
+      "source": [
+        "VP_NATIV.txt §Avian; VP_STRAT.txt (Edward Pukhov 2:5070/666) о налогах по типам аборигенов"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost Happiness/Taxation"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "natives",
+        "tax",
+        "avian",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [
+        "PB-GEN-ECO-004"
+      ],
+      "notes": "Нужен native_type feature (avian). Без него правило нельзя безопасно применять ко всем native-планетам; поэтому в текущей модели это кандидат с новой фичей. Число 11% — ориентир из источника, требует калибровки под PHost."
+    },
+    {
+      "id": "PB-GEN-NAT-103",
+      "kind": "pitfall",
+      "title": "Аморфных не облагать налогом: они не платят и едят колонистов",
+      "when": "planet_has_natives and planet_population > 0",
+      "unless": null,
+      "then": {
+        "set": {
+          "economy.native_tax_target": 0
+        }
+      },
+      "expected": [
+        {
+          "probe": "tax_happiness_margin",
+          "op": ">=",
+          "value": 0
+        }
+      ],
+      "priority": 150,
+      "scope": "planet",
+      "probes": [
+        "tax_happiness_margin"
+      ],
+      "objectives": [
+        "economy",
+        "survive"
+      ],
+      "source": [
+        "VP_NATIV.txt §Amorphous; VP_STRAT.txt (Edward Pukhov) налоговые рекомендации"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "confirmed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost native mechanics"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "natives",
+        "tax",
+        "amorphous",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [
+        "PB-GEN-ECO-004"
+      ],
+      "notes": "Требует native_type==amorphous. Amorphous съедают колонистов (5/20/40 за ход в зависимости от счастья) и не платят налогов; налог бессмысленен. Нужна feature planet_native_type."
+    },
+    {
+      "id": "PB-GEN-NAT-104",
+      "kind": "economic",
+      "title": "Инсектоиды платят двойной налог — можно повышать налоговый доход осторожно",
+      "when": "planet_has_natives and planet_happiness >= 70",
+      "unless": null,
+      "then": {
+        "set": {
+          "economy.native_tax_target": 8
+        },
+        "actions": [
+          "economy.tax.growth"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "tax_happiness_margin",
+          "op": ">=",
+          "value": 0
+        }
+      ],
+      "priority": 141,
+      "scope": "planet",
+      "probes": [
+        "tax_happiness_margin"
+      ],
+      "objectives": [
+        "economy"
+      ],
+      "source": [
+        "VP_NATIV.txt §Insectoid (двойная сумма налога на процент); VP_STRAT.txt налоговые советы"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost Taxation/Happiness"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "natives",
+        "tax",
+        "insectoid",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [
+        "PB-GEN-ECO-004"
+      ],
+      "notes": "Требует native_type==insectoid. Базовая ставка всё равно ограничена счастьем; использовать growth/max с контролем tax_happiness_margin."
+    },
+    {
+      "id": "PB-GEN-NAT-105",
+      "kind": "strategic",
+      "title": "Планета с tech-дающими аборигенами приоритетна под базу",
+      "when": "planet_has_natives and not planet_has_base and (in_early or in_mid)",
+      "unless": "threat_level >= 4",
+      "then": {
+        "set": {
+          "economy.base_priority": "high"
+        },
+        "actions": [
+          "build.base"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "bases",
+          "op": ">=",
+          "value": 1,
+          "within_turns": [
+            1,
+            20
+          ]
+        }
+      ],
+      "priority": 205,
+      "scope": "planet",
+      "probes": [],
+      "objectives": [
+        "tech",
+        "economy",
+        "expand"
+      ],
+      "source": [
+        "VP_NATIV.txt §§Humanoid/Amphibian/Ghipsoldal/Siliconoid (tech 10 hull/beam/engine/torp при базе)"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "confirmed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost/host base tech rules"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "natives",
+        "base",
+        "tech",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Требует native_type feature (humanoid/amphibian/ghipsoldal/siliconoid). Сильное правило: база рядом с такими аборигенами даёт tech 10 компонент автоматически.",
+      "no_probe_reason": "Нет пробы на native_type планеты и на факт получения tech10-компонента базы от аборигенов."
+    },
+    {
+      "id": "PB-GEN-EXP-101",
+      "kind": "strategic",
+      "title": "Двухсредний колонизационный конвейер: кланы первым, supplies+MC вторым",
+      "when": "in_early and fleet_colony_freighter_count < 2",
+      "unless": "threat_level >= 4",
+      "then": {
+        "set": {
+          "fleet.roles.colony_freighter": 2,
+          "fleet.roles.supply_freighter": 1
+        },
+        "actions": [
+          "build.ship_role",
+          "mission.deliver.colony_kit"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "planets_owned",
+          "op": ">=",
+          "value": 6,
+          "within_turns": [
+            1,
+            12
+          ]
+        }
+      ],
+      "priority": 118,
+      "scope": "fleet",
+      "probes": [
+        "first_wave_empty_cargo_count",
+        "colony_kit_shortfall"
+      ],
+      "objectives": [
+        "expand",
+        "economy"
+      ],
+      "source": [
+        "VP_STRAT.txt (Tim Palamarchuk 2:5040/36) §начальная колонизация: два медиума с разницей в ход, 20 кланов / 20 supplies+60 MC"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost Population Growth"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "expansion",
+        "early-game",
+        "refines-PB-GEN-EXP-001",
+        "refines-PB-GEN-ECO-002"
+      ],
+      "conflicts_with": [],
+      "notes": "Уточняет PB-GEN-EXP-001/002: первый медиум развозит 20 кланов на планету, второй через ход 20 supplies+60 MC (16sup+48mc минимум). Цель — быстрый старт фабрик. Требует роли supply_freighter/colony_freighter в планировщике."
+    },
+    {
+      "id": "PB-GEN-LOG-101",
+      "kind": "pitfall",
+      "title": "Не рассчитывать на tow-победу по ID без учёта PHOST правил тяги",
+      "when": "fleet_tanker_count >= 1 and fleet_low_warp_count >= 1",
+      "unless": null,
+      "then": {
+        "actions": [
+          "mission.tow.low_engine_ship"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "tanker_pair_split_count",
+          "op": "==",
+          "value": 0
+        }
+      ],
+      "priority": 172,
+      "scope": "fleet",
+      "probes": [
+        "tanker_pair_split_count",
+        "tow_without_rendezvous"
+      ],
+      "objectives": [
+        "survive",
+        "fleet"
+      ],
+      "source": [
+        "VP_STRAT.txt (Dmitry Subbotin 2:5020/308.28) §tow; PHost formulas doc mention in source context"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "disputed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost towing formulas (source mentions formulas.doc)"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "tow",
+        "phost-host-diff",
+        "logistics"
+      ],
+      "conflicts_with": [],
+      "notes": "HOST: при конфликте tow выигрывает меньший ID (после перемещения цели второй не может тянуть). PHOST: учитывает warp/число двигателей/приватирский бонус. Наш бот должен планировать tow детерминированно и не создавать конфликтующих tow."
+    },
+    {
+      "id": "PB-LIZ-GRD-101",
+      "kind": "tactical",
+      "title": "Лизард: LCC с кланами в клоке захватывает слабые планеты (30:1 ground bonus)",
+      "when": "in_early and fleet_scout_count >= 1 and threat_level <= 3",
+      "unless": "neighbor_race == 0",
+      "then": {
+        "set": {
+          "fleet.roles.scout": 2,
+          "fleet.doctrine": "raid"
+        },
+        "actions": [
+          "build.ship_role"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "planets_owned",
+          "op": ">=",
+          "value": 6,
+          "within_turns": [
+            1,
+            20
+          ]
+        }
+      ],
+      "priority": 230,
+      "scope": "fleet",
+      "probes": [
+        "first_wave_empty_cargo_count"
+      ],
+      "objectives": [
+        "expand",
+        "fleet"
+      ],
+      "source": [
+        "VP_ST02A.txt (VPL3 FAQ: Max Masyutin 2:469/38.12, Alexander Sessa 2:464/36, Vladimir Posdnyakov 2:5075/15.2)"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "Lizard ground attack bonus (race spec)"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "lizard",
+        "ground-attack",
+        "cloak",
+        "early-game",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Тактика LCC+колонисты+cloak для захвата планет/фрахтов. Текущая модель не выражает 'load clans and cloak-raid'; нужен action/mission profile для ground-assault raider."
+    },
+    {
+      "id": "PB-LIZ-MIL-101",
+      "kind": "economic",
+      "title": "Лизард: строить базы и Eros для hiss дохода",
+      "when": "in_early and bases < 3",
+      "unless": "money < 500",
+      "then": {
+        "set": {
+          "economy.base_priority": "high"
+        },
+        "actions": [
+          "build.base",
+          "build.ship_role"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "bases",
+          "op": ">=",
+          "value": 3,
+          "within_turns": [
+            1,
+            25
+          ]
+        }
+      ],
+      "priority": 220,
+      "scope": "global",
+      "probes": [],
+      "objectives": [
+        "economy",
+        "tech"
+      ],
+      "source": [
+        "VP_ST02A.txt (Max Masyutin): 'Строй как можно больше баз, на базах строй Eros Researcher'ы, и делай hisss'"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "Lizard hiss mission"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "lizard",
+        "hiss",
+        "economy",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Hiss mission не представлен как action/target в текущем словаре; нужна миссия hiss и feature для hiss-capable ships/income.",
+      "no_probe_reason": "Нет пробы для hiss income/частоты hiss-миссий; есть только косвенные economy metrics."
+    },
+    {
+      "id": "PB-LIZ-DEF-101",
+      "kind": "tactical",
+      "title": "Лизард: против минных полей использовать RD blink (cloak/sweep) на буксире",
+      "when": "own_minefield_near_path == False and threat_level >= 2",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.roles.sweeper": 1
+        },
+        "actions": [
+          "mission.mine_sweep"
+        ]
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы на blink-sweep (чередование cloak/sweep) и на буксировку свипера через чужое поле.",
+      "priority": 210,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "survive",
+        "fleet"
+      ],
+      "source": [
+        "VP_ST02A.txt (Max Masyutin) про Reptile Destroyer warp2 + тяжелые лучи, tow LCC, cloak/mine sweep чередованием"
+      ],
+      "provenance": {
+        "confidence": "low",
+        "status": "hypothesis",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "HOST mine/cloak interaction"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "lizard",
+        "mine-sweep",
+        "cloak",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Специфичная HOST-тактика ('мигалка'); в PHost/наших правилах может не работать. Нужны action/state для чередования миссий и проверки безопасности."
+    },
+    {
+      "id": "PB-BRD-INT-101",
+      "kind": "strategic",
+      "title": "Птицы: Super Spy ворует ресурсы с незащищённой планеты при известном FC",
+      "when": "in_mid and threat_level <= 3",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.doctrine": "raid",
+          "fleet.roles.scout": 2
+        },
+        "actions": [
+          "build.ship_role"
+        ]
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы/фичи для Super Spy кражи ресурсов и знания чужого FC планеты.",
+      "priority": 225,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "economy",
+        "fleet"
+      ],
+      "source": [
+        "VP_ST03A.txt (Mike Ipatow 2:5080/12) про Super Spy/beam up/bum код; Shaskov bird.html/tactics контекст"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "Bird Super Spy mission rules"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "birdman",
+        "super-spy",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Кандидат на race-specific action mission.super_spy_steal. Без поддержки Super Spy/FC разведки в боте неприменим."
+    },
+    {
+      "id": "PB-GEN-DEF-101",
+      "kind": "pitfall",
+      "title": "Менять FC планет при угрозе Super Spy/bum-кражи",
+      "when": "threat_level >= 2 and planet_has_base",
+      "unless": null,
+      "then": {
+        "set": {
+          "defense.base_fc_policy": "distinct_from_ships"
+        }
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы на утечку ресурсов через Super Spy/bum и на ротацию FC планет.",
+      "priority": 210,
+      "scope": "planet",
+      "probes": [],
+      "objectives": [
+        "survive",
+        "economy"
+      ],
+      "source": [
+        "VP_ST03A.txt (Mike Ipatow): после первого случая противник привыкает менять FC; Super Spy может использовать известный FC"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "Super Spy / FC mechanics"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "anti-spy",
+        "fc",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Частично пересекается с PB-FED-MIL-007 (distinct FC при лизардах), но мотив другой (anti Super Spy). Нужна модель FC policy/rotation."
+    },
+    {
+      "id": "PB-FAS-MIL-101",
+      "kind": "strategic",
+      "title": "Фашист: pillage богатые тыловые планеты, не добивая население до нуля",
+      "when": "in_mid and threat_level <= 3",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.doctrine": "raid"
+        },
+        "actions": [
+          "build.ship_role"
+        ]
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы/фичи для pillage mission, дохода от pillage и состояния населения цели.",
+      "priority": 235,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "economy",
+        "fleet"
+      ],
+      "source": [
+        "VP_ST04A.txt (Edward Pukhov 2:5070/666) §Действия фашистов/пиладж; советы по выбору густонаселённых тыловых планет"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "Fascist Pillage mission"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "fascist",
+        "pillage",
+        "raid",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Ключевая раса-специфика Fascist. Нужны: mission.pillage, target_value по населению/доходу, правило не убивать популяцию в ноль для повторного pillage."
+    },
+    {
+      "id": "PB-FAS-MIL-102",
+      "kind": "tactical",
+      "title": "Фашист: Glory Device ловушка с 1kt топлива, warp9, intercept, FC pop",
+      "when": "threat_level >= 3 and fleet_escort_count >= 1",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.doctrine": "defend"
+        },
+        "actions": [
+          "build.ship_role"
+        ]
+      },
+      "expected": [],
+      "no_probe_reason": "Нет модели GD-ловушки (pop+intercept+1kt+warp9) и нет безопасного симулятора этого паттерна.",
+      "priority": 240,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "defend",
+        "survive"
+      ],
+      "source": [
+        "VP_ST04A.txt (Alexander Rybak 2:5020/791) §Glory; обсуждение pop/intercept/1kt/warp9"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "disputed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "HOST glory device behavior; note in source: 'На хосте GD рвется _без_топлива_'"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "fascist",
+        "glory-device",
+        "trap",
+        "host-specific",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Источник содержит оговорку о HOST-поведении GD без топлива; на PHost может отличаться. Нужна проверка перед реализацией."
+    },
+    {
+      "id": "PB-FAS-MIL-103",
+      "kind": "pitfall",
+      "title": "Фашист: не показывать один и тот же клоачник два хода подряд; не ходить одним кораблём",
+      "when": "in_mid and threat_level >= 2",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.doctrine": "raid"
+        }
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы на повторную видимость одного cloaker и на размер рейдовой группы.",
+      "priority": 210,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "survive",
+        "fleet"
+      ],
+      "source": [
+        "VP_ST04A.txt (Edward Pukhov) §Способы противодействия фашистов на рейде: не показывать клоачник два хода подряд, не прорываться одним кораблём"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": false,
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "fascist",
+        "cloak",
+        "raid",
+        "pitfall"
+      ],
+      "conflicts_with": [],
+      "notes": "Тактическая дисциплина рейда; для бота требует истории видимости/миссий cloaker'ов."
+    },
+    {
+      "id": "PB-PRV-MIL-101",
+      "kind": "tactical",
+      "title": "Приватир: rob+ tow — один грабит топливо, второй уводит цель",
+      "when": "in_mid and neighbor_race != 0",
+      "unless": "threat_level >= 4",
+      "then": {
+        "set": {
+          "fleet.doctrine": "raid",
+          "fleet.roles.tanker": 1
+        },
+        "actions": [
+          "mission.tow.low_engine_ship"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "tanker_pair_split_count",
+          "op": "==",
+          "value": 0
+        }
+      ],
+      "priority": 240,
+      "scope": "fleet",
+      "probes": [
+        "tanker_pair_split_count",
+        "tow_without_rendezvous"
+      ],
+      "objectives": [
+        "fleet",
+        "economy"
+      ],
+      "source": [
+        "VP_ST05A.txt (Edward Pukhov 2:5070/666) §Подготовка/Обезоруживание и захват; rob+отход+tow схема"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "Privateer rob mission, PHost tow rules"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "privateer",
+        "rob",
+        "tow",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Нужна явная mission.rob_ship и координация пары (robber+tower). Текущий tow action есть, но нет rob action/target selection."
+    },
+    {
+      "id": "PB-PRV-LOG-101",
+      "kind": "pitfall",
+      "title": "Против приватиров не ходить предсказуемым прямым маршрутом к планете",
+      "when": "neighbor_race == 5 and in_early",
+      "unless": null,
+      "then": {
+        "set": {
+          "logistics.fuel_margin_pct": 20
+        }
+      },
+      "expected": [
+        {
+          "probe": "fuel_budget_short_pct",
+          "op": "<=",
+          "value": 5
+        }
+      ],
+      "priority": 230,
+      "scope": "ship",
+      "probes": [
+        "fuel_budget_short_pct"
+      ],
+      "objectives": [
+        "survive"
+      ],
+      "source": [
+        "VP_ST05A.txt (Edward Pukhov) §Противодействия: не ходить предсказуемыми маршрутами, не заходить ценными неклоачными кораблями на планеты"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": false,
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "privateer",
+        "anti-privateer",
+        "route",
+        "pitfall",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Полноценное выражение требует route randomization/evasion feature. Текущий effect (fuel margin) лишь косвенный; главное — не давать rob+tow setup на предсказуемой точке."
+    },
+    {
+      "id": "PB-BRG-ECO-101",
+      "kind": "economic",
+      "title": "Борг: ранний Merlin и Refinery из-за нехватки дюраниума/нейтрония",
+      "when": "in_early and fleet_refinery_count < 1",
+      "unless": null,
+      "then": {
+        "set": {
+          "economy.alchemy_priority": "early"
+        },
+        "actions": [
+          "build.refinery_ship",
+          "build.alchemy_ship"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "fleet_refinery_count",
+          "op": ">=",
+          "value": 1,
+          "within_turns": [
+            1,
+            20
+          ]
+        }
+      ],
+      "priority": 215,
+      "scope": "global",
+      "probes": [],
+      "objectives": [
+        "economy",
+        "tech"
+      ],
+      "source": [
+        "VP_ST06A.txt (Michael Sakai 2:5020/868) §Borg: Merlin нужен, Refinery тоже; нехватка нейтрония/дюраниума"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost Alchemy/Refinery mechanics"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "borg",
+        "alchemy",
+        "refinery",
+        "early-game"
+      ],
+      "conflicts_with": [],
+      "notes": "Сходно с PB-FED-ECO-005/PB-GEN логикой, но для Borg критично из-за Biocide/mineral hunger. На существующих targets/actions.",
+      "no_probe_reason": "Нет специальной пробы на наличие/использование Merlin/Refinery у Borg; можно косвенно смотреть fleet_refinery_count/fleet_alchemy_count после добавления фичи."
+    },
+    {
+      "id": "PB-BRG-MIL-101",
+      "kind": "strategic",
+      "title": "Борг: Biocide — основной боевой корабль; не строить Annihilation",
+      "when": "in_mid and fleet_capital_count < 2",
+      "unless": "money < 800",
+      "then": {
+        "set": {
+          "fleet.roles.capital": 2,
+          "fleet.doctrine": "siege"
+        },
+        "actions": [
+          "build.ship_role"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "fleet_capital_count",
+          "op": ">=",
+          "value": 2,
+          "within_turns": [
+            1,
+            30
+          ]
+        }
+      ],
+      "priority": 225,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "fleet"
+      ],
+      "source": [
+        "VP_ST06A.txt (Michael Sakai) 'Annihilation ... не использовать. ... Biocide - главный и единственный боевой корабль Киборгов'"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": false,
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "borg",
+        "biocide",
+        "ship-choice"
+      ],
+      "conflicts_with": [],
+      "notes": "Нужна привязка роли capital к Biocide для Borg (hull preference). В текущей модели выражается только как bias к capital role.",
+      "no_probe_reason": "Нет пробы на состав капитальных hull-типов (Biocide vs Annihilation) — только role count."
+    },
+    {
+      "id": "PB-CRY-DEF-101",
+      "kind": "tactical",
+      "title": "Кристалл: минировать дальние подступы малыми web-полями (1 торпеда)",
+      "when": "(in_early or in_mid) and threat_level >= 2",
+      "unless": null,
+      "then": {
+        "set": {
+          "defense.mine_policy": "chokepoints",
+          "fleet.roles.minelayer": 1
+        },
+        "actions": [
+          "mission.lay_mines"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "minefield_coverage_pct",
+          "op": ">=",
+          "value": 50
+        }
+      ],
+      "priority": 235,
+      "scope": "global",
+      "probes": [
+        "minefield_coverage_pct"
+      ],
+      "objectives": [
+        "defend",
+        "deny"
+      ],
+      "source": [
+        "VP_ST07A.txt (John Matvievsky 2:5040/6.25; Vano Opulsky 2:463/246) о дальних подступах, 10 Mk4, mdq/1-торпедные web"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost web mine rules"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "crystal",
+        "web-mines",
+        "defense"
+      ],
+      "conflicts_with": [],
+      "notes": "Crystal-специфика: web поля видны/работают иначе; 1 торпеда Mk7 даёт радиус 9 (диаметр 18) — дешёвый барьер. Для общего движка выражается как mine policy+minelayer role."
+    },
+    {
+      "id": "PB-CRY-MIL-101",
+      "kind": "pitfall",
+      "title": "Кристалл: цель web — урон/остановка при взрыве, а не вечное удержание корабля",
+      "when": "neighbor_race == 7 and threat_level >= 2",
+      "unless": null,
+      "then": {
+        "set": {
+          "defense.mine_policy": "chokepoints"
+        },
+        "actions": [
+          "mission.lay_mines"
+        ]
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы на эффективность web-ловушек и потери топлива врага в web.",
+      "priority": 200,
+      "scope": "global",
+      "probes": [
+        "minefield_coverage_pct"
+      ],
+      "objectives": [
+        "defend",
+        "deny"
+      ],
+      "source": [
+        "VP_ST07A.txt (John Matvievsky): 'Страшен _взрыв_ вражеского корабля в вебах, а не нахождение его в них'; web drains 25kt/turn"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost web drain/hit"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "crystal",
+        "web-mines",
+        "pitfall"
+      ],
+      "conflicts_with": [],
+      "notes": "Доктринальное ограничение: не тратить ресурсы на удержание крупного корабля в web бесконечно; выгоднее заставлять подрывы/сжигать топливо."
+    },
+    {
+      "id": "PB-ROB-ECO-101",
+      "kind": "economic",
+      "title": "Робот: Merlin+Refinery и непрерывный рост экономики; топливо/дюраний в дефиците",
+      "when": "in_early and (fleet_refinery_count < 1 or fleet_alchemy_count < 1)",
+      "unless": null,
+      "then": {
+        "set": {
+          "economy.alchemy_priority": "early",
+          "economy.build_priority": [
+            "factories",
+            "mines",
+            "defense",
+            "tech"
+          ]
+        },
+        "actions": [
+          "build.refinery_ship",
+          "build.alchemy_ship"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "fleet_refinery_count",
+          "op": ">=",
+          "value": 1,
+          "within_turns": [
+            1,
+            20
+          ]
+        }
+      ],
+      "priority": 215,
+      "scope": "global",
+      "probes": [],
+      "objectives": [
+        "economy",
+        "tech"
+      ],
+      "source": [
+        "VP_ST08.M01.txt (Mikhail Markeev, michael@opsb.ru) стратегия Робота: Merlin нужен, Refinery тоже; экономика планомерно и безостановочно"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost Alchemy/Refinery"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "robot",
+        "alchemy",
+        "economy"
+      ],
+      "conflicts_with": [],
+      "notes": "Совместимо с существующими targets/actions; дополняет общий экономический профиль для Robot.",
+      "no_probe_reason": "Нет специальной пробы на экономический рост Robot; используем косвенные метрики mines/factories/income."
+    },
+    {
+      "id": "PB-ROB-MIL-101",
+      "kind": "strategic",
+      "title": "Робот: Cat's Paw — минёр/буксир, не основной боевой корабль",
+      "when": "in_mid and fleet_minelayer_count < 1",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.roles.minelayer": 1
+        },
+        "actions": [
+          "build.ship_role",
+          "mission.lay_mines"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "fleet_minelayer_count",
+          "op": ">=",
+          "value": 1,
+          "within_turns": [
+            1,
+            20
+          ]
+        }
+      ],
+      "priority": 210,
+      "scope": "fleet",
+      "probes": [
+        "minefield_coverage_pct"
+      ],
+      "objectives": [
+        "defend",
+        "fleet"
+      ],
+      "source": [
+        "VP_ST08.M01.txt (Mikhail Markeev): Cat's Paw — только миноукладчик и тягач, не боец"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": false,
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "robot",
+        "cats-paw",
+        "minelayer",
+        "role"
+      ],
+      "conflicts_with": [],
+      "notes": "На существующих features/actions. Помогает не тратить Cat's Paw в роль combat."
+    },
+    {
+      "id": "PB-EMP-ECO-101",
+      "kind": "economic",
+      "title": "Империя: не делать ранний SSD-блиц, сначала экономика и базы",
+      "when": "in_early and (bases < 2 or planets_owned < 8)",
+      "unless": "threat_level >= 4",
+      "then": {
+        "set": {
+          "economy.base_priority": "high",
+          "economy.build_priority": [
+            "factories",
+            "mines",
+            "defense",
+            "tech"
+          ]
+        },
+        "actions": [
+          "build.base"
+        ]
+      },
+      "expected": [
+        {
+          "metric": "bases",
+          "op": ">=",
+          "value": 2,
+          "within_turns": [
+            1,
+            20
+          ]
+        }
+      ],
+      "priority": 225,
+      "scope": "global",
+      "probes": [],
+      "objectives": [
+        "economy",
+        "expand"
+      ],
+      "source": [
+        "VP_ST09.M01.txt (Igor Shashkov, трактат об Эвилах) §§Блицкриги противопоказаны/Правильное начало: 2 Larges, база к 4 ходу"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": false,
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "empire",
+        "early-game",
+        "anti-blitz"
+      ],
+      "conflicts_with": [],
+      "notes": "Империя слаба экономически в начале; ранний SSD-блиц обычно злить соседа и не окупается. На существующих targets.",
+      "no_probe_reason": "Нет пробы на \"ранний SSD blitz\"; можно косвенно проверять рост bases/planets_owned/ship_count."
+    },
+    {
+      "id": "PB-EMP-MIL-101",
+      "kind": "tactical",
+      "title": "Империя: Gorbie идёт с запасом supplies для прохода по минным полям",
+      "when": "in_mid and fleet_capital_count >= 1",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.doctrine": "siege"
+        },
+        "actions": [
+          "build.ship_role"
+        ]
+      },
+      "expected": [],
+      "no_probe_reason": "Нет пробы на запас supplies у атакующего Gorbie и прохождение минных полей.",
+      "priority": 210,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "fleet",
+        "survive"
+      ],
+      "source": [
+        "VP_ST09.M01.txt (Igor Shashkov): Gorbie получает не более 10% за подрыв, иметь supplies на 2 подрыва; стандартный load 20-30 кланов, 120-180 fighters, 100 supplies"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "mine hit damage behavior (source claim)"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "empire",
+        "gorbie",
+        "mines",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Требует cargo/loadout policy по роли (supplies_for_mine_hits). Сейчас нет target/action для loadout."
+    },
+    {
+      "id": "PB-GEN-ECO-101",
+      "kind": "mechanic",
+      "title": "Не строить шахты/фабрики выше налогово-безопасного лимита без запаса счастья",
+      "when": "in_early or in_mid",
+      "unless": null,
+      "then": {
+        "set": {
+          "economy.mine_target": 50,
+          "economy.factory_target": "max",
+          "economy.happy_target": 60
+        }
+      },
+      "expected": [
+        {
+          "probe": "tax_happiness_margin",
+          "op": ">=",
+          "value": 0
+        }
+      ],
+      "priority": 135,
+      "scope": "global",
+      "probes": [
+        "tax_happiness_margin"
+      ],
+      "objectives": [
+        "economy",
+        "survive"
+      ],
+      "source": [
+        "VP_NATIV.txt: 'Каждые 170 шахт и/или фабрик для аборигенов и 240 для колонистов снижают на 1% возможный (безопасный) налог'; VP_STRAT.txt (Edward Pukhov) про 50 шахт"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost Happiness/Taxation formulas"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "economy",
+        "mines",
+        "happiness",
+        "refines-PB-GEN-ECO-001"
+      ],
+      "conflicts_with": [
+        "PB-GEN-ECO-001"
+      ],
+      "notes": "Конкретизирует PB-GEN-ECO-001 числом структуры->налоговая пенальта. Числа из VP_NATIV; в PHost точная формула может отличаться, поэтому статус probable."
+    },
+    {
+      "id": "PB-GEN-MIL-101",
+      "kind": "pitfall",
+      "title": "После боя у повреждённого победителя пушки могут быть разряжены",
+      "when": "in_mid and doctrine_is_offensive",
+      "unless": null,
+      "then": {
+        "set": {
+          "fleet.doctrine": "raid"
+        }
+      },
+      "expected": [],
+      "no_probe_reason": "Нет battle-simulator/VCR probe для состояния зарядки орудий после боя.",
+      "priority": 160,
+      "scope": "fleet",
+      "probes": [],
+      "objectives": [
+        "fleet",
+        "survive"
+      ],
+      "source": [
+        "VP_STRAT.txt (Michael Sakai 2:5020/868): после победы при защите <100% пушки разряжены и должны зарядиться минимум до 60% перед залпом"
+      ],
+      "provenance": {
+        "confidence": "medium",
+        "status": "probable",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "HOST/PHost combat behavior (needs confirmation)"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "combat",
+        "pitfall",
+        "new_feature_candidate"
+      ],
+      "conflicts_with": [],
+      "notes": "Важный бойцовый нюанс для цепочек боёв/перехватов. Невыразим напрямую в policy targets; нужен боевой планировщик/симулятор."
+    },
+    {
+      "id": "PB-GEN-CLK-102",
+      "kind": "tactical",
+      "title": "Web mines ловят клокеры с шансом 5%/ly независимо от cloak",
+      "when": "neighbor_race in [3,4,5,7,10] and threat_level >= 2",
+      "unless": null,
+      "then": {
+        "set": {
+          "defense.mine_policy": "chokepoints",
+          "fleet.roles.minelayer": 1
+        },
+        "actions": [
+          "mission.lay_mines"
+        ]
+      },
+      "expected": [
+        {
+          "probe": "minefield_coverage_pct",
+          "op": ">=",
+          "value": 50
+        }
+      ],
+      "priority": 238,
+      "scope": "global",
+      "probes": [
+        "minefield_coverage_pct"
+      ],
+      "objectives": [
+        "defend",
+        "deny"
+      ],
+      "source": [
+        "VP_CLOAC.txt §§Web Mines; VP_MINES.txt §web probability 5%"
+      ],
+      "provenance": {
+        "confidence": "high",
+        "status": "confirmed",
+        "mechanics_dependent": true,
+        "checked_against": [
+          "PHost mine/cloak rules"
+        ],
+        "extraction": "paraphrase"
+      },
+      "tags": [
+        "cloak",
+        "web",
+        "mines",
+        "anti-cloak"
+      ],
+      "conflicts_with": [],
+      "notes": "Для анти-клокера web полезнее обычного поля: обычные мины дают клокеру сниженный шанс по формулам, web бьёт как по обычному кораблю (5%/ly)."
+    }
+  ]
+}

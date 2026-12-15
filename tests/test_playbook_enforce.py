@@ -22,9 +22,11 @@ from vgap_bot.economy import EconomySettings, plan_economy
 from vgap_bot.military import MilitarySettings
 from vgap_bot.player import PlayerBot
 from vgap_bot.playbook_enforce import (
+    OBJECT_WHITELIST,
     ROLE_PREFIX,
     TARGETS_ENV,
     WHITELIST,
+    apply_object_policy,
     apply_policy,
     resolve_allowed_targets,
     run_enforce,
@@ -197,6 +199,8 @@ class EnforceOnRealRstTests(unittest.TestCase):
             "targets",
             "applied",
             "skipped",
+            "applied_object",
+            "skipped_object",
             "conflicts",
             "unresolved",
             "counts",
@@ -344,6 +348,8 @@ class EnforceErrorTests(unittest.TestCase):
         self.assertEqual(decision.inputs["fired"], [])
         self.assertEqual(decision.inputs["applied"], {})
         self.assertEqual(decision.inputs["skipped"], {})
+        self.assertEqual(decision.inputs["applied_object"], {})
+        self.assertEqual(decision.inputs["skipped_object"], {})
         self.assertEqual(
             command_signature(turn.commands),
             command_signature(self.off.commands),
@@ -501,6 +507,152 @@ class ApplyPolicyTests(unittest.TestCase):
             )
             plan = plan_economy(world, economy, None)
         self.assertEqual(plan.tax_policy, "max")
+
+
+class ApplyObjectPolicyTests(unittest.TestCase):
+    """Stage 4C: per-object targets go through the object whitelist."""
+
+    def test_planet_dp_mode_is_applied(self):
+        economy, applied, skipped = apply_object_policy(
+            {"planet:17": {"defense.dp_mode": "max"}},
+            EconomySettings(),
+        )
+        self.assertEqual(skipped, {})
+        self.assertEqual(economy.planet_dp_mode, {17: "max"})
+        entry = applied["planet:17:defense.dp_mode"]
+        self.assertEqual(
+            (entry["object"], entry["target"], entry["old"], entry["new"]),
+            ("planet:17", "defense.dp_mode", None, "max"),
+        )
+        self.assertTrue(entry["changed"])
+        self.assertIn("defense.dp_mode", OBJECT_WHITELIST)
+
+    def test_unsupported_objects_and_targets_are_skipped(self):
+        economy, applied, skipped = apply_object_policy(
+            {
+                "ship:108": {"logistics.fuel_margin_pct": 20},
+                "planet:18": {
+                    "economy.happy_target": 62,
+                    "defense.dp_mode": "banana",
+                },
+                "planet:0": {"defense.dp_mode": "max"},
+                "planet:x": {"defense.dp_mode": "max"},
+            },
+            EconomySettings(),
+        )
+        self.assertEqual(applied, {})
+        self.assertEqual(economy.planet_dp_mode, {})
+        self.assertIn(
+            "only planet", skipped["ship:108:logistics.fuel_margin_pct"]
+        )
+        self.assertIn(
+            "object whitelist", skipped["planet:18:economy.happy_target"]
+        )
+        self.assertIn("invalid", skipped["planet:18:defense.dp_mode"])
+        self.assertIn("planet:0", skipped)
+        self.assertIn("planet:x", skipped)
+
+    def test_target_filter_is_respected(self):
+        economy, applied, skipped = apply_object_policy(
+            {"planet:17": {"defense.dp_mode": "max"}},
+            EconomySettings(),
+            allowed_targets="economy.tax_policy",
+        )
+        self.assertEqual(applied, {})
+        self.assertEqual(economy.planet_dp_mode, {})
+        self.assertIn("target filter", skipped["planet:17:defense.dp_mode"])
+        economy, applied, _skipped = apply_object_policy(
+            {"planet:17": {"defense.dp_mode": "minimum"}},
+            EconomySettings(),
+            allowed_targets="defense.*",
+        )
+        self.assertEqual(economy.planet_dp_mode, {17: "minimum"})
+        self.assertIn("planet:17:defense.dp_mode", applied)
+
+    def test_input_settings_are_not_mutated(self):
+        settings = EconomySettings(planet_dp_mode={1: "minimum"})
+        economy, _applied, _skipped = apply_object_policy(
+            {"planet:17": {"defense.dp_mode": "max"}}, settings
+        )
+        self.assertEqual(settings.planet_dp_mode, {1: "minimum"})
+        self.assertEqual(economy.planet_dp_mode, {1: "minimum", 17: "max"})
+        self.assertIsNot(economy.planet_dp_mode, settings.planet_dp_mode)
+
+
+class EnforceObjectOnRealRstTests(unittest.TestCase):
+    """Stage 4C on G1: planet object targets reach the economy settings."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+        self.world = World.from_rst(self.rst)
+
+    def enforce(self, **kwargs):
+        with clean_env():
+            return run_enforce(
+                self.world,
+                rst=self.rst,
+                settings=EconomySettings(),
+                mode="enforce",
+                context={"host_is_phost": True},
+                **kwargs,
+            )
+
+    def test_planet_object_targets_reach_economy_settings(self):
+        outcome = self.enforce()
+        payload = outcome.payload
+        json.dumps(payload)
+        self.assertIsNone(payload["error"])
+        # OV-GEN-01 replaces the HOST breakpoints with max; PB-GEN-DEF-002
+        # asks for the one-post minimum on the other planets.
+        planet_500 = payload["applied_object"]["planet:500:defense.dp_mode"]
+        self.assertEqual(planet_500["new"], "max")
+        self.assertEqual(planet_500["winner"], "OV-GEN-01")
+        self.assertEqual(
+            payload["applied_object"]["planet:111:defense.dp_mode"]["new"],
+            "minimum",
+        )
+        self.assertEqual(outcome.economy.planet_dp_mode.get(500), "max")
+        self.assertTrue(outcome.economy.planet_dp_mode)
+        self.assertLessEqual(
+            set(outcome.economy.planet_dp_mode.values()),
+            {"minimum", "max", "breakpoints"},
+        )
+        # The global defense.dp_mode is still not enforced: only the
+        # per-planet object target is consumed.
+        self.assertIn("defense.dp_mode", payload["skipped"])
+        counts = payload["counts"]
+        self.assertEqual(
+            counts["applied_object"], len(payload["applied_object"])
+        )
+        self.assertEqual(
+            counts["object_targets_skipped"], len(payload["skipped_object"])
+        )
+        outcome.decision.validate()
+
+    def test_target_filter_skips_object_targets(self):
+        outcome = self.enforce(targets="economy.tax_policy")
+        self.assertEqual(outcome.economy.planet_dp_mode, {})
+        self.assertEqual(outcome.payload["applied_object"], {})
+        reasons = outcome.payload["skipped_object"]
+        self.assertTrue(reasons)
+        for reason in reasons.values():
+            self.assertIn("target filter", reason)
+
+    def test_enforced_settings_reach_plan_economy(self):
+        with clean_env():
+            off = PlayerBot(decisions_dir=None).plan(self.rst)
+            turn = PlayerBot(
+                decisions_dir=None,
+                playbook_mode="enforce",
+                playbook_context={"host_is_phost": True},
+            ).plan(self.rst)
+        # Planet 459 has no defense posts and is still growing factories:
+        # the minimum mode keeps one post, the classic rule keeps zero.
+        self.assertEqual(off.economy.planet(459).defposts, 0)
+        self.assertEqual(turn.economy.planet(459).defposts, 1)
 
 
 # ---------------------------------------------------------------------------

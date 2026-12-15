@@ -105,15 +105,22 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
 - Полный набор: **1956 OK (skipped=7)**, exit 0.
 - `ruff check` новых/изменённых файлов: чисто.
 
+## Проверки (Stage 4C, 2026-12-15)
+
+- `tests.test_bot_economy` + `tests.test_playbook_enforce` + targeted
+  (`tests.test_playbook_shadow tests.test_playbook_golden tests.test_rule_engine`):
+  зелёные; полный набор **1987 OK (skipped=7)**.
+- `ruff check` изменённых файлов: чисто.
+
 ## Следующий шаг: A/B
 
 1. Панель PHost: `off` vs `enforce` на одинаковых seed/расах; сравнить MP,
    пробы, RED/Yellow-предупреждения хоста, расход топлива, постройки и
    суммарный score.
 2. Отдельно проверить вклад каждого whitelisted target (tax_policy,
-   credit_reserve, doctrine, roles, dry_streak_limit), чтобы принять или
-   отклонить правило по эффекту, а не по факту применения.
-3. Object-aware targets (`ship.<id>.*`, `planet.<id>.*`) и недостающие поля
-   настроек (`dp_mode`, `mine_policy`, ...), после чего расширять whitelist.
+   credit_reserve, doctrine, roles, dry_streak_limit) и нового object-target
+   `defense.dp_mode`, чтобы принять или отклонить правило по эффекту.
+3. Post-plan consumer для ship logistics object targets (`fuel_margin_pct`,
+   `round_trip_when_no_refuel`) и недостающие поля (`mine_policy`, ...).
 4. Решить, нужен ли rule-level whitelist/allowlist и как хранить A/B-версии
    state book.

@@ -137,6 +137,15 @@ class EconomySettings:
     #: colonist hull on the starting drive (engine tech 1) cannot reach its
     #: targets, so expansion stalls (user rule).
     engine_tech_floor: int = 7
+    #: Per-planet defense-post mode from object-aware playbook targets
+    #: (``defense.dp_mode`` on ``planet:<id>``).  ``"minimum"`` keeps at
+    #: least one post, ``"max"`` builds to the planet's defense cap once the
+    #: defense phase is reached, ``"breakpoints"`` is obsolete HOST
+    #: semantics and is ignored (the PHost override OV-GEN-01 replaces it
+    #: with ``max``).  An empty mapping keeps the classic targets.  The
+    #: dataclass is frozen, but ``replace`` shares this mapping: callers must
+    #: copy it before writing (``playbook_enforce`` does).
+    planet_dp_mode: dict[int, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -827,6 +836,37 @@ def choose_native_tax(
 # ---------------------------------------------------------------------------
 # Production
 # ---------------------------------------------------------------------------
+#: ``defense.dp_mode`` values the economy planner consumes.  ``breakpoints``
+#: is accepted for compatibility but ignored: it is HOST-only semantics
+#: (fighter/beam steps) and PHost defence is continuous, so the PHost
+#: override OV-GEN-01 replaces it with ``max`` anyway.
+DP_MODES = ("minimum", "max", "breakpoints")
+
+
+def _defense_mode_target(
+    planet: WorldPlanet,
+    defposts: int,
+    mode: str | None,
+    *,
+    defense_phase: bool,
+) -> int:
+    """Apply a per-planet ``defense.dp_mode`` to the classic defense target.
+
+    ``minimum`` raises the target to one post (never above the cap) even
+    while factories/mines still grow: ``_pay_for_builds`` keeps paying
+    factories and mines first, so the build priority is unchanged.
+    ``max`` only lifts the target to the cap in the defense phase
+    (factories and mines at their caps), where the classic rule already
+    gates on value and base; a below-threshold planet gets the cap too.
+    ``breakpoints`` and unknown modes keep the classic target.
+    """
+    if mode == "max":
+        return planet.defense_cap if defense_phase else defposts
+    if mode == "minimum":
+        return max(defposts, min(1, planet.defense_cap))
+    return defposts
+
+
 def production_targets(
     planet: WorldPlanet, *, value: float, settings: EconomySettings
 ) -> tuple[int, int, int]:
@@ -837,10 +877,15 @@ def production_targets(
     so the host cannot spend the planet's resources in the wrong order.  A
     colony without a base is the exception once it has its first 100
     factories: mines come next (fuel/minerals) before factories above 100.
+
+    ``settings.planet_dp_mode`` (object-aware playbook target
+    ``defense.dp_mode``) adjusts only the defence request of the named
+    planet; without an entry the classic targets are returned unchanged.
     """
     factory_cap = planet.factory_cap
     mine_cap = planet.mine_cap
     defense_cap = planet.defense_cap
+    mode = (settings.planet_dp_mode or {}).get(planet.id)
 
     factories = factory_cap
     mines = planet.mines
@@ -858,15 +903,26 @@ def production_targets(
         and planet.factories < factory_cap
         and planet.mines < bootstrap_mines
     ):
-        return planet.factories, bootstrap_mines, defposts
+        return (
+            planet.factories,
+            bootstrap_mines,
+            _defense_mode_target(
+                planet, defposts, mode, defense_phase=False
+            ),
+        )
 
+    defense_phase = False
     if planet.factories >= factory_cap:
         mines = mine_cap
         if planet.mines >= mine_cap:
+            defense_phase = True
             if planet.has_base or value >= settings.defense_value_threshold:
                 defposts = defense_cap
             else:
                 defposts = min(defense_cap, max(planet.defposts, 50))
+    defposts = _defense_mode_target(
+        planet, defposts, mode, defense_phase=defense_phase
+    )
     return factories, mines, defposts
 
 
@@ -1640,6 +1696,7 @@ __all__ = [
     "ColonyTarget",
     "DEFAULT_MAX_PLANETARY_INCOME",
     "DEFENSE_COST",
+    "DP_MODES",
     "EconomyPlan",
     "EconomySettings",
     "FACTORY_COST",

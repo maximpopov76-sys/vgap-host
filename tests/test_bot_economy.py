@@ -24,9 +24,7 @@ from vgap_bot import PlayerBot, World, parse_rst, read_trn, trn_from_rst, write_
 from vgap_bot.economy import (
     CARGO_CREDITS,
     CARGO_D,
-    CARGO_M,
     CARGO_SUPPLIES,
-    CARGO_T,
     BASE_COST_CREDITS,
     DEFAULT_MAX_PLANETARY_INCOME,
     MIN_TAXABLE_COLONIST_CLANS,
@@ -555,6 +553,137 @@ class ProductionTests(unittest.TestCase):
             planet, value=0.0, settings=EconomySettings()
         )
         self.assertLessEqual(defposts, max(50, planet.defposts))
+
+
+class DefenseModeTests(unittest.TestCase):
+    """Stage 4C: per-planet ``defense.dp_mode`` object target."""
+
+    @staticmethod
+    def defense_phase_planet(**kwargs) -> WorldPlanet:
+        return make_planet(
+            Id=17, colonists=1000, factories=130, mines=228, **kwargs
+        )
+
+    def test_empty_mapping_keeps_the_classic_targets(self):
+        planet = self.defense_phase_planet()
+        classic = production_targets(
+            planet, value=100.0, settings=EconomySettings()
+        )
+        empty = production_targets(
+            planet, value=100.0, settings=EconomySettings(planet_dp_mode={})
+        )
+        other_planet = production_targets(
+            planet,
+            value=100.0,
+            settings=EconomySettings(planet_dp_mode={999: "max"}),
+        )
+        self.assertEqual(classic, empty)
+        self.assertEqual(classic, other_planet)
+
+    def test_max_builds_to_the_cap_in_the_defense_phase(self):
+        planet = self.defense_phase_planet()
+        classic = production_targets(
+            planet, value=0.0, settings=EconomySettings()
+        )
+        capped = production_targets(
+            planet,
+            value=0.0,
+            settings=EconomySettings(planet_dp_mode={17: "max"}),
+        )
+        # Below the value threshold the classic rule keeps 50 posts; the
+        # mode bypasses that gating and asks for the whole cap.
+        self.assertEqual(classic[2], min(planet.defense_cap, max(0, 50)))
+        self.assertEqual(capped[2], planet.defense_cap)
+        self.assertEqual(classic[:2], capped[:2])
+
+    def test_max_does_not_jump_before_the_defense_phase(self):
+        planet = make_planet(Id=17, colonists=1000)
+        classic = production_targets(
+            planet, value=0.0, settings=EconomySettings()
+        )
+        capped = production_targets(
+            planet,
+            value=0.0,
+            settings=EconomySettings(planet_dp_mode={17: "max"}),
+        )
+        self.assertEqual(classic, capped)
+
+    def test_minimum_keeps_one_post(self):
+        growing = make_planet(Id=17, colonists=1000)
+        self.assertEqual(
+            production_targets(
+                growing, value=0.0, settings=EconomySettings()
+            )[2],
+            0,
+        )
+        self.assertEqual(
+            production_targets(
+                growing,
+                value=0.0,
+                settings=EconomySettings(planet_dp_mode={17: "minimum"}),
+            )[2],
+            1,
+        )
+        # Never lowers the classic target and never exceeds the cap.
+        done = self.defense_phase_planet()
+        classic = production_targets(
+            done, value=0.0, settings=EconomySettings()
+        )
+        minimum = production_targets(
+            done,
+            value=0.0,
+            settings=EconomySettings(planet_dp_mode={17: "minimum"}),
+        )
+        self.assertEqual(minimum[2], classic[2])
+        # No population means no defense cap: no post is requested.
+        empty = make_planet(Id=18, colonists=0)
+        self.assertEqual(
+            production_targets(
+                empty,
+                value=0.0,
+                settings=EconomySettings(planet_dp_mode={18: "minimum"}),
+            )[2],
+            0,
+        )
+
+    def test_breakpoints_is_ignored(self):
+        planet = self.defense_phase_planet()
+        classic = production_targets(
+            planet, value=0.0, settings=EconomySettings()
+        )
+        breakpoints = production_targets(
+            planet,
+            value=0.0,
+            settings=EconomySettings(planet_dp_mode={17: "breakpoints"}),
+        )
+        self.assertEqual(classic, breakpoints)
+
+    def test_settings_are_not_mutated(self):
+        settings = EconomySettings(planet_dp_mode={17: "max"})
+        production_targets(
+            self.defense_phase_planet(), value=0.0, settings=settings
+        )
+        self.assertEqual(settings.planet_dp_mode, {17: "max"})
+
+    def test_plan_economy_uses_the_mode(self):
+        # Small world below the value threshold: the classic rule asks for
+        # 50 posts, the max mode for the whole cap.  The stores pay for both.
+        planet = make_planet(
+            Id=17,
+            colonists=500,
+            factories=120,
+            mines=217,
+            supplies=500,
+            credits=1000,
+        )
+        world = make_world([planet])
+        classic = plan_economy(world, EconomySettings()).planet(17)
+        capped = plan_economy(
+            world, EconomySettings(planet_dp_mode={17: "max"})
+        ).planet(17)
+        self.assertEqual(classic.defposts, 50)
+        self.assertEqual(capped.defposts, planet.defense_cap)
+        self.assertGreater(capped.defposts, classic.defposts)
 
 
 class ColonyProductionTests(unittest.TestCase):

@@ -28,17 +28,24 @@ In enforce mode:
        fleet.roles.<role>              -> MilitarySettings.role_bias[role]
        logistics.dry_streak_limit      -> MilitarySettings.fuel_wait_limit
 
+   and, from the object-aware targets (``target_scope: object``) only::
+
+       planet:<id>:defense.dp_mode     -> EconomySettings.planet_dp_mode[id]
+
    ``fleet.roles.*`` accepts the roles ``plan_military`` really consumes
    (the ones :meth:`StrategyState.military_settings` keeps); the conceptual
    ``warship_*`` names are mapped through ``strategy.ROLE_TO_PLANNER`` and
    support roles (freighter, tanker, ...) are skipped with a reason.  Role
    counts are added to the existing bias, like the strategy profile does.
+   Ship object targets (``logistics.*`` fuel budget) are skipped: they need
+   a post-plan layer with real ship tasks.
 
-Every other policy target is recorded in ``skipped`` with a reason.  The
-outcome becomes one ``bookkeeping`` :class:`~vgap_bot.decisions.Decision`
-(actor ``empire``, command ``playbook-enforce``) and the JSON-safe payload is
-stored in ``TurnPlan.playbook_enforce``.  In enforce mode the post-plan
-shadow run is not called: it would do a second ``step`` for the same turn.
+Every other policy target is recorded in ``skipped`` with a reason (object
+targets in ``skipped_object``).  The outcome becomes one ``bookkeeping``
+:class:`~vgap_bot.decisions.Decision` (actor ``empire``, command
+``playbook-enforce``) and the JSON-safe payload is stored in
+``TurnPlan.playbook_enforce``.  In enforce mode the post-plan shadow run is
+not called: it would do a second ``step`` for the same turn.
 
 Loading, validation, engine, state and application errors are caught: the
 turn falls back to the untouched settings and continues with an error
@@ -78,6 +85,15 @@ WHITELIST = (
 PLANNER_ROLES = frozenset(
     {"escort", "cruiser", "capital", "carrier", "minelayer", "sweeper", "scout"}
 )
+
+#: Object kind the economy planner consumes (``planet:<id>``).
+PLANET_KIND = "planet"
+PLANET_PREFIX = PLANET_KIND + ":"
+
+#: Object-scoped policy targets with a direct lever on the settings.  Ship
+#: targets (``logistics.*``) are not here: they need real ``ShipTask`` values
+#: and therefore a post-plan layer.
+OBJECT_WHITELIST = ("defense.dp_mode",)
 
 
 @dataclass(frozen=True)
@@ -259,6 +275,92 @@ def apply_policy(
     return economy, military, applied, skipped
 
 
+def apply_object_policy(
+    object_policy: Mapping[str, Mapping[str, Any]] | None,
+    settings: Any = None,
+    *,
+    winners: Mapping[str, Any] | None = None,
+    emitted_by: Mapping[str, Any] | None = None,
+    allowed_targets: Any = None,
+) -> tuple[Any, dict, dict]:
+    """Apply the whitelisted per-object targets to a copy of *settings*.
+
+    *object_policy* is ``RuleEngineResult.object_policies``
+    (``{object_key: {target: value}}``).  Returns ``(economy, applied,
+    skipped)``: ``applied``/``skipped`` use ``<object>:<target>`` keys (an
+    object-level error uses just the object key).  Only ``planet:<id>`` with
+    ``defense.dp_mode`` is consumed in v0; ship objects and other targets are
+    skipped with a reason.  The passed settings (and their
+    ``planet_dp_mode`` mapping) are never modified.
+    """
+    from dataclasses import replace
+
+    from .economy import DP_MODES, EconomySettings
+
+    allowed = resolve_allowed_targets(allowed_targets)
+    economy = replace(settings) if settings is not None else EconomySettings()
+    # ``replace`` copies the dataclass but not the mutable mapping: work on
+    # our own copy so the caller's ``planet_dp_mode`` stays untouched.
+    modes = dict(economy.planet_dp_mode or {})
+    applied: dict[str, dict] = {}
+    skipped: dict[str, str] = {}
+
+    for object_key in sorted(object_policy or {}):
+        records = object_policy[object_key] or {}
+        kind, _, raw_id = str(object_key).partition(":")
+        planet_id = 0
+        if kind == PLANET_KIND:
+            try:
+                planet_id = int(raw_id)
+            except (TypeError, ValueError):
+                planet_id = 0
+            if planet_id <= 0:
+                skipped[str(object_key)] = (
+                    f"invalid planet object id {raw_id!r}"
+                )
+                continue
+        for target in sorted(records):
+            value = records[target]
+            key = f"{object_key}:{target}"
+            if kind != PLANET_KIND:
+                skipped[key] = (
+                    f"object kind {kind!r} is not consumed by the economy "
+                    "planner (only planet:*)"
+                )
+                continue
+            if not _target_allowed(target, allowed):
+                skipped[key] = (
+                    "target is disabled by the experiment target filter"
+                )
+                continue
+            if target not in OBJECT_WHITELIST:
+                skipped[key] = (
+                    "target is not enforced (not in the object whitelist)"
+                )
+                continue
+            if not isinstance(value, str) or value not in DP_MODES:
+                skipped[key] = (
+                    f"invalid value {value!r}: expected one of "
+                    f"{_reason_list(DP_MODES)}"
+                )
+                continue
+            old = modes.get(planet_id)
+            modes[planet_id] = value
+            applied[key] = {
+                "object": str(object_key),
+                "target": target,
+                "old": old,
+                "new": value,
+                "changed": old != value,
+                "winner": (winners or {}).get(key),
+                "emitted_by": list((emitted_by or {}).get(key) or ()),
+            }
+
+    if modes != (economy.planet_dp_mode or {}):
+        economy = replace(economy, planet_dp_mode=modes)
+    return economy, applied, skipped
+
+
 def _payload(
     *,
     bundle: Any,
@@ -266,6 +368,8 @@ def _payload(
     result: Any,
     applied: dict,
     skipped: dict,
+    applied_object: dict,
+    skipped_object: dict,
     error: str | None,
 ) -> dict:
     """Deterministic, JSON-safe trace of one enforce pass."""
@@ -279,8 +383,11 @@ def _payload(
         "emitted_by": {},
         "policy": {},
         "targets": {},
+        "object_targets": {},
         "applied": dict(applied),
         "skipped": dict(skipped),
+        "applied_object": dict(applied_object),
+        "skipped_object": dict(skipped_object),
         "conflicts": [],
         "unresolved": {},
         "counts": {
@@ -297,6 +404,8 @@ def _payload(
             "overrides": 0,
             "applied": len(applied),
             "targets_skipped": len(skipped),
+            "applied_object": len(applied_object),
+            "object_targets_skipped": len(skipped_object),
         },
         "error": error,
     }
@@ -304,8 +413,12 @@ def _payload(
         payload.update(_summarize(result))
         payload["applied"] = dict(applied)
         payload["skipped"] = dict(skipped)
+        payload["applied_object"] = dict(applied_object)
+        payload["skipped_object"] = dict(skipped_object)
         payload["counts"]["applied"] = len(applied)
         payload["counts"]["targets_skipped"] = len(skipped)
+        payload["counts"]["applied_object"] = len(applied_object)
+        payload["counts"]["object_targets_skipped"] = len(skipped_object)
     return payload
 
 
@@ -333,6 +446,13 @@ def _decision(world: Any, payload: dict) -> Any:
             f"{counts.get('unresolved', 0)} unresolved, "
             f"{conflicts} conflict{'s' if conflicts != 1 else ''}"
         )
+        applied_object = int(counts.get("applied_object", 0))
+        skipped_object = int(counts.get("object_targets_skipped", 0))
+        if applied_object or skipped_object:
+            reason += (
+                f", {applied_object} object applied, "
+                f"{skipped_object} object skipped"
+            )
     return Decision(
         turn=int(world.turn),
         race=int(world.player),
@@ -394,6 +514,8 @@ def run_enforce(
     economy, military = base_economy, base_military
     applied: dict = {}
     skipped: dict = {}
+    applied_object: dict = {}
+    skipped_object: dict = {}
     try:
         from .playbook import load_playbooks, validate_playbooks
         from .rule_engine import RuleEngine, RuleEngineState
@@ -430,16 +552,38 @@ def run_enforce(
             emitted_by=emitted,
             allowed_targets=targets,
         )
+        # Stage 4C: object-aware targets.  The composite key matches the
+        # payload: ``<object>:<target>``.
+        object_winners = {
+            f"{object_key}:{target}": record.get("winner")
+            for object_key, records in result.object_targets.items()
+            for target, record in records.items()
+        }
+        object_emitted = {
+            f"{object_key}:{target}": list(record.get("emitted_by") or ())
+            for object_key, records in result.object_targets.items()
+            for target, record in records.items()
+        }
+        economy, applied_object, skipped_object = apply_object_policy(
+            result.object_policies,
+            economy,
+            winners=object_winners,
+            emitted_by=object_emitted,
+            allowed_targets=targets,
+        )
     except Exception as exc:  # noqa: BLE001 - enforce must never break a turn
         error = f"{type(exc).__name__}: {exc}"
         economy, military = base_economy, base_military
         applied, skipped = {}, {}
+        applied_object, skipped_object = {}, {}
     payload = _payload(
         bundle=bundle_path,
         state=book_path,
         result=result,
         applied=applied,
         skipped=skipped,
+        applied_object=applied_object,
+        skipped_object=skipped_object,
         error=error,
     )
     return EnforceOutcome(
@@ -453,10 +597,14 @@ def run_enforce(
 __all__ = [
     "ENFORCE_COMMAND",
     "EnforceOutcome",
+    "OBJECT_WHITELIST",
+    "PLANET_KIND",
+    "PLANET_PREFIX",
     "PLANNER_ROLES",
     "ROLE_PREFIX",
     "TARGETS_ENV",
     "WHITELIST",
+    "apply_object_policy",
     "apply_policy",
     "resolve_allowed_targets",
     "run_enforce",

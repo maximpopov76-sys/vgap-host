@@ -91,13 +91,14 @@ Counters/overrides:
 
 ## Ограничения и следующий шаг
 
-- Ни один планировщик/enforce пока не читает object targets: нет слоя
-  настроек «на корабль/планету». Enforce остаётся только на глобальном
-  whitelist.
+- Stage 4C добавил первого потребителя: `defense.dp_mode` на `planet:*`
+  применяется в `plan_economy`/enforce (см. `PLAYBOOK-OBJECT-CONSUMER.md`).
+  Ship `logistics.*` object targets пока не применяются (нужен post-plan
+  слой с реальными ShipTask/топливным бюджетом).
 - `compile_playbook` помечает object-правила как `planned` (в
   `StrategyProfile` нет объектного слоя).
 - Fuzz не моделирует объекты (один sample = один мир): global и object
   правила группируются раздельно, поэтому межобъектные конфликты там не
   проверяются; это покрыто unit-тестами RuleEngine.
-- Следующий шаг: per-ship/per-planet policy targets в планировщике
-  (топливо, DP) и A/B на панели, когда появится потребитель.
+- Следующий шаг: post-plan consumer для ship logistics object targets и A/B
+  на панели/пробах (default остаётся off).

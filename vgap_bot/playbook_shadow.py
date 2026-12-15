@@ -43,6 +43,17 @@ MODES = ("off", "shadow")
 MODE_ENV = "VGAP_PLAYBOOK_MODE"
 BUNDLE_ENV = "VGAP_PLAYBOOK_BUNDLE"
 
+#: Optional external feature values.  A JSON file holds the full mapping
+#: (e.g. ``base_idle_turns`` or ``own_minefield_near_path``); the scalar
+#: variables override the auto-detected ``pconfig.src`` values.
+CONTEXT_JSON_ENV = "VGAP_PLAYBOOK_CONTEXT_JSON"
+HOST_IS_PHOST_ENV = "VGAP_PLAYBOOK_HOST_IS_PHOST"
+HOST_TYPE_ENV = "VGAP_PLAYBOOK_HOST_TYPE"
+ESB_ENV = "VGAP_PLAYBOOK_ESB"
+
+#: ``pconfig.src`` assignments used for the two match-config features.
+PCONFIG_NAME = "pconfig.src"
+
 #: Default corpus, relative to the repository root.
 DEFAULT_BUNDLE = (
     Path("arena") / "analysis" / "strategy-sources" / "playbooks-v0.json"
@@ -107,6 +118,135 @@ def state_path(world: Any) -> Path | None:
     from .military import race_state_path
 
     return race_state_path(world, STATE_NAME)
+
+
+# ---------------------------------------------------------------------------
+# External feature values (pconfig.src, environment, explicit context)
+# ---------------------------------------------------------------------------
+def _parse_bool(value: Any) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    text = str(value or "").strip().lower()
+    if text in ("1", "yes", "true", "on", "phost"):
+        return True
+    if text in ("0", "no", "false", "off", "host"):
+        return False
+    return None
+
+
+def _pconfig_path(world: Any) -> Path | None:
+    rst = getattr(world, "rst", None)
+    path = getattr(rst, "path", None) if rst is not None else None
+    if path is None:
+        return None
+    candidate = Path(path).parent / PCONFIG_NAME
+    return candidate if candidate.is_file() else None
+
+
+def read_pconfig(path: str | Path) -> dict[str, Any]:
+    """Extract ``host_is_phost`` and ``esb`` from a PHost ``pconfig.src``.
+
+    ``% PHOST`` marks the PHost section (``% HOST`` is the HOST section).
+    Engine Shield Bonus is active only when ``AllowEngineShieldBonus`` is
+    enabled; a missing or unreadable file/key yields an empty mapping rather
+    than a guessed default.
+    """
+    values: dict[str, Any] = {}
+    try:
+        text = Path(path).read_text(encoding="latin1", errors="replace")
+    except OSError:
+        return values
+    assignments: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("%"):
+            header = line.lstrip("%").strip().upper()
+            if header == "PHOST":
+                values["host_is_phost"] = True
+            elif header == "HOST":
+                values["host_is_phost"] = False
+            continue
+        if "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        assignments[key.strip().lower()] = value.strip()
+    if "host_is_phost" not in values:
+        # A file with PHost-only keys but no explicit header is still PHost.
+        phost_keys = {
+            "allowengineshieldbonus",
+            "engineshieldbonusrate",
+            "emodengineshieldbonusrate",
+        }
+        if any(key in phost_keys for key in assignments):
+            values["host_is_phost"] = True
+    allow = _parse_bool(assignments.get("allowengineshieldbonus"))
+    if allow is False:
+        values["esb"] = 0
+    elif allow is True:
+        rate = assignments.get("engineshieldbonusrate")
+        if rate is not None:
+            try:
+                values["esb"] = max(
+                    0, int(str(rate).split(",")[0].strip())
+                )
+            except (TypeError, ValueError):
+                pass
+    return values
+
+
+def _env_context() -> dict[str, Any]:
+    values: dict[str, Any] = {}
+    context_json = os.environ.get(CONTEXT_JSON_ENV)
+    if context_json and str(context_json).strip():
+        import json
+
+        loaded = json.loads(Path(context_json).read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            raise ValueError(
+                f"{CONTEXT_JSON_ENV} must contain a JSON object"
+            )
+        values.update(loaded)
+    host = os.environ.get(HOST_IS_PHOST_ENV)
+    if host is not None and str(host).strip():
+        parsed = _parse_bool(host)
+        if parsed is not None:
+            values["host_is_phost"] = parsed
+    host_type = os.environ.get(HOST_TYPE_ENV)
+    if host_type is not None and str(host_type).strip():
+        parsed = _parse_bool(host_type)
+        if parsed is not None:
+            values["host_is_phost"] = parsed
+    esb = os.environ.get(ESB_ENV)
+    if esb is not None and str(esb).strip():
+        try:
+            values["esb"] = max(0, int(str(esb).strip()))
+        except ValueError:
+            pass
+    return values
+
+
+def resolve_context(
+    world: Any, explicit: dict | None = None
+) -> dict[str, Any]:
+    """Feature values from explicit context, env and :func:`read_pconfig`.
+
+    Precedence: explicit ``playbook_context`` > environment
+    (``VGAP_PLAYBOOK_CONTEXT_JSON`` / scalar vars) > ``pconfig.src`` next to
+    the RST.  Only keys actually present are returned; missing values stay
+    unresolved instead of being guessed.
+    """
+    values: dict[str, Any] = {}
+    pconfig = _pconfig_path(world)
+    if pconfig is not None:
+        values.update(read_pconfig(pconfig))
+    values.update(_env_context())
+    if explicit:
+        values.update(
+            {key: value for key, value in explicit.items() if value is not None}
+        )
+    return values
 
 
 # ---------------------------------------------------------------------------
@@ -325,7 +465,7 @@ def run_shadow(
             rst=rst,
             strategy=strategy,
             tasks=getattr(getattr(turn, "military", None), "tasks", ()),
-            values=context,
+            values=resolve_context(world, context),
         )
         book = RuleEngineState.load(book_path)
         result = RuleEngine(loaded).step(feature_context, book)
@@ -344,15 +484,22 @@ def run_shadow(
 
 __all__ = [
     "BUNDLE_ENV",
+    "CONTEXT_JSON_ENV",
     "CONTEXT_KEYS",
     "DEFAULT_BUNDLE",
+    "ESB_ENV",
+    "HOST_IS_PHOST_ENV",
+    "HOST_TYPE_ENV",
     "MODES",
     "MODE_ENV",
+    "PCONFIG_NAME",
     "SHADOW_COMMAND",
     "STATE_NAME",
     "default_bundle_path",
     "normalize_mode",
+    "read_pconfig",
     "resolve_bundle",
+    "resolve_context",
     "resolve_mode",
     "run_shadow",
     "state_path",

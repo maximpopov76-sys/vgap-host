@@ -20,13 +20,20 @@ from vgap_bot.decisions import BOOKKEEPING_KIND, Decision
 from vgap_bot.player import PlayerBot
 from vgap_bot.playbook_shadow import (
     BUNDLE_ENV,
+    CONTEXT_JSON_ENV,
+    ESB_ENV,
+    HOST_IS_PHOST_ENV,
+    HOST_TYPE_ENV,
     MODE_ENV,
     default_bundle_path,
     normalize_mode,
+    read_pconfig,
     resolve_bundle,
+    resolve_context,
     resolve_mode,
 )
 from vgap_bot.rst import parse_rst, parse_rst_bytes
+from vgap_bot.world import World
 
 ROOT = Path(__file__).resolve().parents[1]
 G1 = ROOT / "games" / "G1"
@@ -64,9 +71,18 @@ def copy_rst(source: Path, directory: str | Path):
 
 
 def clean_env():
-    """Patch out both playbook variables for one test."""
+    """Patch out every playbook environment variable for one test."""
     return mock.patch.dict(
-        "os.environ", {MODE_ENV: "", BUNDLE_ENV: ""}, clear=False
+        "os.environ",
+        {
+            MODE_ENV: "",
+            BUNDLE_ENV: "",
+            CONTEXT_JSON_ENV: "",
+            HOST_IS_PHOST_ENV: "",
+            HOST_TYPE_ENV: "",
+            ESB_ENV: "",
+        },
+        clear=False,
     )
 
 
@@ -252,6 +268,90 @@ class ShadowModeTests(unittest.TestCase):
         decision = self.record(turn)
         self.assertIsNone(decision.inputs["state_path"])
         self.assertIsNotNone(turn.playbook_shadow)
+
+
+# ---------------------------------------------------------------------------
+# External context: pconfig.src, environment variables, explicit values
+# ---------------------------------------------------------------------------
+class ExternalContextTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+
+    def test_read_pconfig_detects_phost_and_esb(self):
+        values = read_pconfig(G1 / "pconfig.src")
+        self.assertEqual(values["host_is_phost"], True)
+        self.assertEqual(values["esb"], 20)
+
+    def test_read_pconfig_handles_host_and_disabled_esb(self):
+        path = self.directory / "pconfig.src"
+        path.write_text(
+            "% HOST\nAllowEngineShieldBonus = No\n"
+            "EngineShieldBonusRate = 50\n",
+            encoding="utf-8",
+        )
+        values = read_pconfig(path)
+        self.assertEqual(values["host_is_phost"], False)
+        self.assertEqual(values["esb"], 0)
+
+    def test_read_pconfig_missing_or_ambiguous_is_empty(self):
+        self.assertEqual(read_pconfig(self.directory / "missing.src"), {})
+        path = self.directory / "pconfig.src"
+        path.write_text("BeamHitBonus = 12\n", encoding="utf-8")
+        self.assertEqual(read_pconfig(path), {})
+
+    def test_resolve_context_precedence(self):
+        rst = copy_rst(G1 / "player1.rst", self.directory)
+        shutil.copyfile(G1 / "pconfig.src", self.directory / "pconfig.src")
+        context_json = self.directory / "context.json"
+        context_json.write_text(
+            json.dumps(
+                {
+                    "base_idle_turns": {"1": 3},
+                    "own_minefield_near_path": {"7": True},
+                    "esb": 75,
+                }
+            ),
+            encoding="utf-8",
+        )
+        world = World.from_rst(rst)
+        with clean_env(), mock.patch.dict(
+            "os.environ",
+            {
+                CONTEXT_JSON_ENV: str(context_json),
+                HOST_TYPE_ENV: "host",
+                ESB_ENV: "10",
+            },
+            clear=False,
+        ):
+            values = resolve_context(world, {"esb": 0})
+        self.assertIs(values["host_is_phost"], False)
+        self.assertEqual(values["esb"], 0)
+        self.assertEqual(values["base_idle_turns"], {"1": 3})
+        self.assertEqual(values["own_minefield_near_path"], {"7": True})
+        with clean_env():
+            auto = resolve_context(world)
+        self.assertEqual(auto["host_is_phost"], True)
+        self.assertEqual(auto["esb"], 20)
+
+    def test_shadow_reads_pconfig_next_to_rst(self):
+        rst = copy_rst(G1 / "player1.rst", self.directory)
+        shutil.copyfile(G1 / "pconfig.src", self.directory / "pconfig.src")
+        with clean_env():
+            turn = PlayerBot(
+                decisions_dir=None, playbook_mode="shadow"
+            ).plan(rst)
+        decision = shadow_records(turn)[0]
+        missing = {
+            name
+            for names in decision.inputs["unresolved"].values()
+            for name in names
+        }
+        self.assertNotIn("host_is_phost", missing)
+        self.assertNotIn("esb", missing)
+        self.assertEqual(decision.inputs["error"], None)
+        json.dumps(decision.inputs)
 
 
 # ---------------------------------------------------------------------------

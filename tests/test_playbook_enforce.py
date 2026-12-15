@@ -23,8 +23,10 @@ from vgap_bot.military import MilitarySettings
 from vgap_bot.player import PlayerBot
 from vgap_bot.playbook_enforce import (
     ROLE_PREFIX,
+    TARGETS_ENV,
     WHITELIST,
     apply_policy,
+    resolve_allowed_targets,
     run_enforce,
 )
 from vgap_bot.playbook_shadow import (
@@ -80,8 +82,10 @@ def copy_rst(source: Path, directory: str | Path):
 
 
 def clean_env():
-    """Patch out the playbook mode variable for one test."""
-    return mock.patch.dict("os.environ", {MODE_ENV: ""}, clear=False)
+    """Patch out the playbook mode/target variables for one test."""
+    return mock.patch.dict(
+        "os.environ", {MODE_ENV: "", TARGETS_ENV: ""}, clear=False
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -435,6 +439,44 @@ class ApplyPolicyTests(unittest.TestCase):
         )
         self.assertEqual(economy, EconomySettings())
         self.assertEqual(military, MilitarySettings())
+
+    def test_target_filter_applies_only_selected_targets(self):
+        self.assertIsNone(resolve_allowed_targets())
+        self.assertEqual(
+            resolve_allowed_targets("economy.tax_policy, fleet.roles.*"),
+            frozenset({"economy.tax_policy", "fleet.roles.*"}),
+        )
+        with mock.patch.dict(
+            "os.environ", {TARGETS_ENV: "fleet.doctrine"}, clear=False
+        ):
+            self.assertEqual(
+                resolve_allowed_targets(), frozenset({"fleet.doctrine"})
+            )
+        economy, military, applied, skipped = apply_policy(
+            {
+                "economy.tax_policy": "balanced",
+                "fleet.doctrine": "siege",
+                "fleet.roles.escort": 2,
+                "fleet.roles.scout": 1,
+                "logistics.dry_streak_limit": 3,
+            },
+            EconomySettings(),
+            MilitarySettings(),
+            allowed_targets="fleet.roles.*,economy.tax_policy",
+        )
+        self.assertEqual(economy.tax_policy, "balanced")
+        self.assertEqual(military.doctrine, "")
+        self.assertEqual(military.role_bias, {"escort": 2, "scout": 1})
+        self.assertEqual(military.fuel_wait_limit, MilitarySettings().fuel_wait_limit)
+        self.assertEqual(
+            set(applied),
+            {"economy.tax_policy", "fleet.roles.escort", "fleet.roles.scout"},
+        )
+        for target in (
+            "fleet.doctrine",
+            "logistics.dry_streak_limit",
+        ):
+            self.assertIn("target filter", skipped[target])
 
     def test_input_settings_are_not_mutated(self):
         settings = EconomySettings()

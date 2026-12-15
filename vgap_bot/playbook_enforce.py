@@ -49,11 +49,16 @@ nothing.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Any, Mapping
 
 #: Command metadata of the bookkeeping record (no TRN order is written).
 ENFORCE_COMMAND = {"code": 0, "name": "playbook-enforce"}
+
+#: Optional comma/space separated target filter for experiments, e.g.
+#: ``VGAP_PLAYBOOK_TARGETS=economy.tax_policy,fleet.roles.*``.
+TARGETS_ENV = "VGAP_PLAYBOOK_TARGETS"
 
 #: Prefix of the role policy targets.
 ROLE_PREFIX = "fleet.roles."
@@ -104,6 +109,42 @@ def _reason_list(values) -> str:
     return ", ".join(str(value) for value in values)
 
 
+def resolve_allowed_targets(value: Any = None) -> frozenset[str] | None:
+    """Target filter from an argument or $VGAP_PLAYBOOK_TARGETS.
+
+    ``None``/empty means the normal whitelist (no extra filter).  A string
+    is split on commas/semicolons; any iterable of tokens is accepted.
+    ``fleet.roles.*`` (or ``fleet.roles``) matches every role target.
+    """
+    if value is None:
+        raw = os.environ.get(TARGETS_ENV)
+        if raw is None or not str(raw).strip():
+            return None
+        value = str(raw)
+    if isinstance(value, str):
+        tokens = [
+            token.strip()
+            for token in value.replace(";", ",").split(",")
+            if token.strip()
+        ]
+    else:
+        tokens = [str(token).strip() for token in value if str(token).strip()]
+    return frozenset(tokens) if tokens else frozenset()
+
+
+def _target_allowed(target: str, allowed: frozenset[str] | None) -> bool:
+    if allowed is None:
+        return True
+    for token in allowed:
+        if token == target:
+            return True
+        if token.endswith(".*") and target.startswith(token[:-1]):
+            return True
+        if token == "fleet.roles" and target.startswith(ROLE_PREFIX):
+            return True
+    return False
+
+
 def apply_policy(
     policy: Mapping[str, Any],
     settings: Any = None,
@@ -111,6 +152,7 @@ def apply_policy(
     *,
     winners: Mapping[str, Any] | None = None,
     emitted_by: Mapping[str, Any] | None = None,
+    allowed_targets: Any = None,
 ) -> tuple[Any, Any, dict, dict]:
     """Apply the whitelisted *policy* to copies of the settings.
 
@@ -125,6 +167,7 @@ def apply_policy(
     from .military import MilitarySettings
     from .strategy import DOCTRINES, ROLE_TO_PLANNER, TAX_POLICIES
 
+    allowed = resolve_allowed_targets(allowed_targets)
     economy = replace(settings) if settings is not None else EconomySettings()
     if military_settings is not None:
         military = replace(military_settings)
@@ -146,6 +189,11 @@ def apply_policy(
 
     for target in sorted(policy):
         value = policy[target]
+        if not _target_allowed(target, allowed):
+            skipped[target] = (
+                "target is disabled by the experiment target filter"
+            )
+            continue
         if target == "economy.tax_policy":
             if not isinstance(value, str) or value not in TAX_POLICIES:
                 skipped[target] = (
@@ -313,6 +361,7 @@ def run_enforce(
     bundle: str | Any | None = None,
     context: dict | None = None,
     tasks: Any = (),
+    targets: Any = None,
 ) -> EnforceOutcome | None:
     """Run the pre-plan enforce pass, or ``None`` when the mode is not enforce.
 
@@ -379,6 +428,7 @@ def run_enforce(
             base_military,
             winners=winners,
             emitted_by=emitted,
+            allowed_targets=targets,
         )
     except Exception as exc:  # noqa: BLE001 - enforce must never break a turn
         error = f"{type(exc).__name__}: {exc}"
@@ -405,7 +455,9 @@ __all__ = [
     "EnforceOutcome",
     "PLANNER_ROLES",
     "ROLE_PREFIX",
+    "TARGETS_ENV",
     "WHITELIST",
     "apply_policy",
+    "resolve_allowed_targets",
     "run_enforce",
 ]

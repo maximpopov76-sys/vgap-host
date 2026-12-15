@@ -21,8 +21,10 @@
 ## API
 
 - `run_enforce(world, *, rst=None, strategy=None, settings=None,
-  military_settings=None, mode=None, bundle=None, context=None, tasks=())
-  -> EnforceOutcome | None` — `None` для `off`/`shadow`. Вызывается в
+  military_settings=None, mode=None, bundle=None, context=None, tasks=(),
+  targets=None, rules=None) -> EnforceOutcome | None` — `None` для
+  `off`/`shadow` (`rules` — rule-level allowlist R3, см. ниже).
+  Вызывается в
   `PlayerBot._plan` после `world`/`state`/`state.economy_settings`/
   `state.military_settings` и до `alchemy`/`plan_economy`/`plan_military`.
 - `EnforceOutcome(payload, economy, military, decision)` — рабочие копии
@@ -86,14 +88,59 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
 настройки откатываются к исходным, TRN строится как в `off`, а decision
 получает `error`.
 
+## Rule-level allowlist (R3, 2026-12-16)
+
+Кроме target-whitelist есть необязательный rule-level фильтр — аналог
+`VGAP_PLAYBOOK_TARGETS`, но по правилам целиком:
+
+- env `VGAP_PLAYBOOK_RULES` (константа `RULES_ENV`), резолвер
+  `resolve_allowed_rules(value=None)`: приоритет
+  `аргумент > env > None`. Не задано/пустой env → `None` (разрешены все
+  правила, поведение обратно совместимо); явно пустой аргумент (`""`,
+  `[]`) → пустой frozenset (ни одно правило). Разделители — запятая и
+  точка с запятой; токен — точный rule id или `fnmatch`-паттерн
+  (`*` в начале/середине/конце, регистр важен): `PB-GEN-LOG-003`,
+  `PB-GEN-DEF-*`, `PB-*-LOG-003`. Токены, не матчующие ни одно правило,
+  просто ничего не разрешают (не ошибка).
+- API: `run_enforce(..., rules=...)`, `run_enforce_post_plan(...,
+  rules=...)`, `PlayerBot(playbook_rules=...)`, CLI `--playbook-rules`.
+  Shadow-путь фильтр не применяет. Примеры:
+
+  ```
+  VGAP_PLAYBOOK_RULES=PB-GEN-LOG-003
+  VGAP_PLAYBOOK_RULES="PB-GEN-DEF-*;PB-GEN-LOG-003"
+  vgap_bot play ... --playbook-mode enforce --playbook-rules PB-GEN-DEF-*
+  ```
+
+- Семантика: полный бандл сначала валидируется как раньше, затем движку
+  отдаётся отфильтрованная копия (`dataclasses.replace`, входной бандл не
+  мутируется; playbook selection по general/race не меняется). Правила вне
+  allowlist не попадают в движок: нет `fired`/`targets`/`object_targets`/
+  `applied`/`applied_object`/`applied_ship` и нет ключей в state book
+  (как будто правила нет). Target-фильтр `VGAP_PLAYBOOK_TARGETS`
+  применяется независимо после движка — оба фильтра можно комбинировать.
+- Counters/overrides: модификатор сохраняется, если его собственный id
+  матчится allowlist **или** он целит разрешённое правило
+  (`applies_to="rule:<id>"`). Поэтому `OV-GEN-01` продолжает работать при
+  `PB-GEN-DEF-*`, а глобальный `C-FED-01` при `rules=PB-GEN-LOG-003`
+  отбрасывается и не протекает в `fleet.doctrine`/`fleet.roles.minelayer`.
+- Post-plan: если `rules` не передан и в env пусто, post-plan наследует
+  фильтр pre-plan прохода из payload (`rules_filter`) — оба прохода хода
+  оценивают один набор правил. Явный аргумент/env в post-plan выигрывает.
+- Payload: `rules_filter` (`None` = без фильтра, иначе отсортированные
+  паттерны), `rules_allowed`/`rules_skipped` (отсортированные id правил
+  всего бандла, не только применимого race), counts
+  `rules_allowed`/`rules_skipped`/`rules_total`. В `reason` decision при
+  `rules_skipped > 0` добавляется `N rules skipped by rule filter`.
+
 ## Ограничения
 
 - Pre-plan `tasks=()`, поэтому task/target-зависимые правила (`PB-GEN-LOG-
   001/002`, `PB-GEN-DEF-001/002` и т.п.) честно уходят в `unresolved` и не
   применяются; глобальные targets при object-scope всё ещё дают equal-key
   конфликты.
-- Whitelist — по target, не по rule: любое правило, задающее эти targets,
-  применяется. Rule-level whitelist пока нет.
+- Whitelist — по target: любое (прошедшее rule allowlist, см. R3 выше)
+  правило, задающее эти targets, применяется.
 - Поля `fleet.preferred_warship`, `expansion.*` и прочие из §3.3 аудита не
   существуют в настройках и пропускаются.  `defense.dp_mode` применяется
   только как object target (`planet:*`, Stage 4C), не как глобальный target.
@@ -126,6 +173,19 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
   зелёный; полный набор и `ruff` — см. финальный прогон в `HANDOFF.md`.
 - Подробности: `PLAYBOOK-SHIP-CONSUMER.md`.
 
+## Проверки (R3, 2026-12-16)
+
+- Новые тесты в `tests/test_playbook_enforce.py`
+  (`RuleAllowlistResolutionTests`, `RuleAllowlistOnRealRstTests`,
+  `RuleAllowlistShipPostPlanTests`): без фильтра поведение не меняется,
+  `PB-GEN-LOG-003`/`PB-GEN-DEF-*`/`PB-*-LOG-003` и env-allowlist на G1,
+  disallowed нет в fired/applied/object_targets/state book, ship-правило
+  в post-plan не применяет `applied_ship`, invalid/empty env.
+- `tests.test_playbook_enforce tests.test_playbook_shadow
+  tests.test_playbook_golden tests.test_playbook_v1_draft`: **89 OK**;
+  `tests.test_playbook_enforce` один — **58 OK**.
+- `ruff check` изменённых py-файлов: чисто (полный набор — у оркестратора).
+
 ## Следующий шаг: A/B
 
 1. Панель PHost: `off` vs `enforce` на одинаковых seed/расах; сравнить MP,
@@ -137,5 +197,5 @@ RST через `playbook_shadow.state_path`/`RuleEngineState`; без `rst.path`
 3. Post-plan consumer для ship logistics object targets — готов (Stage 4E,
    `PLAYBOOK-SHIP-CONSUMER.md`); остались недостающие поля (`mine_policy`,
    ...).
-4. Решить, нужен ли rule-level whitelist/allowlist и как хранить A/B-версии
-   state book.
+4. Rule-level allowlist реализован (R3, см. выше); осталось решить, как
+   хранить A/B-версии state book.

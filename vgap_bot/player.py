@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 from .decisions import (
     BOOKKEEPING_KIND,
@@ -2840,7 +2841,9 @@ class PlayerBot:
     ``playbook_mode`` opts into the StrategyPlaybook layer (``off``/
     ``shadow``/``enforce``; ``None`` reads ``$VGAP_PLAYBOOK_MODE``, unknown
     values mean ``off``).  ``playbook_bundle`` is the corpus path (``None``
-    reads ``$VGAP_PLAYBOOK_BUNDLE`` or the repository default) and
+    reads ``$VGAP_PLAYBOOK_BUNDLE`` or the repository default),
+    ``playbook_rules`` is the enforce rule-level allowlist (``None`` reads
+    ``$VGAP_PLAYBOOK_RULES``; unset/blank allows every rule) and
     ``playbook_context`` supplies external feature values
     (``host_is_phost``, ``esb``, ``base_idle_turns``, ...).  Shadow mode only
     logs what the rules would do: it never changes an order.  Enforce mode
@@ -2860,6 +2863,7 @@ class PlayerBot:
         playbook_mode: str | None = None,
         playbook_bundle: str | Path | None = None,
         playbook_context: dict | None = None,
+        playbook_rules: Any = None,
     ):
         self.settings = settings or EconomySettings()
         self.military_settings = military_settings or MilitarySettings()
@@ -2872,6 +2876,7 @@ class PlayerBot:
         self.playbook_mode = playbook_mode
         self.playbook_bundle = playbook_bundle
         self.playbook_context = playbook_context
+        self.playbook_rules = playbook_rules
 
     def profile_for(self, rst: RstFile) -> StrategyProfile | None:
         """Strategy profile for the race of *rst*, if strategies are on."""
@@ -2943,6 +2948,7 @@ class PlayerBot:
             mode=playbook_mode,
             bundle=self.playbook_bundle,
             context=self.playbook_context,
+            rules=self.playbook_rules,
             # The post-plan pass below evaluates again with real tasks and
             # saves the final state book.
             save_state=False,
@@ -2969,6 +2975,7 @@ class PlayerBot:
                     bundle=self.playbook_bundle,
                     context=self.playbook_context,
                     outcome=enforce,
+                    rules=self.playbook_rules,
                 )
             )
             if post_decision is not None:

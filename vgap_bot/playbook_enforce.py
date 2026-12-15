@@ -57,6 +57,17 @@ In enforce mode:
    moving task (see :func:`vgap_bot.military.apply_ship_fuel_policies`).
    Other ship targets are recorded in ``skipped_ship`` with a reason.
 
+An optional rule-level allowlist (``VGAP_PLAYBOOK_RULES``, R3) narrows the
+bundle itself before the engine runs: comma/semicolon-separated rule ids
+and ``fnmatch`` patterns such as ``PB-GEN-DEF-*`` (``rules=`` argument wins
+over the environment; unset/blank means every rule, like
+:func:`resolve_allowed_targets`).  Disallowed rules never reach the engine,
+so they cannot fire, emit targets or touch the state book.  Counters and
+overrides are kept only when their own id matches the allowlist or they
+target (``rule:<id>``) an allowed rule, so modifiers of allowed rules keep
+working.  The payload records ``rules_filter``/``rules_allowed``/
+``rules_skipped`` and the corresponding counts.
+
 Every other policy target is recorded in ``skipped`` with a reason (object
 targets in ``skipped_object``).  The outcome becomes one ``bookkeeping``
 :class:`~vgap_bot.decisions.Decision` (actor ``empire``, command
@@ -73,8 +84,9 @@ nothing.
 
 from __future__ import annotations
 
+import fnmatch
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 #: Command metadata of the bookkeeping record (no TRN order is written).
@@ -83,6 +95,11 @@ ENFORCE_COMMAND = {"code": 0, "name": "playbook-enforce"}
 #: Optional comma/space separated target filter for experiments, e.g.
 #: ``VGAP_PLAYBOOK_TARGETS=economy.tax_policy,fleet.roles.*``.
 TARGETS_ENV = "VGAP_PLAYBOOK_TARGETS"
+
+#: Optional rule-level allowlist for experiments (R3), e.g.
+#: ``VGAP_PLAYBOOK_RULES=PB-GEN-LOG-003,PB-GEN-DEF-*``.  Comma/semicolon
+#: separated rule ids and ``fnmatch`` patterns (``*`` anywhere).
+RULES_ENV = "VGAP_PLAYBOOK_RULES"
 
 #: Prefix of the role policy targets.
 ROLE_PREFIX = "fleet.roles."
@@ -191,6 +208,110 @@ def _target_allowed(target: str, allowed: frozenset[str] | None) -> bool:
         if token == "fleet.roles" and target.startswith(ROLE_PREFIX):
             return True
     return False
+
+
+def resolve_allowed_rules(value: Any = None) -> frozenset[str] | None:
+    """Rule allowlist from an argument or $VGAP_PLAYBOOK_RULES.
+
+    Analogue of :func:`resolve_allowed_targets`: an unset/blank environment
+    value means ``None`` (every rule allowed, the backward-compatible
+    default); a string is split on commas/semicolons and any iterable of
+    tokens is accepted.  An explicitly empty string/iterable yields an
+    empty frozenset (no rule allowed).  Tokens are exact rule ids or
+    ``fnmatch`` patterns such as ``PB-GEN-*`` or ``PB-*-LOG-003``; tokens
+    that match nothing simply allow nothing.
+    """
+    if value is None:
+        raw = os.environ.get(RULES_ENV)
+        if raw is None or not str(raw).strip():
+            return None
+        value = str(raw)
+    if isinstance(value, str):
+        tokens = [
+            token.strip()
+            for token in value.replace(";", ",").split(",")
+            if token.strip()
+        ]
+    else:
+        tokens = [str(token).strip() for token in value if str(token).strip()]
+    return frozenset(tokens) if tokens else frozenset()
+
+
+def _rule_allowed(rule_id: str, allowed: frozenset[str] | None) -> bool:
+    if allowed is None:
+        return True
+    return any(
+        fnmatch.fnmatchcase(str(rule_id), token) for token in allowed
+    )
+
+
+def _modifier_kept(item: Any, allowed: frozenset[str] | None) -> bool:
+    """Whether a counter/override survives the rule allowlist.
+
+    A modifier is kept when its own id matches the allowlist, or when it
+    targets (``applies_to="rule:<id>"``) an allowed rule -- so the
+    modifiers of allowed rules (e.g. ``OV-GEN-01`` for ``PB-GEN-DEF-001``)
+    are not broken by filtering.  Global/phase modifiers whose own id does
+    not match are dropped while a filter is active, so they cannot leak
+    targets from rules the experiment did not select.
+    """
+    if allowed is None:
+        return True
+    if _rule_allowed(str(getattr(item, "id", "")), allowed):
+        return True
+    applies_to = str(getattr(item, "applies_to", "") or "")
+    if applies_to.startswith("rule:"):
+        return _rule_allowed(applies_to[len("rule:"):], allowed)
+    return False
+
+
+def _filter_bundle_by_rules(bundle: Any, allowed: frozenset[str] | None) -> Any:
+    """Copy of *bundle* holding only the allowed rules (input untouched).
+
+    Playbooks keep their identity/selection (general/race) even when all
+    of their rules are filtered out; counters/overrides follow
+    :func:`_modifier_kept`.  With no filter the bundle is returned as-is.
+    """
+    if allowed is None:
+        return bundle
+    playbooks = []
+    for playbook in bundle.playbooks:
+        playbooks.append(
+            replace(
+                playbook,
+                rules=tuple(
+                    rule
+                    for rule in playbook.rules
+                    if _rule_allowed(rule.id, allowed)
+                ),
+                counters=tuple(
+                    item
+                    for item in playbook.counters
+                    if _modifier_kept(item, allowed)
+                ),
+                overrides=tuple(
+                    item
+                    for item in playbook.overrides
+                    if _modifier_kept(item, allowed)
+                ),
+            )
+        )
+    return replace(bundle, playbooks=playbooks)
+
+
+def _rule_filter_fields(
+    bundle: Any, allowed: frozenset[str] | None
+) -> tuple[list[str] | None, list[str], list[str]]:
+    """``(patterns, allowed_ids, skipped_ids)`` of *bundle* under *allowed*."""
+    patterns = None if allowed is None else sorted(allowed)
+    all_ids = sorted(
+        {rule.id for playbook in bundle.playbooks for rule in playbook.rules}
+    )
+    allowed_ids = [rule_id for rule_id in all_ids if _rule_allowed(rule_id, allowed)]
+    skipped_ids = [
+        rule_id for rule_id in all_ids if not _rule_allowed(rule_id, allowed)
+    ]
+    return patterns, allowed_ids, skipped_ids
 
 
 def apply_policy(
@@ -540,9 +661,18 @@ def _payload(
     applied_object: dict,
     skipped_object: dict,
     error: str | None,
+    rules_filter: Any = None,
+    rules_allowed: Any = (),
+    rules_skipped: Any = (),
 ) -> dict:
     """Deterministic, JSON-safe trace of one enforce pass."""
     from .playbook_shadow import _summarize
+
+    rules_filter_list = (
+        None if rules_filter is None else [str(item) for item in rules_filter]
+    )
+    rules_allowed_list = [str(item) for item in (rules_allowed or ())]
+    rules_skipped_list = [str(item) for item in (rules_skipped or ())]
 
     payload: dict[str, Any] = {
         "mode": "enforce",
@@ -560,6 +690,9 @@ def _payload(
         "applied_ship": {},
         "skipped_ship": {},
         "post_plan_error": None,
+        "rules_filter": rules_filter_list,
+        "rules_allowed": rules_allowed_list,
+        "rules_skipped": rules_skipped_list,
         "conflicts": [],
         "unresolved": {},
         "counts": {
@@ -582,6 +715,9 @@ def _payload(
             "object_targets_skipped": len(skipped_object),
             "applied_ship": 0,
             "ship_targets_skipped": 0,
+            "rules_allowed": len(rules_allowed_list),
+            "rules_skipped": len(rules_skipped_list),
+            "rules_total": len(rules_allowed_list) + len(rules_skipped_list),
         },
         "error": error,
     }
@@ -599,6 +735,11 @@ def _payload(
         payload["counts"]["object_targets_skipped"] = len(skipped_object)
         payload["counts"]["applied_ship"] = 0
         payload["counts"]["ship_targets_skipped"] = 0
+        payload["counts"]["rules_allowed"] = len(rules_allowed_list)
+        payload["counts"]["rules_skipped"] = len(rules_skipped_list)
+        payload["counts"]["rules_total"] = (
+            len(rules_allowed_list) + len(rules_skipped_list)
+        )
     return payload
 
 
@@ -640,6 +781,12 @@ def _decision(world: Any, payload: dict) -> Any:
                 f", {applied_ship} ship applied, "
                 f"{skipped_ship} ship skipped"
             )
+        rules_skipped = int(counts.get("rules_skipped", 0))
+        if rules_skipped:
+            reason += (
+                f", {rules_skipped} rule{'s' if rules_skipped != 1 else ''} "
+                "skipped by rule filter"
+            )
     return Decision(
         turn=int(world.turn),
         race=int(world.player),
@@ -669,9 +816,15 @@ def run_enforce(
     context: dict | None = None,
     tasks: Any = (),
     targets: Any = None,
+    rules: Any = None,
     save_state: bool = True,
 ) -> EnforceOutcome | None:
     """Run the pre-plan enforce pass, or ``None`` when the mode is not enforce.
+
+    *rules* is the rule-level allowlist (see :func:`resolve_allowed_rules`);
+    ``None`` reads ``$VGAP_PLAYBOOK_RULES``.  The full bundle is validated
+    first, then a filtered copy is handed to the engine, so disallowed
+    rules cannot fire, emit targets or touch the state book.
 
     No error escapes: a broken corpus or state book becomes an ``error`` entry
     of the bookkeeping decision and the caller keeps its original settings.
@@ -705,15 +858,29 @@ def run_enforce(
     applied_object: dict = {}
     skipped_object: dict = {}
     book = None
+    rules_filter: list[str] | None = None
+    rules_allowed_ids: list[str] = []
+    rules_skipped_ids: list[str] = []
     try:
         from .playbook import load_playbooks, validate_playbooks
         from .rule_engine import RuleEngine, RuleEngineState
 
+        allowed_rules = resolve_allowed_rules(rules)
+        rules_filter = (
+            None if allowed_rules is None else sorted(allowed_rules)
+        )
         loaded = load_playbooks(bundle_path)
         report = validate_playbooks(loaded)
         if report.errors:
             details = "; ".join(str(item) for item in report.errors[:3])
             raise ValueError(f"validation: {details}")
+        # The allowlist is an experiment filter on the validated corpus:
+        # filter a copy of the bundle so disallowed rules behave as if
+        # they were not there (no firing, no state-book entries).
+        rules_filter, rules_allowed_ids, rules_skipped_ids = (
+            _rule_filter_fields(loaded, allowed_rules)
+        )
+        filtered = _filter_bundle_by_rules(loaded, allowed_rules)
         feature_context = _feature_context(
             world=world,
             rst=rst,
@@ -722,7 +889,7 @@ def run_enforce(
             values=resolve_context(world, context),
         )
         book = RuleEngineState.load(book_path)
-        result = RuleEngine(loaded).step(feature_context, book)
+        result = RuleEngine(filtered).step(feature_context, book)
         if book_path is not None and save_state:
             # A caller that only uses the pre-plan pass persists its state
             # here.  PlayerBot passes save_state=False: the post-plan pass
@@ -788,6 +955,9 @@ def run_enforce(
         applied_object=applied_object,
         skipped_object=skipped_object,
         error=error,
+        rules_filter=rules_filter,
+        rules_allowed=rules_allowed_ids,
+        rules_skipped=rules_skipped_ids,
     )
     return EnforceOutcome(
         payload=payload,
@@ -810,6 +980,7 @@ def run_enforce_post_plan(
     context: dict | None = None,
     outcome: EnforceOutcome | None = None,
     targets: Any = None,
+    rules: Any = None,
 ) -> tuple[list, Any]:
     """Post-plan stage of enforce: consume ship logistics object targets.
 
@@ -819,6 +990,11 @@ def run_enforce_post_plan(
     payload of *outcome* is updated in place with the final evaluation trace
     and ``applied_ship``/``skipped_ship``.  Returns ``(tasks, decision)``;
     errors never escape and keep the planned tasks unchanged.
+
+    *rules* is the same rule-level allowlist as in :func:`run_enforce`;
+    when it is omitted and the environment defines none, the filter
+    recorded by the pre-plan pass in the payload is reused, so both passes
+    of a turn evaluate the same rule set.
     """
     from .playbook_shadow import (
         _feature_context,
@@ -843,12 +1019,21 @@ def run_enforce_post_plan(
         from .playbook import load_playbooks, validate_playbooks
         from .rule_engine import RuleEngine, RuleEngineState
 
+        allowed_rules = resolve_allowed_rules(rules)
+        if allowed_rules is None and rules is None:
+            inherited = payload.get("rules_filter")
+            if isinstance(inherited, list):
+                allowed_rules = frozenset(str(item) for item in inherited)
         bundle_path = resolve_bundle(bundle)
         loaded = load_playbooks(bundle_path)
         report = validate_playbooks(loaded)
         if report.errors:
             details = "; ".join(str(item) for item in report.errors[:3])
             raise ValueError(f"validation: {details}")
+        post_rules_filter, post_rules_allowed, post_rules_skipped = (
+            _rule_filter_fields(loaded, allowed_rules)
+        )
+        filtered = _filter_bundle_by_rules(loaded, allowed_rules)
         feature_context = _feature_context(
             world=world,
             rst=rst,
@@ -861,7 +1046,7 @@ def run_enforce_post_plan(
             if book_path is not None
             else RuleEngineState()
         )
-        result = RuleEngine(loaded).step(feature_context, book)
+        result = RuleEngine(filtered).step(feature_context, book)
         if book_path is not None:
             book.save(book_path)
         object_winners = {
@@ -904,11 +1089,18 @@ def run_enforce_post_plan(
                 ),
                 "applied_ship": len(applied_ship),
                 "ship_targets_skipped": len(skipped_ship),
+                "rules_allowed": len(post_rules_allowed),
+                "rules_skipped": len(post_rules_skipped),
+                "rules_total": len(post_rules_allowed)
+                + len(post_rules_skipped),
             }
         )
         payload["counts"] = counts
         payload["applied_ship"] = applied_ship
         payload["skipped_ship"] = skipped_ship
+        payload["rules_filter"] = post_rules_filter
+        payload["rules_allowed"] = post_rules_allowed
+        payload["rules_skipped"] = post_rules_skipped
         payload["post_plan_error"] = None
     except Exception as exc:  # noqa: BLE001 - post-plan must never break a turn
         payload["post_plan_error"] = f"{type(exc).__name__}: {exc}"
@@ -930,12 +1122,14 @@ __all__ = [
     "ROLE_PREFIX",
     "SHIP_KIND",
     "SHIP_PREFIX",
+    "RULES_ENV",
     "SHIP_WHITELIST",
     "TARGETS_ENV",
     "WHITELIST",
     "apply_object_policy",
     "apply_policy",
     "apply_ship_policy",
+    "resolve_allowed_rules",
     "resolve_allowed_targets",
     "run_enforce",
     "run_enforce_post_plan",

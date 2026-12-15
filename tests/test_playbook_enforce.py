@@ -10,6 +10,7 @@ off commands.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -22,15 +23,19 @@ from vgap_bot.economy import EconomySettings, plan_economy
 from vgap_bot.military import MilitarySettings
 from vgap_bot.player import PlayerBot
 from vgap_bot.model import Planet, RstFile, Ship
+from vgap_bot.playbook import load_playbooks
 from vgap_bot.playbook_enforce import (
     OBJECT_WHITELIST,
+    RULES_ENV,
     SHIP_WHITELIST,
     ROLE_PREFIX,
     TARGETS_ENV,
     WHITELIST,
+    _filter_bundle_by_rules,
     apply_object_policy,
     apply_policy,
     apply_ship_policy,
+    resolve_allowed_rules,
     resolve_allowed_targets,
     run_enforce,
     run_enforce_post_plan,
@@ -96,9 +101,11 @@ def copy_rst(source: Path, directory: str | Path):
 
 
 def clean_env():
-    """Patch out the playbook mode/target variables for one test."""
+    """Patch out the playbook mode/target/rule variables for one test."""
     return mock.patch.dict(
-        "os.environ", {MODE_ENV: "", TARGETS_ENV: ""}, clear=False
+        "os.environ",
+        {MODE_ENV: "", TARGETS_ENV: "", RULES_ENV: ""},
+        clear=False,
     )
 
 
@@ -176,6 +183,23 @@ class ResolutionTests(unittest.TestCase):
         self.assertEqual(args.playbook_mode, "enforce")
         default = parser.parse_args(["play", "a.rst", "b.trn"])
         self.assertIsNone(default.playbook_mode)
+
+    def test_cli_accepts_playbook_rules(self):
+        parser = build_parser()
+        args = parser.parse_args(
+            [
+                "play",
+                "a.rst",
+                "b.trn",
+                "--playbook-rules",
+                "PB-GEN-LOG-003,PB-GEN-DEF-*",
+            ]
+        )
+        self.assertEqual(
+            args.playbook_rules, "PB-GEN-LOG-003,PB-GEN-DEF-*"
+        )
+        default = parser.parse_args(["play", "a.rst", "b.trn"])
+        self.assertIsNone(default.playbook_rules)
 
 
 # ---------------------------------------------------------------------------
@@ -259,6 +283,9 @@ class EnforceOnRealRstTests(unittest.TestCase):
             "applied_ship",
             "skipped_ship",
             "post_plan_error",
+            "rules_filter",
+            "rules_allowed",
+            "rules_skipped",
             "conflicts",
             "unresolved",
             "counts",
@@ -863,6 +890,434 @@ class EnforceObjectOnRealRstTests(unittest.TestCase):
         self.assertEqual(turn.economy.planet(459).defposts, 1)
 
 
+class RuleAllowlistResolutionTests(unittest.TestCase):
+    """R3: ``resolve_allowed_rules`` mirrors the target filter."""
+
+    def test_unset_or_blank_env_allows_everything(self):
+        with mock.patch.dict("os.environ", {}, clear=False):
+            os.environ.pop(RULES_ENV, None)
+            self.assertIsNone(resolve_allowed_rules())
+        with mock.patch.dict(
+            "os.environ", {RULES_ENV: "  "}, clear=False
+        ):
+            self.assertIsNone(resolve_allowed_rules())
+
+    def test_env_and_argument_parsing(self):
+        with mock.patch.dict(
+            "os.environ",
+            {RULES_ENV: "PB-GEN-LOG-003; PB-GEN-DEF-*, PB-GEN-LOG-003"},
+            clear=False,
+        ):
+            self.assertEqual(
+                resolve_allowed_rules(),
+                frozenset({"PB-GEN-LOG-003", "PB-GEN-DEF-*"}),
+            )
+        self.assertEqual(
+            resolve_allowed_rules("PB-GEN-LOG-003, PB-*-DEF-002"),
+            frozenset({"PB-GEN-LOG-003", "PB-*-DEF-002"}),
+        )
+        self.assertEqual(
+            resolve_allowed_rules([" PB-GEN-LOG-003 ", "PB-GEN-DEF-*"]),
+            frozenset({"PB-GEN-LOG-003", "PB-GEN-DEF-*"}),
+        )
+
+    def test_explicit_empty_and_invalid_tokens(self):
+        # An explicitly empty argument is an empty allowlist (like the
+        # target filter); tokens matching nothing allow nothing later.
+        self.assertEqual(resolve_allowed_rules(""), frozenset())
+        self.assertEqual(resolve_allowed_rules(" , ; "), frozenset())
+        self.assertEqual(resolve_allowed_rules([]), frozenset())
+        self.assertEqual(
+            resolve_allowed_rules("banana,,PB-XXX-999"),
+            frozenset({"banana", "PB-XXX-999"}),
+        )
+
+    def test_bundle_filter_copies_without_mutating_input(self):
+        loaded = load_playbooks(PLAYBOOKS)
+        self.assertIs(_filter_bundle_by_rules(loaded, None), loaded)
+        filtered = _filter_bundle_by_rules(
+            loaded, resolve_allowed_rules("PB-GEN-LOG-003")
+        )
+        self.assertEqual(loaded.rule_count, 40)
+        self.assertEqual(filtered.rule_count, 1)
+        # Playbook selection is preserved even for a fully filtered book.
+        self.assertEqual(len(filtered.playbooks), 2)
+        self.assertEqual(filtered.playbooks[1].rules, ())
+        # Global counters do not survive a rule filter that excludes them.
+        self.assertEqual(filtered.playbooks[0].counters, ())
+        self.assertEqual(filtered.playbooks[0].overrides, ())
+        # An override targeting an allowed rule is kept with its rule.
+        defense = _filter_bundle_by_rules(
+            loaded, resolve_allowed_rules("PB-GEN-DEF-*")
+        )
+        self.assertEqual(
+            [item.id for item in defense.playbooks[0].overrides],
+            ["OV-GEN-01"],
+        )
+        self.assertEqual(loaded.rule_count, 40)
+
+
+class RuleAllowlistOnRealRstTests(unittest.TestCase):
+    """R3 on G1/playbooks-v0: only allowlisted rules reach the engine."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.directory = Path(self._tmp.name)
+        self.rst = copy_rst(G1 / "player1.rst", self.directory)
+        self.world = World.from_rst(self.rst)
+
+    def enforce(self, **kwargs):
+        with clean_env():
+            return run_enforce(
+                self.world,
+                rst=self.rst,
+                settings=EconomySettings(),
+                military_settings=MilitarySettings(),
+                mode="enforce",
+                context={"host_is_phost": True},
+                **kwargs,
+            )
+
+    def state_keys(self, outcome) -> list[str]:
+        path = self.directory / ".mp_player-playbook-1.json"
+        self.assertTrue(path.is_file())
+        data = json.loads(path.read_text(encoding="utf-8"))
+        keys = sorted(data["rules"])
+        self.assertEqual(keys, sorted(outcome.state.rules))
+        return keys
+
+    def test_without_filter_behavior_is_unchanged(self):
+        outcome = self.enforce()
+        payload = outcome.payload
+        self.assertIsNone(payload["error"])
+        self.assertIsNone(payload["rules_filter"])
+        self.assertEqual(payload["rules_skipped"], [])
+        self.assertIn("PB-GEN-LOG-003", payload["rules_allowed"])
+        self.assertIn("PB-GEN-DEF-002", payload["rules_allowed"])
+        self.assertEqual(payload["counts"]["rules_skipped"], 0)
+        self.assertEqual(
+            payload["counts"]["rules_total"],
+            len(payload["rules_allowed"]),
+        )
+        self.assertIn("PB-GEN-LOG-003", payload["fired"])
+        self.assertIn("logistics.dry_streak_limit", payload["applied"])
+
+    def test_single_rule_allowlist_applies_only_that_rule(self):
+        outcome = self.enforce(rules="PB-GEN-LOG-003")
+        payload = outcome.payload
+        json.dumps(payload)
+        self.assertIsNone(payload["error"])
+        self.assertEqual(payload["rules_filter"], ["PB-GEN-LOG-003"])
+        self.assertEqual(payload["rules_allowed"], ["PB-GEN-LOG-003"])
+        self.assertIn("PB-GEN-DEF-002", payload["rules_skipped"])
+        self.assertIn("PB-FED-MIL-006", payload["rules_skipped"])
+        self.assertEqual(payload["counts"]["rules_skipped"], 39)
+        self.assertEqual(payload["fired"], ["PB-GEN-LOG-003"])
+        self.assertEqual(
+            set(payload["targets"]), {"logistics.dry_streak_limit"}
+        )
+        self.assertEqual(payload["object_targets"], {})
+        self.assertEqual(
+            set(payload["applied"]), {"logistics.dry_streak_limit"}
+        )
+        self.assertEqual(
+            payload["applied"]["logistics.dry_streak_limit"]["winner"],
+            "PB-GEN-LOG-003",
+        )
+        self.assertEqual(payload["applied_object"], {})
+        self.assertEqual(self.state_keys(outcome), ["PB-GEN-LOG-003"])
+        outcome.decision.validate()
+        self.assertIn("39 rules skipped by rule filter", outcome.decision.reason)
+
+    def test_glob_allowlist_keeps_overrides_of_allowed_rules(self):
+        outcome = self.enforce(rules="PB-GEN-DEF-*")
+        payload = outcome.payload
+        self.assertIsNone(payload["error"])
+        self.assertEqual(
+            payload["rules_allowed"],
+            [
+                "PB-GEN-DEF-001",
+                "PB-GEN-DEF-002",
+                "PB-GEN-DEF-003",
+                "PB-GEN-DEF-004",
+            ],
+        )
+        self.assertEqual(
+            payload["fired"], ["PB-GEN-DEF-002", "PB-GEN-DEF-003"]
+        )
+        self.assertNotIn("logistics.dry_streak_limit", payload["applied"])
+        self.assertNotIn("logistics.dry_streak_limit", payload["targets"])
+        self.assertEqual(payload["applied"], {})
+        # OV-GEN-01 targets PB-GEN-DEF-001: it is kept with its rule and
+        # still replaces planet 500's dp_mode with "max".
+        winners = {
+            entry["winner"] for entry in payload["applied_object"].values()
+        }
+        self.assertEqual(winners, {"OV-GEN-01", "PB-GEN-DEF-002"})
+        self.assertEqual(
+            payload["applied_object"]["planet:500:defense.dp_mode"]["new"],
+            "max",
+        )
+        for key in self.state_keys(outcome):
+            self.assertTrue(key.startswith("PB-GEN-DEF-"), key)
+
+    def test_glob_inside_pattern_and_env_allowlist(self):
+        outcome = self.enforce(rules="PB-*-LOG-003")
+        self.assertEqual(outcome.payload["fired"], ["PB-GEN-LOG-003"])
+
+    def test_env_allowlist(self):
+        with clean_env():
+            with mock.patch.dict(
+                "os.environ", {RULES_ENV: "PB-GEN-LOG-003"}, clear=False
+            ):
+                outcome = run_enforce(
+                    self.world,
+                    rst=self.rst,
+                    settings=EconomySettings(),
+                    military_settings=MilitarySettings(),
+                    mode="enforce",
+                    context={"host_is_phost": True},
+                )
+        self.assertEqual(
+            outcome.payload["rules_filter"], ["PB-GEN-LOG-003"]
+        )
+        self.assertEqual(outcome.payload["fired"], ["PB-GEN-LOG-003"])
+
+    def test_invalid_tokens_allow_nothing_without_error(self):
+        outcome = self.enforce(rules="banana,PB-XXX-999")
+        payload = outcome.payload
+        self.assertIsNone(payload["error"])
+        self.assertEqual(payload["rules_allowed"], [])
+        self.assertEqual(payload["counts"]["rules_skipped"], 40)
+        self.assertEqual(payload["fired"], [])
+        self.assertEqual(payload["targets"], {})
+        self.assertEqual(payload["applied"], {})
+        self.assertEqual(payload["applied_object"], {})
+        self.assertEqual(self.state_keys(outcome), [])
+
+    def test_playerbot_playbook_rules_reaches_both_passes(self):
+        with clean_env():
+            turn = PlayerBot(
+                decisions_dir=None,
+                playbook_mode="enforce",
+                playbook_rules="PB-GEN-LOG-003",
+            ).plan(self.rst)
+        payload = turn.playbook_enforce
+        self.assertEqual(payload["fired"], ["PB-GEN-LOG-003"])
+        self.assertEqual(
+            set(payload["applied"]), {"logistics.dry_streak_limit"}
+        )
+        self.assertEqual(payload["applied_ship"], {})
+        self.assertEqual(payload["rules_allowed"], ["PB-GEN-LOG-003"])
+
+
+def synthetic_ship_rule_bundle() -> dict:
+    """Minimal valid bundle: one ship rule and one global LOG rule."""
+    provenance = {
+        "confidence": "high",
+        "status": "probable",
+        "mechanics_dependent": False,
+    }
+
+    def rule(rule_id, scope, then, target_scope=None):
+        data = {
+            "id": rule_id,
+            "kind": "strategic",
+            "title": rule_id,
+            "when": "turn >= 1",
+            "unless": None,
+            "then": then,
+            "expected": [{"metric": "turn", "op": ">=", "value": 1}],
+            "priority": 100,
+            "scope": scope,
+            "source": ["TEST"],
+            "provenance": provenance,
+            "no_probe_reason": "unit test",
+        }
+        if target_scope is not None:
+            data["target_scope"] = target_scope
+        return data
+
+    return {
+        "format": "strategy-playbook/1",
+        "source_registry": {"TEST": {"origin": "unit test"}},
+        "feature_vocabulary": {
+            "turn": {
+                "type": "int",
+                "source": "rst",
+                "availability": "global",
+                "status": "implemented",
+            }
+        },
+        "policy_vocabulary": [
+            {
+                "id": "logistics.fuel_margin_pct",
+                "type": "percent",
+                "domain": "logistics",
+                "values": "0..100",
+                "status": "planned",
+            },
+            {
+                "id": "logistics.round_trip_when_no_refuel",
+                "type": "bool",
+                "domain": "logistics",
+                "values": [True, False],
+                "status": "planned",
+            },
+            {
+                "id": "logistics.dry_streak_limit",
+                "type": "int",
+                "domain": "logistics",
+                "values": ">=0",
+                "status": "implemented",
+            },
+        ],
+        "action_bindings": {},
+        "probe_registry": {},
+        "playbooks": [
+            {
+                "id": "test-playbook",
+                "version": 1,
+                "general": True,
+                "archetype": "balanced",
+                "doctrine": {
+                    "id": "test",
+                    "title": "Test",
+                    "text": "Synthetic rules for the allowlist tests.",
+                },
+                "phases": {
+                    "early": {"turns": [1, 20]},
+                    "mid": {"turns": [21, 60]},
+                    "late": {},
+                },
+                "rules": [
+                    rule(
+                        "PB-GEN-LOG-001",
+                        "ship",
+                        {
+                            "set": {
+                                "logistics.fuel_margin_pct": 20,
+                                "logistics.round_trip_when_no_refuel": False,
+                            }
+                        },
+                        "object",
+                    ),
+                    rule(
+                        "PB-GEN-LOG-003",
+                        "fleet",
+                        {"set": {"logistics.dry_streak_limit": 3}},
+                    ),
+                ],
+                "provenance": {
+                    "authors": ["unit test"],
+                    "date": "2026-12-16",
+                    "method": "synthetic",
+                    "rights": "internal",
+                    "confidence": "high",
+                },
+            }
+        ],
+    }
+
+
+class RuleAllowlistShipPostPlanTests(unittest.TestCase):
+    """R3 in the post-plan pass: a disallowed ship rule applies nothing."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.bundle = Path(self._tmp.name) / "synthetic.json"
+        self.bundle.write_text(
+            json.dumps(synthetic_ship_rule_bundle()), encoding="utf-8"
+        )
+        self.world = synthetic_ship_world()
+
+    def pre_plan(self, rules=None):
+        with clean_env():
+            return run_enforce(
+                self.world,
+                settings=EconomySettings(),
+                military_settings=MilitarySettings(),
+                mode="enforce",
+                bundle=self.bundle,
+                rules=rules,
+            )
+
+    def post_plan(self, outcome, rules=None):
+        with clean_env():
+            return run_enforce_post_plan(
+                self.world,
+                [synthetic_fuel_task()],
+                mode="enforce",
+                bundle=self.bundle,
+                outcome=outcome,
+                rules=rules,
+            )
+
+    def test_unfiltered_ship_rule_is_applied_post_plan(self):
+        outcome = self.pre_plan()
+        self.assertIsNone(outcome.payload["error"])
+        tasks, decision = self.post_plan(outcome)
+        self.assertIn(
+            "ship:10:logistics.fuel_margin_pct",
+            outcome.payload["applied_ship"],
+        )
+        entry = outcome.payload["applied_ship"][
+            "ship:10:logistics.fuel_margin_pct"
+        ]
+        self.assertTrue(entry["changed"])
+        self.assertEqual(tasks[0].load[0x0B], entry["new_fuel"])
+        self.assertNotEqual(tasks[0].load[0x0B], 60)
+        decision.validate()
+
+    def test_disallowed_ship_rule_is_not_applied_post_plan(self):
+        outcome = self.pre_plan(rules="PB-GEN-LOG-003")
+        self.assertEqual(outcome.payload["fired"], ["PB-GEN-LOG-003"])
+        self.assertEqual(
+            sorted(outcome.state.rules), ["PB-GEN-LOG-003"]
+        )
+        tasks, _decision = self.post_plan(
+            outcome, rules="PB-GEN-LOG-003"
+        )
+        payload = outcome.payload
+        self.assertIsNone(payload["post_plan_error"])
+        self.assertEqual(payload["fired"], ["PB-GEN-LOG-003"])
+        self.assertEqual(payload["applied_ship"], {})
+        self.assertEqual(payload["object_targets"], {})
+        self.assertEqual(tasks[0].load[0x0B], 60)
+        self.assertEqual(payload["rules_allowed"], ["PB-GEN-LOG-003"])
+        self.assertEqual(payload["rules_skipped"], ["PB-GEN-LOG-001"])
+
+    def test_post_plan_inherits_pre_plan_filter(self):
+        outcome = self.pre_plan(rules="PB-GEN-LOG-003")
+        tasks, _decision = self.post_plan(outcome)
+        self.assertEqual(outcome.payload["applied_ship"], {})
+        self.assertEqual(tasks[0].load[0x0B], 60)
+        self.assertEqual(
+            outcome.payload["rules_filter"], ["PB-GEN-LOG-003"]
+        )
+
+    def test_allowed_ship_rule_is_applied_post_plan(self):
+        outcome = self.pre_plan(rules="PB-GEN-LOG-001")
+        tasks, _decision = self.post_plan(
+            outcome, rules="PB-GEN-LOG-001"
+        )
+        self.assertEqual(
+            set(outcome.payload["applied_ship"]),
+            {
+                "ship:10:logistics.fuel_margin_pct",
+                "ship:10:logistics.round_trip_when_no_refuel",
+            },
+        )
+        entry = outcome.payload["applied_ship"][
+            "ship:10:logistics.fuel_margin_pct"
+        ]
+        self.assertEqual(tasks[0].load[0x0B], entry["new_fuel"])
+        self.assertNotEqual(tasks[0].load[0x0B], 60)
+        self.assertEqual(outcome.payload["applied"], {})
+
+
 class ShipFuelPolicyTests(unittest.TestCase):
     """Stage 4E: per-ship logistics policy adjusts paired fuel loads."""
 
@@ -1173,6 +1628,28 @@ class CliTests(unittest.TestCase):
             ],
             [],
         )
+
+    def test_play_with_playbook_rules_filter(self):
+        rst, logs, code = self.play(
+            "rules",
+            "--playbook-mode",
+            "enforce",
+            "--playbook-bundle",
+            str(PLAYBOOKS),
+            "--playbook-rules",
+            "PB-GEN-LOG-003",
+        )
+        self.assertEqual(code, 0)
+        enforce = [
+            record
+            for record in self.records(logs)
+            if record["command"]["name"] == "playbook-enforce"
+        ]
+        self.assertEqual(len(enforce), 1)
+        inputs = enforce[0]["inputs"]
+        self.assertEqual(inputs["rules_filter"], ["PB-GEN-LOG-003"])
+        self.assertEqual(inputs["fired"], ["PB-GEN-LOG-003"])
+        self.assertEqual(set(inputs["applied"]), {"logistics.dry_streak_limit"})
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -79,6 +79,19 @@ mode = off | shadow | enforce   (по умолчанию off; CLI/env/аргум
    по MP, пробам, предупреждениям/ошибкам хоста; только затем принимать
    какие-либо правила в постоянный workflow.
 
+## Rule-level allowlist (R3, реализовано 2026-12-16)
+
+Поверх target-whitelist добавлен фильтр по правилам: env
+`VGAP_PLAYBOOK_RULES` (или аргумент `rules=` / `PlayerBot(playbook_rules=...)`
+/ CLI `--playbook-rules`) — comma/semicolon-separated rule id и
+`fnmatch`-паттерны вида `PB-GEN-DEF-*`. Пусто/не задано — все правила
+(обратная совместимость), явный пустой аргумент — ни одного. Валидируется
+полный бандл, движку отдаётся отфильтрованная копия: disallowed правила не
+fired, не эмитя targets и не пишут state book; counters/overrides
+сохраняются по своему id или по разрешённой цели `rule:<id>`. В payload —
+`rules_filter`/`rules_allowed`/`rules_skipped`. Подробности и примеры —
+`PLAYBOOK-ENFORCE-IMPLEMENTATION.md`, раздел «Rule-level allowlist (R3)».
+
 ## Открытые вопросы для последующего обсуждения
 
 - Как задавать object-scoped targets (например,

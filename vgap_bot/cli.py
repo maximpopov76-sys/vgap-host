@@ -107,6 +107,7 @@ def _play(
     intent_mode: str | None = None,
     playbook_mode: str | None = None,
     playbook_bundle: Path | None = None,
+    playbook_rules: str | None = None,
 ) -> int:
     _apply_intent_mode(intent_mode)
     settings = MilitarySettings(build_ships=build_ships, allies=allies)
@@ -115,6 +116,7 @@ def _play(
         decisions_dir=decisions_dir,
         playbook_mode=playbook_mode,
         playbook_bundle=playbook_bundle,
+        playbook_rules=playbook_rules,
     ).play_file(rst_path, trn_path, fizz_path=fizz)
     print(
         f"played {rst_path} -> {trn_path}: player {trn.header.player}, "
@@ -198,6 +200,16 @@ def build_parser() -> argparse.ArgumentParser:
             "$VGAP_PLAYBOOK_BUNDLE or the repository playbooks-v0.json)"
         ),
     )
+    play.add_argument(
+        "--playbook-rules",
+        default=None,
+        help=(
+            "rule-level allowlist for enforce mode: comma/semicolon "
+            "separated rule ids and fnmatch patterns, e.g. "
+            "PB-GEN-LOG-003,PB-GEN-DEF-* (default: $VGAP_PLAYBOOK_RULES "
+            "or all rules)"
+        ),
+    )
     return parser
 
 
@@ -223,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
             intent_mode=args.intent_mode,
             playbook_mode=args.playbook_mode,
             playbook_bundle=args.playbook_bundle,
+            playbook_rules=args.playbook_rules,
         )
     raise SystemExit(f"unknown command: {args.command}")
 

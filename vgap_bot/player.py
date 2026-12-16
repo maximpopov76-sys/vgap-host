@@ -23,6 +23,7 @@ from .decisions import (
     decision_for_command,
     repeat_state_path,
 )
+from . import convergence as convergence_rules
 from . import hull_roles, playbook_enforce, playbook_shadow
 from .economy import (
     CARGO_CREDITS,
@@ -99,6 +100,8 @@ class TurnPlan:
     #: Result of the opt-in playbook enforce pass (``None`` when off/shadow):
     #: the same payload as the ``playbook-enforce`` bookkeeping decision.
     playbook_enforce: dict | None = None
+    #: Independent two-tree audit of this turn (None when the gate is off).
+    convergence: convergence_rules.TurnConvergence | None = None
 
 
 def _record(
@@ -1780,6 +1783,21 @@ def turn_summary(plan: TurnPlan) -> Decision:
             or []
         ),
     }
+    # Convergence keys appear only when the audit ran (not in ``off`` mode),
+    # so old and off-mode archives never show misleading zeroes.
+    if plan.convergence is not None:
+        payload = plan.convergence.to_dict()
+        for key in (
+            "commands_total",
+            "commands_converged",
+            "command_convergence_pct",
+            "obligations_required",
+            "obligations_fulfilled",
+            "obligation_coverage_pct",
+            "orphan_commands",
+            "unmet_obligations",
+        ):
+            inputs[key] = payload[key]
     reason = (
         f"turn summary: {factories_built} factories, {mines_built} mines, "
         f"{defense_built} defence, {ships_ordered} ships, "
@@ -2439,6 +2457,60 @@ def ensure_command_decisions(turn: TurnPlan) -> None:
         )
 
 
+def _attach_convergence(turn: TurnPlan, convergence) -> None:
+    """Attach the compact per-command proof to the matching decisions.
+
+    ``convergence`` is a :class:`convergence.TurnConvergence`; every proof is
+    matched to the first unused command-decision with the same actor and, when
+    the proof names a code, the same command code.  A proof without a matching
+    decision is simply skipped: the audit stays explanatory and never breaks
+    the turn.
+    """
+    candidates = []
+    for position, decision in enumerate(turn.decisions):
+        command = decision.command if isinstance(decision.command, dict) else {}
+        code = command.get("code")
+        if not code or decision.kind == TURN_SUMMARY_KIND:
+            continue
+        candidates.append((position, decision))
+    used: set[int] = set()
+    for proof in convergence.proofs:
+        actor = proof.actor if isinstance(proof.actor, dict) else {}
+        proof_code = proof.code or None
+        for position, decision in candidates:
+            if position in used:
+                continue
+            decision_actor = (
+                decision.actor if isinstance(decision.actor, dict) else {}
+            )
+            if (
+                decision_actor.get("kind") != actor.get("kind")
+                or decision_actor.get("id") != actor.get("id")
+            ):
+                continue
+            command = (
+                decision.command if isinstance(decision.command, dict) else {}
+            )
+            if proof_code is not None and command.get("code") != proof_code:
+                continue
+            # Decisions of one actor may share an ``inputs`` dict; copy it so
+            # the proof stays per command instead of overwriting the others.
+            if isinstance(decision.inputs, dict):
+                decision.inputs = dict(decision.inputs)
+            else:
+                decision.inputs = {}
+            decision.inputs["convergence"] = {
+                "verdict": proof.verdict,
+                "meet_node": proof.meet_node,
+                "top_path": list(proof.top_path),
+                "bottom_path": list(proof.bottom_path),
+                "violated": list(proof.violated),
+                "reason": proof.reason,
+            }
+            used.add(position)
+            break
+
+
 def _drain_ledger_violations(ledger) -> list[dict]:
     """Drain the violations once and keep each recorded problem once.
 
@@ -2952,6 +3024,18 @@ class PlayerBot:
         if state is not None:
             turn.decisions.insert(0, state.decision(turn=world.turn))
         ensure_command_decisions(turn)
+        # Two-tree convergence audit.  The default is ``warn``: the audit
+        # collects the metrics and the per-command proofs but changes no
+        # behaviour of the fleet; ``strict`` is opt-in
+        # (``VGAP_CONVERGENCE_GATE=strict``) for probes/arena after the audit
+        # has been validated.  Running before the summary lets it describe
+        # the commands as strict left them.
+        mode = convergence_rules.convergence_mode()
+        if mode != "off":
+            audit = convergence_rules.audit_turn(turn)
+            convergence_rules.apply_gate(turn, audit, mode=mode)
+            turn.convergence = audit
+            _attach_convergence(turn, audit)
         # One aggregate record per turn and race: the numbers come back from
         # the final orders, so metrics never have to be re-derived from the
         # TRN database.

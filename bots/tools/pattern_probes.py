@@ -279,6 +279,25 @@ _SPEC_BLOCKED = _spec(
     "blocked ship-turn intents without deadline_turn",
 )
 
+# Convergence turn-summary probes: the aggregate metrics the bot writes into
+# the turn-summary ``inputs`` (absent in old archives and in gate ``off``).
+_SPEC_COMMAND_CONVERGENCE = _spec(
+    "command_convergence_pct", "%", "decisions",
+    "commands that reached their convergence target, weighted over turn summaries",
+)
+_SPEC_OBLIGATION_COVERAGE = _spec(
+    "obligation_coverage_pct", "%", "decisions",
+    "fulfilled obligations over required ones, weighted over turn summaries",
+)
+_SPEC_ORPHAN_COMMANDS = _spec(
+    "orphan_command_count", "commands", "decisions",
+    "commands without a matching obligation, summed over turn summaries",
+)
+_SPEC_UNMET_OBLIGATIONS = _spec(
+    "unmet_obligation_count", "obligations", "decisions",
+    "required obligations left unmet, summed over turn summaries",
+)
+
 # Playbook registry probes: the planned entries of playbooks-v0.json.  Each
 # one measures what the archive really carries; where the data is absent the
 # probe returns ``None``/``missing`` with the reason instead of a made-up 0.
@@ -2666,6 +2685,133 @@ def probe_blocked_without_deadline_count(data: ProbeData) -> ProbeResult:
 
 
 # ---------------------------------------------------------------------------
+# Convergence turn-summary probes
+# ---------------------------------------------------------------------------
+#: Reason shared by every convergence probe when the archive has no metric:
+#: an old log, or a run with ``VGAP_CONVERGENCE_GATE=off``.
+_NO_CONVERGENCE = "turn summary has no convergence metrics"
+
+
+def _turn_summary_inputs(data: ProbeData) -> Iterator[tuple[int, dict]]:
+    """(turn, inputs) of every turn-summary record with a dict payload."""
+    for turn, _race, _kind, _actor, record in _decision_rows(data):
+        if record.get("kind") != "turn-summary":
+            continue
+        inputs = record.get("inputs")
+        if isinstance(inputs, dict):
+            yield turn, inputs
+
+
+def _metric_number(value) -> int | float | None:
+    """A finite JSON number; bool is not a number and NaN is not a count."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def _weighted_metric_pct(
+    data: ProbeData,
+    spec: ProbeSpec,
+    total_key: str,
+    done_key: str,
+    pct_key: str,
+) -> ProbeResult:
+    """Weighted pct of two counters, the reported pct when all totals are 0."""
+    turns = 0
+    total = done = 0
+    reported: list[float] = []
+    for _turn, inputs in _turn_summary_inputs(data):
+        count = _metric_number(inputs.get(total_key))
+        reached = _metric_number(inputs.get(done_key))
+        if count is None or reached is None:
+            continue
+        turns += 1
+        total += count
+        done += reached
+        pct = _metric_number(inputs.get(pct_key))
+        if pct is not None:
+            reported.append(pct)
+    if not turns:
+        return _missing(spec, _NO_CONVERGENCE)
+    if total > 0:
+        value = round(100 * done / total, 2)
+    elif reported:
+        value = round(sum(reported) / len(reported), 2)
+    else:
+        return _missing(spec, f"{total_key} is zero and no {pct_key} was reported")
+    return ProbeResult(
+        spec.probe,
+        value,
+        spec.unit,
+        spec.source,
+        {"turns": turns, total_key: total, done_key: done},
+    )
+
+
+def _summed_metric(
+    data: ProbeData, spec: ProbeSpec, key: str, per_turn_key: str
+) -> ProbeResult:
+    """Sum of one turn-summary counter plus its per-turn breakdown."""
+    turns = 0
+    total = 0
+    by_turn: dict[int, int] = {}
+    for turn, inputs in _turn_summary_inputs(data):
+        value = _metric_number(inputs.get(key))
+        if value is None:
+            continue
+        turns += 1
+        count = int(value)
+        total += count
+        by_turn[turn] = by_turn.get(turn, 0) + count
+    if not turns:
+        return _missing(spec, _NO_CONVERGENCE)
+    return ProbeResult(
+        spec.probe,
+        total,
+        spec.unit,
+        spec.source,
+        {
+            "turns": turns,
+            per_turn_key: {str(turn): by_turn[turn] for turn in sorted(by_turn)},
+        },
+    )
+
+
+def probe_command_convergence_pct(data: ProbeData) -> ProbeResult:
+    return _weighted_metric_pct(
+        data,
+        _SPEC_COMMAND_CONVERGENCE,
+        "commands_total",
+        "commands_converged",
+        "command_convergence_pct",
+    )
+
+
+def probe_obligation_coverage_pct(data: ProbeData) -> ProbeResult:
+    return _weighted_metric_pct(
+        data,
+        _SPEC_OBLIGATION_COVERAGE,
+        "obligations_required",
+        "obligations_fulfilled",
+        "obligation_coverage_pct",
+    )
+
+
+def probe_orphan_command_count(data: ProbeData) -> ProbeResult:
+    return _summed_metric(
+        data, _SPEC_ORPHAN_COMMANDS, "orphan_commands", "orphans_by_turn"
+    )
+
+
+def probe_unmet_obligation_count(data: ProbeData) -> ProbeResult:
+    return _summed_metric(
+        data, _SPEC_UNMET_OBLIGATIONS, "unmet_obligations", "unmet_by_turn"
+    )
+
+
+# ---------------------------------------------------------------------------
 # Host-log probes
 # ---------------------------------------------------------------------------
 def probe_tow_without_rendezvous(data: ProbeData) -> ProbeResult:
@@ -3611,6 +3757,10 @@ PROBES: dict[str, Callable[[ProbeData], ProbeResult]] = {
     "loki_escort_pct": probe_loki_escort_pct,
     "base_idle_turns": probe_base_idle_turns,
     "planet_factories_avg": probe_planet_factories_avg,
+    "command_convergence_pct": probe_command_convergence_pct,
+    "obligation_coverage_pct": probe_obligation_coverage_pct,
+    "orphan_command_count": probe_orphan_command_count,
+    "unmet_obligation_count": probe_unmet_obligation_count,
 }
 PROBE_SPECS = SPECS
 

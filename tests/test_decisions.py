@@ -631,8 +631,47 @@ class TurnSummaryTests(unittest.TestCase):
                 "tech_levels",
                 # L1 contract violations dropped by plan_military.
                 "contract_violations",
+                # Two-tree convergence audit (default ``warn`` mode).
+                "commands_total",
+                "commands_converged",
+                "command_convergence_pct",
+                "obligations_required",
+                "obligations_fulfilled",
+                "obligation_coverage_pct",
+                "orphan_commands",
+                "unmet_obligations",
             },
         )
+
+    def test_convergence_audit_reaches_the_summary_and_the_commands(self):
+        turn = self.planned()
+        self.assertIsNotNone(turn.convergence)
+        inputs = self.summary(turn).inputs
+        self.assertEqual(
+            inputs["commands_total"],
+            len(turn.convergence.proofs),
+        )
+        self.assertLessEqual(
+            inputs["commands_converged"], inputs["commands_total"]
+        )
+        self.assertLessEqual(
+            inputs["orphan_commands"],
+            inputs["commands_total"] - inputs["commands_converged"],
+        )
+        proofs = [
+            decision.inputs["convergence"]
+            for decision in turn.decisions
+            if decision.kind != TURN_SUMMARY_KIND
+            and decision.command.get("code")
+            and isinstance(decision.inputs, dict)
+            and isinstance(decision.inputs.get("convergence"), dict)
+        ]
+        self.assertTrue(proofs)
+        for proof in proofs:
+            self.assertIn(proof.get("verdict"), {"pass", "fail"})
+            self.assertIsInstance(proof.get("top_path"), list)
+            self.assertIsInstance(proof.get("bottom_path"), list)
+            self.assertIsInstance(proof.get("violated"), list)
 
     def test_build_counts_match_the_final_orders(self):
         turn = self.planned()

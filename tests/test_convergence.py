@@ -1,0 +1,946 @@
+"""Unit and integration tests for ``vgap_bot.convergence``.
+
+The unit tests use synthetic turn plans built from the real dataclasses
+(``World``, ``EconomyPlan``, ``MilitaryPlan``, ``ShipTask``, ``HullBuild``)
+and only the ``TurnPlan`` container / decision records are
+``SimpleNamespace`` doubles, exactly as the convergence audit reads them.
+The integration tests run the real ``PlayerBot`` on a private copy of
+``games/G1`` (the source game directory is only read) in the ``warn``,
+``strict`` and ``off`` gate modes.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from vgap_bot import strategy_tree as st
+from vgap_bot.convergence import (
+    C_ATOMIC_TECH,
+    C_EMERGENCY_EVIDENCE,
+    C_FIRST_WAVE_HULL,
+    C_NO_EMPTY_FREIGHTER_SCOUT,
+    C_ROLE_CONTRACT,
+    C_TERRAFORMER_BIG_NEED,
+    ConvergenceProof,
+    TurnConvergence,
+    active_phase,
+    apply_gate,
+    audit_turn,
+    convergence_mode,
+    derive_obligations,
+)
+from vgap_bot.decisions import TURN_SUMMARY_KIND
+from vgap_bot.economy import EconomyPlan, PlanetPlan, ShipPlan
+from vgap_bot.expansion import ExpansionPlan
+from vgap_bot.military import BuildCost, HullBuild, MilitaryPlan, ShipTask
+from vgap_bot.model import Base, Planet, RstFile, Ship, TrnCommand
+from vgap_bot.player import PlayerBot
+from vgap_bot.rst import parse_rst
+from vgap_bot.ship_contracts import ContractBook, ShipContract
+from vgap_bot.world import GameMap, World, WorldPlanet, WorldShip
+
+ROOT = Path(__file__).resolve().parents[1]
+G1 = ROOT / "games" / "G1"
+
+#: The eight audit numbers copied into the turn-summary inputs.
+CONVERGENCE_SUMMARY_KEYS = (
+    "commands_total",
+    "commands_converged",
+    "command_convergence_pct",
+    "obligations_required",
+    "obligations_fulfilled",
+    "obligation_coverage_pct",
+    "orphan_commands",
+    "unmet_obligations",
+)
+
+# ---------------------------------------------------------------------------
+# Synthetic records (same shapes as tests/test_bot_military.py helpers)
+# ---------------------------------------------------------------------------
+
+
+def make_planet(pid: int = 1, owner: int = 1, **kwargs) -> WorldPlanet:
+    kwargs.setdefault("pNum", owner)
+    kwargs.setdefault("Id", pid)
+    kwargs.setdefault("Chappy", 100)
+    kwargs.setdefault("Nhappy", 100)
+    kwargs.setdefault("temp", 50)
+    return WorldPlanet(planet=Planet(**kwargs), position=(100, 100))
+
+
+def make_ship(ship_id: int = 1, owner: int = 1, **kwargs) -> Ship:
+    kwargs.setdefault("ID", ship_id)
+    kwargs.setdefault("pNum", owner)
+    kwargs.setdefault("xShip", 100)
+    kwargs.setdefault("yShip", 100)
+    return Ship(**kwargs)
+
+
+def make_base(base_id: int = 1, owner: int = 1, **kwargs) -> Base:
+    kwargs.setdefault("baseID", base_id)
+    kwargs.setdefault("pNum", owner)
+    return Base(**kwargs)
+
+
+def make_world(
+    planets=(),
+    ships=(),
+    bases=(),
+    *,
+    player: int = 1,
+    turn: int = 1,
+    target_positions=None,
+) -> World:
+    planets = list(planets)
+    ships = list(ships)
+    bases = list(bases)
+    return World(
+        player=player,
+        turn=turn,
+        rst=RstFile(),
+        planets={planet.id: planet for planet in planets},
+        ships={ship.ID: WorldShip(ship) for ship in ships},
+        bases={base.baseID: base for base in bases},
+        map=GameMap(target_positions=target_positions or {}),
+    )
+
+
+def decision(
+    actor_kind: str,
+    actor_id: int,
+    code: int,
+    value=None,
+    *,
+    kind: str = "decision",
+    reason: str = "",
+) -> SimpleNamespace:
+    """The subset of ``vgap_bot.decisions.Decision`` the audit reads."""
+    return SimpleNamespace(
+        kind=kind,
+        actor={"kind": actor_kind, "id": actor_id},
+        command={"code": code, "name": f"0x{code:02X}", "value": value},
+        inputs={},
+        task={},
+        reason=reason,
+        summary=reason,
+    )
+
+
+def first_wave_build(
+    hull: int = 1,
+    engine: int = 7,
+    beam: int = 2,
+    role: str = "first_wave_scout",
+    base_id: int = 1,
+) -> HullBuild:
+    return HullBuild(
+        base_id=base_id,
+        planet_id=base_id,
+        hull=hull,
+        role=role,
+        engine=engine,
+        beam=beam,
+        beam_count=1,
+        torp=0,
+        torp_count=0,
+        cost=BuildCost(),
+    )
+
+
+def scout_task(
+    ship_id: int = 1,
+    role: str = "first_wave_scout",
+    mission: int = 1,
+    reason: str = "first wave scout sweep",
+) -> ShipTask:
+    return ShipTask(
+        ship_id=ship_id,
+        role=role,
+        mission=mission,
+        waypoint=(10, 0),
+        target_id=10,
+        enemy=0,
+        speed=5,
+        reason=reason,
+    )
+
+
+def make_turn_plan() -> SimpleNamespace:
+    """A valid s6004-like turn 1: recon, base build, scout, planet economy."""
+    world = make_world(
+        planets=[make_planet(1, supplies=100)],
+        ships=[
+            make_ship(1, hull=1, eng=7, eleN=100),  # Outrider scout
+            make_ship(2, hull=17, eng=9, eleN=100, eleT=10),  # Large Freighter
+        ],
+        bases=[make_base(1, Etech=6, Htech=1, Wtech=1, Ttech=1)],
+        # Four unoccupied planets with known positions -> first wave needed.
+        target_positions={
+            10: (10, 10),
+            11: (20, 20),
+            12: (30, 30),
+            13: (40, 40),
+        },
+    )
+    military = MilitaryPlan(
+        builds=[first_wave_build()],
+        tasks=[scout_task()],
+        assignments={},
+    )
+    economy = EconomyPlan(
+        planets=[
+            PlanetPlan(
+                planet_id=1,
+                factories=10,
+                mines=10,
+                defposts=0,
+                colonist_tax=0,
+                native_tax=0,
+            )
+        ],
+        ships=[ShipPlan(ship_id=2, unload_planet=1, unload={"T": 10})],
+    )
+    commands = [
+        TrnCommand.words(0x35, 1, 1, 7, 2, 0, 0, 0, 0),  # base build
+        TrnCommand.words(0x29, 1, 7),  # engine tech
+        TrnCommand.words(0x02, 1, 5),  # scout speed
+        TrnCommand.words(0x03, 1, 10, 0),  # scout waypoint
+        TrnCommand.words(0x04, 1, 1),  # scout mission
+        TrnCommand.words(0x16, 1, 10),  # planet factories
+        TrnCommand.words(0x17, 1, 10),  # planet mines
+        TrnCommand.words(0x10, 2, 5),  # cargo load (bookkeeping pair)
+        TrnCommand.words(0x11, 2, 5),  # cargo unload (bookkeeping pair)
+    ]
+    decisions = [
+        decision("base", 1, 0x35, None, reason="build first wave"),
+        decision("base", 1, 0x29, 7, reason="X-Ray tech"),
+        decision("ship", 1, 0x02, 5, reason="scout speed"),
+        decision("ship", 1, 0x03, 10, reason="scout waypoint"),
+        decision("ship", 1, 0x04, 1, reason="scout mission"),
+        decision("planet", 1, 0x16, 10, reason="factories"),
+        decision("planet", 1, 0x17, 10, reason="mines"),
+        decision("ship", 2, 0x10, 5, kind="bookkeeping", reason="cargo load"),
+        decision("ship", 2, 0x11, 5, kind="bookkeeping", reason="cargo unload"),
+    ]
+    return SimpleNamespace(
+        world=world,
+        economy=economy,
+        military=military,
+        expansion=ExpansionPlan(),
+        commands=commands,
+        decisions=decisions,
+    )
+
+
+def proof_for(conv, *, code: int, actor_kind: str, actor_id: int):
+    matches = [
+        proof
+        for proof in conv.proofs
+        if proof.code == code
+        and proof.actor.get("kind") == actor_kind
+        and proof.actor.get("id") == actor_id
+    ]
+    if not matches:
+        raise AssertionError(
+            f"no proof for 0x{code:02X} {actor_kind} {actor_id}"
+        )
+    return matches[0]
+
+
+def add_ship(plan, ship) -> None:
+    plan.world.ships[ship.ID] = WorldShip(ship)
+
+
+def add_command(plan, command, record) -> None:
+    plan.commands.append(command)
+    plan.decisions.append(record)
+
+
+# ---------------------------------------------------------------------------
+# Strategy tree
+# ---------------------------------------------------------------------------
+
+
+def mutated_tree(*changes) -> dict:
+    """A copy of the real catalog with ``(node_id, fields)`` replacements."""
+    nodes = dict(st.NODES)
+    for node_id, fields in changes:
+        nodes[node_id] = replace(nodes[node_id], **fields)
+    return nodes
+
+
+class StrategyTreeTests(unittest.TestCase):
+    def test_real_catalog_is_valid(self):
+        self.assertEqual(st.validate_tree(), [])
+        self.assertEqual(st.tree_conflicts(), [])
+
+    def test_path_to_root(self):
+        self.assertEqual(
+            st.path_to_root(st.O_P1_SCOUT_CYCLE),
+            ("P1.scout_cycle", "P1_recon", "G0"),
+        )
+
+    def test_missing_parent_is_reported(self):
+        nodes = mutated_tree(
+            (st.O_P1_SCOUT_CYCLE, {"parent": "P9_missing"})
+        )
+        errors = st.validate_tree(nodes)
+        self.assertTrue(errors)
+        self.assertTrue(any("missing parent" in error for error in errors))
+
+    def test_cycle_between_two_phases_is_reported(self):
+        nodes = mutated_tree(
+            (st.P1_RECON, {"parent": st.X_EMERGENCY_EVAC}),
+            (st.X_EMERGENCY_EVAC, {"parent": st.P1_RECON}),
+        )
+        errors = st.validate_tree(nodes)
+        self.assertTrue(any(error.startswith("cycle") for error in errors), errors)
+
+    def test_obligation_phase_must_match_parent(self):
+        nodes = mutated_tree(
+            (st.O_P1_SCOUT_CYCLE, {"phase": st.P2_COLONIZATION})
+        )
+        errors = st.validate_tree(nodes)
+        self.assertTrue(
+            any("parent phase" in error for error in errors), errors
+        )
+
+    def test_sibling_obligations_need_unique_priority(self):
+        shared = st.NODES[st.O_P1_BUILD_FIRST_WAVE].priority
+        nodes = mutated_tree((st.O_P1_SCOUT_CYCLE, {"priority": shared}))
+        errors = st.validate_tree(nodes)
+        self.assertTrue(
+            any("priority conflict" in error for error in errors), errors
+        )
+
+    def test_invalid_kind_is_reported(self):
+        nodes = mutated_tree((st.O_P1_SCOUT_CYCLE, {"kind": "banana"}))
+        errors = st.validate_tree(nodes)
+        self.assertTrue(
+            any("invalid kind" in error for error in errors), errors
+        )
+
+    def test_tree_conflicts_checks_constraint_placement(self):
+        # validate_tree only sees a valid path to G0; tree_conflicts knows a
+        # global constraint must hang directly under the root.
+        nodes = mutated_tree((st.C_ENGINE_ROLE, {"parent": st.P1_RECON}))
+        self.assertEqual(st.validate_tree(nodes), [])
+        conflicts = st.tree_conflicts(nodes)
+        self.assertTrue(
+            any("global constraint must hang under" in item for item in conflicts),
+            conflicts,
+        )
+
+    def test_assert_valid_tree_raises_value_error(self):
+        nodes = mutated_tree(
+            (st.O_P1_SCOUT_CYCLE, {"parent": "P9_missing"})
+        )
+        with self.assertRaises(ValueError) as caught:
+            st.assert_valid_tree(nodes)
+        self.assertIn("invalid strategy tree", str(caught.exception))
+
+
+# ---------------------------------------------------------------------------
+# TurnConvergence payload
+# ---------------------------------------------------------------------------
+
+
+class TurnConvergencePayloadTests(unittest.TestCase):
+    def test_to_dict_has_eight_metrics_and_failures_without_proofs(self):
+        convergence = TurnConvergence(
+            commands_total=2,
+            commands_converged=1,
+            command_convergence_pct=50.0,
+            obligations_required=3,
+            obligations_fulfilled=2,
+            obligation_coverage_pct=66.67,
+            orphan_commands=1,
+            unmet_obligations=1,
+            failures=[{"reason": "orphan"}],
+            proofs=[ConvergenceProof(command_index=0, verdict="pass")],
+        )
+        payload = convergence.to_dict()
+        self.assertEqual(
+            set(payload),
+            {
+                "commands_total",
+                "commands_converged",
+                "command_convergence_pct",
+                "obligations_required",
+                "obligations_fulfilled",
+                "obligation_coverage_pct",
+                "orphan_commands",
+                "unmet_obligations",
+                "failures",
+            },
+        )
+        self.assertEqual(len(payload), 9)
+        self.assertNotIn("proofs", payload)
+        self.assertEqual(payload["failures"], [{"reason": "orphan"}])
+
+
+# ---------------------------------------------------------------------------
+# Audit of the valid plan
+# ---------------------------------------------------------------------------
+
+
+class AuditValidPlanTests(unittest.TestCase):
+    def test_valid_plan_fully_converges(self):
+        plan = make_turn_plan()
+        self.assertEqual(
+            active_phase(plan.world, plan.economy, plan.military), "recon"
+        )
+        convergence = audit_turn(plan, contracts={})
+        # Actual numbers of the synthetic s6004-like plan: 9 commands,
+        # 4 required obligations (first wave, scout cycle, home economy,
+        # bookkeeping), all fulfilled.
+        self.assertEqual(convergence.commands_total, 9)
+        self.assertEqual(convergence.commands_converged, 9)
+        self.assertEqual(convergence.command_convergence_pct, 100.0)
+        self.assertEqual(convergence.obligations_required, 4)
+        self.assertEqual(convergence.obligations_fulfilled, 4)
+        self.assertEqual(convergence.obligation_coverage_pct, 100.0)
+        self.assertEqual(convergence.orphan_commands, 0)
+        self.assertEqual(convergence.unmet_obligations, 0)
+        self.assertEqual(convergence.failures, [])
+
+    def test_every_pass_proof_meets_an_active_obligation(self):
+        plan = make_turn_plan()
+        convergence = audit_turn(plan, contracts={})
+        obligations = derive_obligations(
+            plan.world,
+            plan.economy,
+            plan.military,
+            plan.expansion,
+            "recon",
+            {},
+        )
+        active_nodes = {
+            item["node_id"]
+            for item in obligations
+            if item["required"] and not item["deferred"]
+        }
+        passing = [
+            proof for proof in convergence.proofs if proof.verdict == "pass"
+        ]
+        self.assertEqual(len(passing), convergence.commands_total)
+        for proof in passing:
+            self.assertIsNotNone(proof.meet_node, proof)
+            self.assertIn(proof.meet_node, active_nodes, proof)
+
+
+# ---------------------------------------------------------------------------
+# Synthetic bad cases
+# ---------------------------------------------------------------------------
+
+
+class AuditBadCaseTests(unittest.TestCase):
+    def test_large_freighter_as_first_wave_build_is_orphan(self):
+        plan = make_turn_plan()
+        plan.military.builds = [
+            first_wave_build(hull=17, engine=9, beam=0, role="transport")
+        ]
+        plan.commands[0] = TrnCommand.words(0x35, 1, 9, 9, 0, 0, 0, 0, 0)
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x35, actor_kind="base", actor_id=1)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_FIRST_WAVE_HULL, proof.violated)
+        self.assertIsNone(proof.meet_node)
+        self.assertGreaterEqual(convergence.orphan_commands, 1)
+
+    def test_tech_order_without_build_is_atomic_tech(self):
+        plan = make_turn_plan()
+        plan.military.builds = []
+        del plan.commands[0]
+        del plan.decisions[0]
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x29, actor_kind="base", actor_id=1)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_ATOMIC_TECH, proof.violated)
+        self.assertIsNone(proof.meet_node)
+
+    def test_terraformer_without_big_need_fails(self):
+        with self.subTest(kind="task"):
+            plan = make_turn_plan()
+            add_ship(plan, make_ship(3, hull=3, eng=7, eleN=100))
+            plan.military.tasks.append(
+                ShipTask(
+                    ship_id=3,
+                    role="terraformer",
+                    mission=1,
+                    waypoint=(10, 0),
+                    target_id=1,
+                    enemy=0,
+                    speed=5,
+                    reason="terraform home",
+                )
+            )
+            add_command(
+                plan,
+                TrnCommand.words(0x02, 3, 5),
+                decision("ship", 3, 0x02, 5, reason="terraform speed"),
+            )
+            convergence = audit_turn(plan, contracts={})
+            proof = proof_for(
+                convergence, code=0x02, actor_kind="ship", actor_id=3
+            )
+            self.assertEqual(proof.verdict, "fail")
+            self.assertIn(C_TERRAFORMER_BIG_NEED, proof.violated)
+
+        with self.subTest(kind="build"):
+            plan = make_turn_plan()
+            plan.military.builds = [
+                first_wave_build(hull=3, engine=7, beam=2, role="terraformer")
+            ]
+            convergence = audit_turn(plan, contracts={})
+            proof = proof_for(
+                convergence, code=0x35, actor_kind="base", actor_id=1
+            )
+            self.assertEqual(proof.verdict, "fail")
+            self.assertIn(C_TERRAFORMER_BIG_NEED, proof.violated)
+
+    def test_empty_freighter_exploring_is_rejected(self):
+        plan = make_turn_plan()
+        add_ship(plan, make_ship(3, hull=17, eng=9, eleN=100))
+        plan.military.tasks.append(
+            ShipTask(
+                ship_id=3,
+                role="freighter",
+                mission=1,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="explore frontier",
+            )
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 3, 5),
+            decision("ship", 3, 0x02, 5, reason="explore speed"),
+        )
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=3)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_NO_EMPTY_FREIGHTER_SCOUT, proof.violated)
+        self.assertIsNone(proof.meet_node)
+
+    def test_contract_role_violation_is_rejected(self):
+        plan = make_turn_plan()
+        plan.military.tasks.append(
+            ShipTask(
+                ship_id=2,
+                role="freighter",
+                mission=0,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="haul supplies",
+            )
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 2, 5),
+            decision("ship", 2, 0x02, 5, reason="contract speed"),
+        )
+        book = ContractBook(
+            ships={
+                2: ShipContract(
+                    ship_id=2,
+                    role="first_wave_scout",
+                    phase="P1_recon",
+                    owner="military",
+                    created_turn=1,
+                    allowed_task_roles=("scout",),
+                )
+            }
+        )
+        convergence = audit_turn(plan, contracts=book)
+        proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=2)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_ROLE_CONTRACT, proof.violated)
+
+    def test_evac_without_threat_evidence_is_rejected(self):
+        plan = make_turn_plan()
+        add_ship(plan, make_ship(3, hull=16, eng=9, eleN=100))
+        plan.military.tasks.append(
+            ShipTask(
+                ship_id=3,
+                role="evac",
+                mission=1,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="evacuate colony",
+                owner="emergency",
+            )
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 3, 5),
+            decision("ship", 3, 0x02, 5, reason="evac speed"),
+        )
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=3)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_EMERGENCY_EVIDENCE, proof.violated)
+        self.assertIsNone(proof.meet_node)
+
+    def test_first_wave_obligation_is_unmet_without_a_build(self):
+        plan = make_turn_plan()
+        plan.military.builds = []
+        del plan.commands[0]
+        del plan.decisions[0]
+        convergence = audit_turn(plan, contracts={})
+        self.assertGreaterEqual(convergence.unmet_obligations, 1)
+        obligations = derive_obligations(
+            plan.world,
+            plan.economy,
+            plan.military,
+            plan.expansion,
+            "recon",
+            {},
+        )
+        first_wave = next(
+            item for item in obligations if item["id"] == "P1.build_first_wave"
+        )
+        self.assertTrue(first_wave["required"])
+        self.assertFalse(first_wave["fulfilled"])
+
+    def test_contract_and_first_wave_hull_together(self):
+        plan = make_turn_plan()
+        plan.military.builds = [
+            first_wave_build(
+                hull=17, engine=9, beam=0, role="first_wave_scout"
+            )
+        ]
+        plan.commands[0] = TrnCommand.words(0x35, 1, 9, 9, 0, 0, 0, 0, 0)
+        plan.military.tasks.append(
+            ShipTask(
+                ship_id=2,
+                role="scout",
+                mission=1,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="first wave scout sweep",
+            )
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 2, 5),
+            decision("ship", 2, 0x02, 5, reason="scout speed"),
+        )
+        book = ContractBook(
+            ships={
+                2: ShipContract(
+                    ship_id=2,
+                    role="first_wave_scout",
+                    phase="P1_recon",
+                    owner="military",
+                    created_turn=1,
+                )
+            }
+        )
+        convergence = audit_turn(plan, contracts=book)
+        build_proof = proof_for(
+            convergence, code=0x35, actor_kind="base", actor_id=1
+        )
+        self.assertEqual(build_proof.verdict, "fail")
+        self.assertIn(C_FIRST_WAVE_HULL, build_proof.violated)
+        ship_proof = proof_for(
+            convergence, code=0x02, actor_kind="ship", actor_id=2
+        )
+        self.assertEqual(ship_proof.verdict, "fail")
+        self.assertIn(C_ROLE_CONTRACT, ship_proof.violated)
+
+
+# ---------------------------------------------------------------------------
+# Gate modes
+# ---------------------------------------------------------------------------
+
+
+class GateTests(unittest.TestCase):
+    @staticmethod
+    def plan_with_one_bad_command() -> SimpleNamespace:
+        plan = make_turn_plan()
+        add_ship(plan, make_ship(4, hull=2, eng=7, eleN=100))
+        # Insert in the middle so the order of the survivors is meaningful.
+        plan.commands.insert(4, TrnCommand.words(0x02, 4, 5))
+        plan.decisions.insert(
+            4, decision("ship", 4, 0x02, 5, reason="stray speed")
+        )
+        return plan
+
+    def test_off_and_warn_do_not_change_commands(self):
+        for mode in ("off", "warn"):
+            with self.subTest(mode=mode):
+                plan = self.plan_with_one_bad_command()
+                convergence = audit_gate_plan(plan)
+                before = list(plan.commands)
+                apply_gate(plan, convergence, mode=mode)
+                self.assertEqual(plan.commands, before)
+                self.assertNotIn(
+                    "convergence_gate", plan.decisions[4].inputs
+                )
+
+    def test_strict_drops_the_failing_command_and_keeps_order(self):
+        plan = self.plan_with_one_bad_command()
+        convergence = audit_gate_plan(plan)
+        bad = plan.commands[4]
+        before = list(plan.commands)
+        apply_gate(plan, convergence, mode="strict")
+        self.assertNotIn(bad, plan.commands)
+        self.assertEqual(
+            plan.commands, before[:4] + before[5:]
+        )
+        self.assertEqual(
+            [(item.code, item.target_id) for item in plan.commands],
+            [(item.code, item.target_id) for item in before[:4] + before[5:]],
+        )
+        inputs = plan.decisions[4].inputs
+        self.assertEqual(inputs["convergence_gate"], "rejected")
+        self.assertTrue(inputs["gate_reason"])
+
+    def test_strict_keeps_converged_commands(self):
+        plan = self.plan_with_one_bad_command()
+        convergence = audit_gate_plan(plan)
+        apply_gate(plan, convergence, mode="strict")
+        survivor_codes = [item.code for item in plan.commands]
+        self.assertEqual(
+            survivor_codes,
+            [0x35, 0x29, 0x02, 0x03, 0x04, 0x16, 0x17, 0x10, 0x11],
+        )
+
+    def test_strict_rejection_does_not_leak_through_shared_inputs(self):
+        shared: dict = {}
+        passing = SimpleNamespace(
+            kind="decision",
+            actor={"kind": "ship", "id": 1},
+            command={"code": 0x02, "value": 5},
+            inputs=shared,
+        )
+        failing = SimpleNamespace(
+            kind="decision",
+            actor={"kind": "ship", "id": 2},
+            command={"code": 0x02, "value": 5},
+            inputs=shared,
+        )
+        commands = [
+            TrnCommand.words(0x02, 1, 5),
+            TrnCommand.words(0x02, 2, 5),
+        ]
+        plan = SimpleNamespace(
+            commands=list(commands), decisions=[passing, failing]
+        )
+        convergence = TurnConvergence(
+            commands_total=2,
+            commands_converged=1,
+            command_convergence_pct=50.0,
+            proofs=[
+                ConvergenceProof(
+                    command_index=0,
+                    actor={"kind": "ship", "id": 1},
+                    code=0x02,
+                    verdict="pass",
+                ),
+                ConvergenceProof(
+                    command_index=1,
+                    actor={"kind": "ship", "id": 2},
+                    code=0x02,
+                    verdict="fail",
+                    violated=[C_ROLE_CONTRACT],
+                    reason="no planned task",
+                ),
+            ],
+        )
+        apply_gate(plan, convergence, mode="strict")
+        self.assertEqual(failing.inputs["convergence_gate"], "rejected")
+        self.assertTrue(failing.inputs["gate_reason"])
+        self.assertNotIn("convergence_gate", passing.inputs)
+        self.assertNotIn("convergence_gate", shared)
+        self.assertIsNot(passing.inputs, failing.inputs)
+        self.assertIs(passing.inputs, shared)
+        self.assertEqual(plan.commands, [commands[0]])
+
+
+class GateModeTests(unittest.TestCase):
+    def test_default_and_unknown_modes_are_warn(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("VGAP_CONVERGENCE_GATE", None)
+            self.assertEqual(convergence_mode(), "warn")
+        with mock.patch.dict(
+            os.environ, {"VGAP_CONVERGENCE_GATE": "banana"}
+        ):
+            self.assertEqual(convergence_mode(), "warn")
+        for mode in ("off", "warn", "strict"):
+            with self.subTest(mode=mode), mock.patch.dict(
+                os.environ, {"VGAP_CONVERGENCE_GATE": mode}
+            ):
+                self.assertEqual(convergence_mode(), mode)
+
+
+def audit_gate_plan(plan):
+    convergence = audit_turn(plan, contracts={})
+    proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=4)
+    assert proof.verdict == "fail", proof
+    return convergence
+
+
+# ---------------------------------------------------------------------------
+# Integration: the real PlayerBot on a private copy of G1
+# ---------------------------------------------------------------------------
+
+
+def summary_decision(turn):
+    summaries = [
+        decision
+        for decision in turn.decisions
+        if decision.kind == TURN_SUMMARY_KIND
+    ]
+    if len(summaries) != 1:
+        raise AssertionError(f"expected one turn-summary, got {len(summaries)}")
+    return summaries[0]
+
+
+def command_decisions(turn):
+    return [
+        decision
+        for decision in turn.decisions
+        if decision.kind != TURN_SUMMARY_KIND
+        and isinstance(decision.command, dict)
+        and decision.command.get("code")
+    ]
+
+
+class G1ConvergenceIntegrationTests(unittest.TestCase):
+    """Real ``PlayerBot`` runs on a private copy of ``games/G1``.
+
+    G1 is a live game directory, so the source is only read: every gate mode
+    plans in its own temporary copy and the state books the planner writes
+    stay there.  One plan takes about a second, so the three plans are cached
+    on the class instead of being rebuilt by every test.
+    """
+
+    plans: dict = {}
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._tmp.cleanup)
+        root = Path(cls._tmp.name)
+        for mode in ("warn", "strict", "off"):
+            game = root / mode
+            shutil.copytree(G1, game)
+            rst = parse_rst(game / "player1.rst")
+            with mock.patch.dict(
+                os.environ, {"VGAP_CONVERGENCE_GATE": mode}, clear=False
+            ):
+                cls.plans[mode] = PlayerBot(decisions_dir=None).plan(rst)
+
+    def plan(self, mode):
+        return self.plans[mode]
+
+    def test_warn_summary_matches_the_convergence_payload(self):
+        turn = self.plan("warn")
+        self.assertIsNotNone(turn.convergence)
+        payload = turn.convergence.to_dict()
+        inputs = summary_decision(turn).inputs
+        for key in CONVERGENCE_SUMMARY_KEYS:
+            self.assertIn(key, inputs)
+            self.assertEqual(inputs[key], payload[key], key)
+
+    def test_warn_command_decisions_carry_their_proof(self):
+        turn = self.plan("warn")
+        decisions = command_decisions(turn)
+        self.assertTrue(decisions)
+        for decision in decisions:
+            self.assertIsInstance(decision.inputs, dict)
+            proof = decision.inputs.get("convergence")
+            self.assertIsInstance(proof, dict, decision.command)
+            self.assertIn(proof.get("verdict"), {"pass", "fail"})
+            for key in ("top_path", "bottom_path", "violated"):
+                self.assertIsInstance(proof.get(key), list, key)
+
+    def test_off_disables_the_audit_and_the_summary_keys(self):
+        turn = self.plan("off")
+        self.assertIsNone(turn.convergence)
+        inputs = summary_decision(turn).inputs
+        for key in CONVERGENCE_SUMMARY_KEYS:
+            self.assertNotIn(key, inputs)
+
+    def test_strict_drops_commands_and_marks_only_failed_proofs(self):
+        warn = self.plan("warn")
+        strict = self.plan("strict")
+        self.assertLess(len(strict.commands), len(warn.commands))
+        rejected = [
+            decision
+            for decision in strict.decisions
+            if isinstance(decision.inputs, dict)
+            and decision.inputs.get("convergence_gate") == "rejected"
+        ]
+        self.assertTrue(rejected)
+        for decision in rejected:
+            self.assertTrue(decision.inputs.get("gate_reason"))
+        failed = [
+            proof
+            for proof in strict.convergence.proofs
+            if proof.verdict == "fail"
+        ]
+        self.assertLessEqual(len(rejected), len(failed))
+        for decision in rejected:
+            proof = decision.inputs.get("convergence") or {}
+            self.assertEqual(proof.get("verdict"), "fail")
+
+
+# ---------------------------------------------------------------------------
+# Regression: a real scout hull exploring is a legal scout cycle
+# ---------------------------------------------------------------------------
+
+
+class ScoutHullRegressionTests(unittest.TestCase):
+    def test_real_scout_explore_task_is_not_an_empty_freighter(self):
+        """A real scout hull exploring must converge.
+
+        ``convergence._empty_freighter_scout`` decides by hull as well as by
+        role: only a freighter/transport hull running an explore cycle is
+        rejected.  The planner's normal scout task ("scout hull with fuel
+        ...: explore planet #N", role ``scout``) is the legal explore branch
+        of the scout cycle and must not become an orphan.
+        """
+        plan = make_turn_plan()
+        plan.military.tasks = [
+            ShipTask(
+                ship_id=1,
+                role="scout",
+                mission=1,
+                waypoint=(10, 0),
+                target_id=10,
+                enemy=0,
+                speed=5,
+                reason=(
+                    "scout hull with fuel 100 kt and no local threat: "
+                    "explore planet #10"
+                ),
+            )
+        ]
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(
+            convergence, code=0x02, actor_kind="ship", actor_id=1
+        )
+        self.assertEqual(proof.verdict, "pass", proof.reason)
+        self.assertEqual(proof.violated, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

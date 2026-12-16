@@ -85,6 +85,20 @@ def decision(**values) -> dict:
     return record
 
 
+def turn_summary(turn: int, **inputs) -> dict:
+    """A turn-summary record carrying the convergence metrics in ``inputs``."""
+    return decision(
+        turn=turn,
+        actor={"kind": "empire", "id": 1},
+        command={"code": 0, "name": "turn-summary"},
+        summary="turn summary",
+        reason="turn summary",
+        rule_ref=["mech:turn-summary"],
+        kind="turn-summary",
+        inputs=inputs,
+    )
+
+
 class MatchFixture:
     """Write a tiny match directory (turns/ and logs/) under a temp dir."""
 
@@ -354,6 +368,206 @@ class DecisionProbeTest(ProbeDataTest):
         got = self._probes(["role_mismatch_pct"])
         self.assertEqual(got["role_mismatch_pct"]["details"]["comparable"], 2)
         self.assertEqual(got["role_mismatch_pct"]["value"], 50.0)
+
+
+class ConvergenceSummaryProbeTest(ProbeDataTest):
+    """The four convergence probes read turn-summary ``inputs`` only."""
+
+    NAMES = [
+        "command_convergence_pct",
+        "obligation_coverage_pct",
+        "orphan_command_count",
+        "unmet_obligation_count",
+    ]
+
+    def test_registered_with_specs(self) -> None:
+        for name in self.NAMES:
+            with self.subTest(probe=name):
+                self.assertIn(name, probes.PROBES)
+                self.assertIn(name, probes.PROBE_SPECS)
+                spec = probes.PROBE_SPECS[name]
+                self.assertEqual(spec.probe, name)
+                self.assertEqual(spec.source, "decisions")
+                self.assertTrue(spec.unit)
+                self.assertTrue(spec.description)
+
+    def test_weighted_pct_sums_and_details(self) -> None:
+        self.fixture.decisions(
+            [
+                turn_summary(
+                    1,
+                    commands_total=10,
+                    commands_converged=8,
+                    command_convergence_pct=80.0,
+                    obligations_required=5,
+                    obligations_fulfilled=4,
+                    obligation_coverage_pct=80.0,
+                    orphan_commands=2,
+                    unmet_obligations=1,
+                ),
+                turn_summary(
+                    2,
+                    commands_total=30,
+                    commands_converged=18,
+                    command_convergence_pct=60.0,
+                    obligations_required=5,
+                    obligations_fulfilled=1,
+                    obligation_coverage_pct=20.0,
+                    orphan_commands=0,
+                    unmet_obligations=4,
+                ),
+                # a zero-total turn does not change the weighted ratio
+                turn_summary(
+                    3,
+                    commands_total=0,
+                    commands_converged=0,
+                    command_convergence_pct=100.0,
+                    obligations_required=2,
+                    obligations_fulfilled=2,
+                    obligation_coverage_pct=100.0,
+                    orphan_commands=3,
+                    unmet_obligations=0,
+                ),
+            ]
+        )
+        got = self._probes(self.NAMES)
+        convergence = got["command_convergence_pct"]
+        self.assertEqual(convergence["value"], 65.0)  # 26 of 40
+        self.assertEqual(convergence["source"], "decisions")
+        self.assertEqual(
+            convergence["details"],
+            {"turns": 3, "commands_total": 40, "commands_converged": 26},
+        )
+        coverage = got["obligation_coverage_pct"]
+        self.assertEqual(coverage["value"], 58.33)  # 7 of 12
+        self.assertEqual(
+            coverage["details"],
+            {"turns": 3, "obligations_required": 12, "obligations_fulfilled": 7},
+        )
+        orphans = got["orphan_command_count"]
+        self.assertEqual(orphans["value"], 5)
+        self.assertEqual(orphans["unit"], "commands")
+        self.assertEqual(
+            orphans["details"], {"turns": 3, "orphans_by_turn": {"1": 2, "2": 0, "3": 3}}
+        )
+        unmet = got["unmet_obligation_count"]
+        self.assertEqual(unmet["value"], 5)
+        self.assertEqual(unmet["unit"], "obligations")
+        self.assertEqual(
+            unmet["details"], {"turns": 3, "unmet_by_turn": {"1": 1, "2": 4, "3": 0}}
+        )
+
+    def test_all_zero_totals_average_the_reported_pct(self) -> None:
+        self.fixture.decisions(
+            [
+                turn_summary(
+                    1,
+                    commands_total=0,
+                    commands_converged=0,
+                    command_convergence_pct=100.0,
+                    obligations_required=0,
+                    obligations_fulfilled=0,
+                    obligation_coverage_pct=100.0,
+                ),
+                turn_summary(
+                    2,
+                    commands_total=0,
+                    commands_converged=0,
+                    command_convergence_pct=50.0,
+                    obligations_required=0,
+                    obligations_fulfilled=0,
+                    obligation_coverage_pct=0.0,
+                ),
+            ]
+        )
+        got = self._probes(["command_convergence_pct", "obligation_coverage_pct"])
+        self.assertEqual(got["command_convergence_pct"]["value"], 75.0)
+        self.assertEqual(got["obligation_coverage_pct"]["value"], 50.0)
+        self.assertEqual(
+            got["command_convergence_pct"]["details"]["commands_total"], 0
+        )
+
+    def test_old_archive_is_missing_not_zero(self) -> None:
+        self.fixture.decisions([turn_summary(1, credits=500, ships=7)])
+        got = self._probes(self.NAMES)
+        for name in self.NAMES:
+            with self.subTest(probe=name):
+                self.assertIsNone(got[name]["value"])
+                self.assertEqual(got[name]["source"], "missing")
+                self.assertEqual(
+                    got[name]["details"]["reason"],
+                    "turn summary has no convergence metrics",
+                )
+
+    def test_non_numeric_values_are_ignored(self) -> None:
+        self.fixture.decisions(
+            [
+                turn_summary(1, commands_total="12", commands_converged=5),
+                turn_summary(2, commands_total=10, commands_converged=None),
+                turn_summary(3, commands_total=True, commands_converged=3),
+                turn_summary(
+                    4,
+                    orphan_commands="3",
+                    unmet_obligations=False,
+                    obligations_required=[1],
+                ),
+                turn_summary(
+                    5,
+                    commands_total=4,
+                    commands_converged=1,
+                    orphan_commands=2,
+                    unmet_obligations=1,
+                ),
+            ]
+        )
+        got = self._probes(self.NAMES)
+        self.assertEqual(got["command_convergence_pct"]["value"], 25.0)
+        self.assertEqual(got["command_convergence_pct"]["details"]["turns"], 1)
+        self.assertEqual(got["orphan_command_count"]["value"], 2)
+        self.assertEqual(got["orphan_command_count"]["details"]["turns"], 1)
+        self.assertEqual(got["unmet_obligation_count"]["value"], 1)
+        self.assertEqual(got["unmet_obligation_count"]["details"]["turns"], 1)
+        self.assertEqual(got["obligation_coverage_pct"]["source"], "missing")
+
+    def test_only_broken_values_is_missing(self) -> None:
+        self.fixture.decisions(
+            [
+                turn_summary(
+                    1,
+                    commands_total="x",
+                    commands_converged=None,
+                    obligations_required=False,
+                    obligations_fulfilled="4",
+                    orphan_commands=[],
+                    unmet_obligations=True,
+                )
+            ]
+        )
+        got = self._probes(self.NAMES)
+        for name in self.NAMES:
+            with self.subTest(probe=name):
+                self.assertIsNone(got[name]["value"])
+                self.assertEqual(got[name]["source"], "missing")
+
+    def test_non_summary_records_are_ignored(self) -> None:
+        self.fixture.decisions(
+            [
+                decision(
+                    turn=1,
+                    actor={"kind": "ship", "id": 1},
+                    inputs={
+                        "commands_total": 100,
+                        "commands_converged": 0,
+                        "orphan_commands": 9,
+                    },
+                )
+            ]
+        )
+        got = self._probes(self.NAMES)
+        for name in self.NAMES:
+            with self.subTest(probe=name):
+                self.assertIsNone(got[name]["value"])
+                self.assertEqual(got[name]["source"], "missing")
 
 
 class HostProbeTest(ProbeDataTest):

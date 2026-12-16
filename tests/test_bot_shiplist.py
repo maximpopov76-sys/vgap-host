@@ -207,13 +207,15 @@ class LowTechBaseTests(unittest.TestCase):
                 if build.torp:
                     self.assertLessEqual(TORPS[build.torp].tech, base.Ttech)
 
-    def test_tech_upgrade_survives_when_no_build_is_affordable(self):
+    def test_no_tech_upgrade_without_an_affordable_build(self):
+        # P4: tech is never hoarded in advance; with no build this turn the
+        # base keeps its credits instead of buying a level it cannot use.
         with shiplist_from(G1):
             world = self._world(minerals=0)
             economy = plan_economy(world, EconomySettings())
             plan = plan_military(world, economy)
             self.assertEqual(plan.builds, [])
-            self.assertTrue(economy.bases[0].tech)
+            self.assertEqual(economy.bases[0].tech, {})
 
 
 if __name__ == "__main__":

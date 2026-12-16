@@ -426,15 +426,15 @@
         "actions": 14,
         "conflicts": 0,
         "counters": 0,
-        "fired": 17,
-        "fired_rules": 14,
-        "object_targets": 1,
-        "objects": 1,
+        "fired": 18,
+        "fired_rules": 15,
+        "object_targets": 3,
+        "objects": 2,
         "overrides": 2,
-        "planned": 9,
+        "planned": 11,
         "skipped": 1,
         "targets": 17,
-        "unresolved": 10,
+        "unresolved": 8,
         "unresolved_rules": 4
       },
       "errors": [],
@@ -451,6 +451,7 @@
         "PB-GEN-ECO-007",
         "PB-GEN-EXP-001",
         "PB-GEN-EXP-003",
+        "PB-GEN-LOG-001",
         "PB-GEN-LOG-003",
         "PB-GEN-LOG-005"
       ],
@@ -459,6 +460,16 @@
           "defense.dp_mode": {
             "value": "max",
             "winner": "OV-GEN-01"
+          }
+        },
+        "ship:83": {
+          "logistics.fuel_margin_pct": {
+            "value": 20,
+            "winner": "PB-GEN-LOG-001"
+          },
+          "logistics.round_trip_when_no_refuel": {
+            "value": false,
+            "winner": "PB-GEN-LOG-001"
           }
         }
       },
@@ -576,15 +587,15 @@
         "actions": 15,
         "conflicts": 0,
         "counters": 0,
-        "fired": 20,
+        "fired": 21,
         "fired_rules": 15,
-        "object_targets": 3,
-        "objects": 2,
+        "object_targets": 5,
+        "objects": 3,
         "overrides": 2,
-        "planned": 11,
+        "planned": 13,
         "skipped": 1,
         "targets": 17,
-        "unresolved": 11,
+        "unresolved": 9,
         "unresolved_rules": 4
       },
       "errors": [],
@@ -613,6 +624,16 @@
           }
         },
         "ship:108": {
+          "logistics.fuel_margin_pct": {
+            "value": 20,
+            "winner": "PB-GEN-LOG-001"
+          },
+          "logistics.round_trip_when_no_refuel": {
+            "value": false,
+            "winner": "PB-GEN-LOG-001"
+          }
+        },
+        "ship:83": {
           "logistics.fuel_margin_pct": {
             "value": 20,
             "winner": "PB-GEN-LOG-001"

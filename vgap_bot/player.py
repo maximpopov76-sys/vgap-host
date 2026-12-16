@@ -35,7 +35,6 @@ from .economy import (
     AlchemyGoal,
     EconomyPlan,
     EconomySettings,
-    choose_fallback_hull,
     fleet_fuel_state,
     planet_tax_income,
     plan_economy,
@@ -60,14 +59,10 @@ from .military import (
     MilitarySettings,
     TASK_RANK_CARGO,
     TASK_RANK_NAMES,
-    _make_build,
     alchemy_goal,
-    buildable_hulls,
     classify_ship,
     hull_has_function,
-    hull_slot,
     military_commands,
-    own_race,
     plan_military,
     shiplist_from,
     task_rank,
@@ -2624,6 +2619,8 @@ def _prefer_scout_engine(
     )
     # Never leave a role hull on the starting drive.
     if chosen <= 0:
+        if effective in ("transport", "logistics", "freighter", "tanker", "scout", "colonizer"):
+            return None
         return build if engine_tech(build.engine) > 1 else None
     if chosen == build.engine:
         return build
@@ -2659,11 +2656,13 @@ def _prefer_scout_engine(
         (CARGO_CREDITS, "credits"),
     )
     # Try the target and then every cheaper drive above the starting one.
+    # P4: do not downgrade role builds below target drive.
+    min_tech = engine_tech(chosen) if effective in ("transport", "logistics", "freighter", "tanker", "scout", "colonizer") else 2
     candidates = sorted(
         (
             engine
             for engine in ENGINES
-            if 1 < engine_tech(engine) <= engine_tech(chosen)
+            if min_tech <= engine_tech(engine) <= engine_tech(chosen)
         ),
         key=lambda engine: (engine_tech(engine), engine),
         reverse=True,
@@ -2717,27 +2716,29 @@ def _prefer_scout_engine(
                 "heuristic:scout-engine",
             ],
         )
+    if effective in ("transport", "logistics", "freighter", "tanker", "scout", "colonizer"):
+        return None
     if engine_tech(build.engine) > 1:
         return build
     return None
 
 
 def _fill_alchemy_hub(
-    world: World,
-    economy: EconomyPlan,
+    world: "World",
+    economy: "EconomyPlan | None",
     military: MilitaryPlan,
-    alchemy: AlchemyGoal | None,
+    alchemy: "AlchemyGoal | None",
     military_settings: MilitarySettings,
-    profile: hull_roles.HullProfile | None = None,
+    profile: "hull_roles.HullProfile | None" = None,
 ) -> None:
-    """Give an idle alchemy hub a cheap expansion hull instead of nothing.
+    """No phase-driven fallback hull left for the alchemy hub here.
 
-    User rule: the base never skips a turn while any hull is available.
-    The alchemy imperative keeps the first pick -- the hub's own build pass
-    already tried the alchemy hull and its parts -- but when it can pay for
-    nothing, the hub builds the cheapest useful hull (a freighter for the
-    next colony) so expansion keeps pulling the economy forward and the
-    alchemy ship becomes affordable sooner.
+    P4: the hub no longer stamps a random cheap hull every turn when Merlin
+    is unaffordable.  ``plan_builds`` serves the real phase needs -- an
+    unfinished first wave (scout), a big terraformer need, or a concrete
+    cargo mission with engine tech 10 -- and otherwise leaves the slot and
+    the credits alone.  Kept as a hook so the decision log still records
+    that the hub was checked.
     """
     if (
         alchemy is None
@@ -2757,72 +2758,7 @@ def _fill_alchemy_hub(
     if build_limit <= 0 or len(military.builds) >= build_limit:
         return
     base = world.base_at(hub.id)
-    if base is None or base.buildhull:
-        return
-    techs = (
-        _effective_base_tech(economy, hub.id, base.Etech, 0x29),
-        _effective_base_tech(economy, hub.id, base.Htech, 0x2A),
-        _effective_base_tech(economy, hub.id, base.Wtech, 0x2B),
-        _effective_base_tech(economy, hub.id, base.Ttech, 0x36),
-    )
-    choice = choose_fallback_hull(
-        HULLS,
-        buildable_hulls(world),
-        max_hull_tech=techs[1],
-        profile=profile,
-        race=own_race(world),
-    )
-    if choice is None:
-        return
-    spec = HULLS.get(choice.hull_id)
-    slot = hull_slot(own_race(world), choice.hull_id)
-    if spec is None or slot is None:
-        return
-    available = {
-        CARGO_T: _planet_available(
-            hub, economy, CARGO_T, hub.mined("T")
-        ),
-        CARGO_D: _planet_available(
-            hub, economy, CARGO_D, hub.mined("D")
-        ),
-        CARGO_M: _planet_available(
-            hub, economy, CARGO_M, hub.mined("M")
-        ),
-        CARGO_CREDITS: _planet_available(
-            hub, economy, CARGO_CREDITS, hub.credits
-        ),
-    }
-    build = _make_build(
-        base,
-        hub,
-        spec,
-        slot,
-        available,
-        military.composition,
-        cheapest=True,
-        techs=techs,
-    )
-    if build is None:
-        return
-    kind = (
-        "expansion"
-        if not (spec.weapon or spec.torp or spec.bays)
-        else "cheapest (no unarmed hull at this tech)"
-    )
-    military.builds.append(
-        replace(
-            build,
-            reason=(
-                f"{choice.reason}; {kind} hull, engine {build.engine} is the "
-                "cheapest legal drive, so nothing is wasted while the "
-                "alchemy ship is saved for"
-            ),
-            rule_refs=[
-                *getattr(build, "rule_refs", []),
-                "heuristic:alchemy-wait-cheap-hull",
-            ],
-        )
-    )
+    return None if base is None or base.buildhull else None
 
 
 class PlayerBot:

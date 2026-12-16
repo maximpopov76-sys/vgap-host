@@ -1147,7 +1147,9 @@ def choose_engine(
         if best_tech <= 1:
             # Only the starting drive exists: defer the hull.
             return 0
-        if wanted_role in ("scout", "colonizer") and best_tech < target:
+        # P4: scout/colonizer need tech 7; transport/logistics need tech 10.
+        # Never build these roles below target drive (no engine 7/6 transport).
+        if wanted_role in ("scout", "colonizer", "transport", "logistics", "freighter", "tanker") and best_tech < target:
             return 0
         candidates = [
             engine_id for engine_id in legal if engine_tech(engine_id) == best_tech

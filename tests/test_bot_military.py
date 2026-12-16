@@ -18,6 +18,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bot_sandbox import FIZZ, prepare_sandbox  # noqa: E402
@@ -25,6 +26,7 @@ from bot_sandbox import FIZZ, prepare_sandbox  # noqa: E402
 from vgap_bot import PlayerBot, World, parse_rst, write_trn
 from vgap_bot import hull_roles
 from vgap_bot.military import (
+    _first_wave_hull,
     BASE_MISSION_UNLOAD_FREIGHTERS,
     CARGO_CREDITS,
     CARGO_D,
@@ -181,6 +183,7 @@ from vgap_bot.economy import (
     Cargo,
     EconomyPlan,
     ShipPlan,
+    _tech_cost,
     plan_economy,
 )
 from vgap_bot.expansion import (
@@ -188,6 +191,7 @@ from vgap_bot.expansion import (
     SHIP_CARGO_CREDITS,
     SHIP_CARGO_FUEL,
     ExpansionPlan,
+    FreighterNeed,
     RecallOrder,
     RouteLeg,
     ScoutRoute,
@@ -699,6 +703,17 @@ class FuelTests(unittest.TestCase):
         self.assertIsNone(tasks[0].waypoint)
         self.assertEqual(tasks[0].speed, 0)
 
+    def test_dry_ship_on_non_own_planet_beams_up_fuel(self):
+        foreign = make_planet(Id=99, owner=2, Nmined=200)
+        ship = make_ship(1, hull=15, xShip=300, yShip=300, eleN=0)
+        world = make_world([foreign], [ship], target_positions={99: (300, 300)})
+        tasks = idle_tasks(world, None)
+        self.assertTrue(tasks)
+        self.assertEqual(tasks[0].mission, MISSION_GATHER_FUEL)
+        self.assertIsNone(tasks[0].waypoint)
+        self.assertEqual(tasks[0].speed, 0)
+        self.assertIn("beam up fuel", tasks[0].reason)
+
     def test_fuelled_ship_keeps_its_waypoint(self):
         planet = make_planet(Id=5, Nmined=500)
         ship = make_ship(1, hull=15, xShip=100, yShip=100, eleN=200)
@@ -1129,13 +1144,40 @@ class ScoutFuelMarginTests(unittest.TestCase):
         self.assertGreaterEqual(target, usage + usage // 5)
 
 
+class ExpansionRouteFuelConsistencyTests(unittest.TestCase):
+    def test_route_speed_matches_reason_after_load_mass(self):
+        # s6004 hull17 case through expansion route: should keep warp 7 and
+        # include actual warp / margin info; speed must match reason.
+        home = make_planet(Id=5, owner=1, Nmined=5000)
+        home.position = (2162, 2497)
+        target = make_planet(Id=205, owner=0)
+        target.position = (2193, 2531)
+        ship = make_ship(1, hull=17, eng=7, eleN=0, xShip=2162, yShip=2497)
+        world = make_world([home, target], [ship], target_positions={205: (2193, 2531), 5: (2162, 2497)})
+        route = SimpleNamespace(
+            ship_id=1,
+            reason='route test',
+            first_leg=SimpleNamespace(planet_id=205, position=(2193, 2531), distance=46.01),
+        )
+        plan = SimpleNamespace(colonizations=[], drops=[], routes=[route], recalls=[])
+        tasks = expansion_tasks(world, plan, None)
+        self.assertEqual(len(tasks), 1)
+        task = tasks[0]
+        self.assertEqual(task.speed, 7)
+        self.assertIn('warp 7', task.reason.lower())
+        # target fuel must cover loaded burn at warp 7
+        target_fuel = task.load.get(0x0B, ship.eleN)
+        self.assertGreaterEqual(target_fuel, fuel_usage(ship, 46.01, 7, extra_fuel=max(0, target_fuel-ship.eleN)))
+        self.assertGreaterEqual(target_fuel, 9)
+
+
 class MultiTurnFuelTests(unittest.TestCase):
     """User rule: plan the destination state, not only this turn."""
 
     def test_refuel_at_destination_lowers_the_load(self):
         home = make_planet(Id=5, owner=1, Nmined=5000)
-        rich = make_planet(Id=17, Nmined=5000, temp=50)
-        dry = make_planet(Id=18, Nmined=0, Nground=0, temp=50)
+        rich = make_planet(Id=17, owner=1, Nmined=5000, temp=50)
+        dry = make_planet(Id=18, owner=1, Nmined=0, Nground=0, temp=50)
         ship = make_ship(1, hull=17, eleN=0, xShip=100, yShip=100)
         world = make_world([home, rich, dry], [ship])
         with_refuel = plan_leg_fuel(world, ship, 20, rich, home=home)
@@ -1146,6 +1188,24 @@ class MultiTurnFuelTests(unittest.TestCase):
         self.assertIn("refuel there", with_refuel.reason)
         self.assertIn("way back", without.reason)
         self.assertIn("one-way", with_refuel.reason)
+
+    def test_s6004_neutral_one_way_has_margin_and_loaded_mass(self):
+        # s6004 case: hull 17 (130kt), engine 7, fuel 0, distance 46.01 ly.
+        # One-way burn by empty mass is 6 kt, but loaded burn is 7 kt.
+        # P2 requires +20% margin and target covering loaded burn.
+        home = make_planet(Id=5, owner=1, Nmined=5000)
+        target = make_planet(Id=205, owner=0, Nmined=0, Nground=0, temp=50)
+        ship = make_ship(1, hull=17, eng=7, eleN=0, xShip=2162, yShip=2497)
+        world = make_world([home, target], [ship], target_positions={205: (2193, 2531)})
+        plan = plan_leg_fuel(world, ship, 46.01, target, home=home)
+        self.assertEqual(plan.warp, 7)
+        loaded_burn = fuel_usage(ship, 46.01, 7, extra_fuel=max(0, plan.fuel_target - ship.eleN))
+        self.assertGreaterEqual(plan.fuel_target, loaded_burn)
+        self.assertGreaterEqual(plan.fuel_target, 9)  # 7 burn + >=2 margin
+        self.assertIn('+20%', plan.reason)
+        self.assertIn('warp 7', plan.reason)
+        # Safety: no arrival at zero.
+        self.assertGreater(plan.fuel_target - loaded_burn, 0)
 
 
 class TerraformerTests(unittest.TestCase):
@@ -4201,13 +4261,13 @@ class SandboxUnpairedFuelLoadTests(unittest.TestCase):
             host_ship = next(s for s in host_ships if s.ID == ship.ID)
             host_ship.hull = 17
             host_ship.eng = 7
-            host_ship.eleN = 7
+            host_ship.eleN = 20
             host_ship.xShip, host_ship.yShip = positions[foreign]
             F.write_ship_file(sandbox / "ship.hst", host_ships)
             F.write_shipxy_file(sandbox / "shipxy.hst", host_ships)
             ship.hull = 17
             ship.eng = 7
-            ship.eleN = 7
+            ship.eleN = 20
             ship.xShip, ship.yShip = positions[foreign]
 
             world = World.from_rst(rst, positions)
@@ -4256,10 +4316,21 @@ class SandboxUnpairedFuelLoadTests(unittest.TestCase):
                 if s.ID == ship.ID
             )
             # The turn was applied: the scout burned fuel and left the planet.
-            self.assertLess(after.eleN, 7)
+            self.assertLess(after.eleN, 20)
             self.assertNotEqual(
                 (after.xShip, after.yShip), positions[foreign]
             )
+
+
+class FirstWaveHullSelectionTests(unittest.TestCase):
+    def test_first_wave_hull_rejects_bohemian_and_large_freighter(self):
+        self.assertFalse(_first_wave_hull(make_ship(1, hull=3, eleN=100)))
+        self.assertFalse(_first_wave_hull(make_ship(1, hull=17, eleN=100)))
+        self.assertFalse(_first_wave_hull(make_ship(1, hull=16, eleN=100)))
+        self.assertFalse(_first_wave_hull(make_ship(1, hull=8, eleN=100)))
+
+    def test_first_wave_hull_accepts_outrider(self):
+        self.assertTrue(_first_wave_hull(make_ship(1, hull=1, eleN=100)))
 
 
 class FirstWaveBuildTests(unittest.TestCase):
@@ -4300,10 +4371,33 @@ class FirstWaveBuildTests(unittest.TestCase):
         self.assertEqual(len(builds), 1)
         build = builds[0]
         self.assertEqual(build.role, "scout")
-        # Race 1's only unarmed tiny cargo hull is the medium freighter.
-        self.assertEqual(build.hull, 16)
+        # P1: first wave picks cheapest small non-transport scout (Outrider),
+        # not Medium Freighter (transport/cargo 200).
+        self.assertEqual(build.hull, 1)
         self.assertEqual(build.engine, 7)
         self.assertIn("engine tech 7", build.reason)
+
+    def test_hub_imperative_does_not_block_first_wave_scout(self):
+        # P4: an active alchemy imperative must not suppress the first-wave
+        # scout build that the current phase actually needs.
+        home = make_planet(
+            Id=5, owner=1, colonists=20000, supplies=5000, credits=50000,
+            Nmined=5000, Tmined=5000, Dmined=100, Mmined=5000,
+        )
+        home.position = (1000, 1000)
+        home.base = make_base(5, Etech=7, Htech=10, Wtech=10, Ttech=10)
+        positions = {5: (1000, 1000)}
+        for index in range(6):
+            positions[10 + index] = (1200 + index * 50, 1000)
+        world = make_world([home], [], target_positions=positions)
+        goal = alchemy_goal(world)
+        self.assertIsNotNone(goal)
+        economy = plan_economy(world, alchemy=goal)
+        plan = plan_military(world, economy, alchemy=goal)
+        wave = next((b for b in plan.builds if "first wave" in b.reason), None)
+        self.assertIsNotNone(wave, [b.reason for b in plan.builds])
+        self.assertEqual(wave.hull, 1)
+        self.assertEqual(wave.engine, 7)
 
     def test_scout_before_engine_tech_is_deferred_with_reason(self):
         world = self._world(etech=1)
@@ -4323,6 +4417,27 @@ class FirstWaveBuildTests(unittest.TestCase):
         )
         self.assertEqual(len(builds), 1)
         self.assertTrue(builds[0].order_hull)
+
+    def test_s6004_vpa_profile_picks_outrider_engine7(self):
+        world = self._world(etech=7)
+        world.race = 1
+        profile = hull_roles.load_profile(
+            "arena/matches/s6004-t50-self-r1-11-std/vpa", use_cache=False
+        )
+        builds = plan_builds(
+            world,
+            None,
+            FleetComposition(),
+            first_wave_need=1,
+            profile=profile,
+        )
+        self.assertEqual(len(builds), 1)
+        build = builds[0]
+        self.assertEqual(build.hull, 1)
+        self.assertEqual(build.engine, 7)
+        self.assertEqual(build.beam, 2)  # X-Ray Laser
+        self.assertEqual(build.beam_count, 1)
+        self.assertIn("OUTRIDER", build.reason.upper())
 
 
 class FirstWaveProfileTests(unittest.TestCase):
@@ -4356,24 +4471,24 @@ class FirstWaveProfileTests(unittest.TestCase):
             target_positions=positions,
         )
 
-    def test_profile_scout_hull_replaces_the_default_wave_hull(self):
+    def test_profile_cannot_override_absolute_first_wave_limits(self):
         with tempfile.TemporaryDirectory() as tmp:
             profile = make_hull_profile(
                 tmp,
                 {
-                    # The classic tiny hull: heavier, weaker, expensive.
+                    # Valid small scout candidate but expensive.
                     16: profile_hull_record(
                         "MEDIUM FREIGHTER",
-                        mass=90,
+                        mass=60,
                         cargo=200,
                         fuel=100,
                         cost=500,
                         engines=1,
                     ),
-                    # A big hull the profile still calls a scout: without the
-                    # profile the mass rule would never consider it.
+                    # Profile would prefer this, but cargo>200 and big hull
+                    # violates absolute first-wave limits.
                     18: profile_hull_record(
-                        "PROFILE SCOUT",
+                        "PROFILE BIG SCOUT",
                         mass=40,
                         cargo=1200,
                         fuel=900,
@@ -4385,9 +4500,6 @@ class FirstWaveProfileTests(unittest.TestCase):
                 {1: [16, 18]},
             )
             world = self._world()
-            plain = plan_builds(
-                world, None, FleetComposition(), first_wave_need=1
-            )
             profiled = plan_builds(
                 world,
                 None,
@@ -4395,12 +4507,10 @@ class FirstWaveProfileTests(unittest.TestCase):
                 first_wave_need=1,
                 profile=profile,
             )
-        # Fallback without a profile: the old tiny-hull rule and engine 7.
-        self.assertEqual(plain[0].hull, 16)
-        self.assertEqual(plain[0].engine, 7)
-        # With the profile the data picks the hull; the scout still needs
-        # engine tech 7, which the profile's engine 7 provides.
-        self.assertEqual(profiled[0].hull, 18)
+        # P1: profile cannot bypass absolute limits; the transport (16)
+        # and the cargo>200 hull (18) are both rejected, so the cheapest
+        # legal first-wave hull from the base's truehull wins.
+        self.assertEqual(profiled[0].hull, 1)
         self.assertEqual(profiled[0].engine, 7)
         self.assertIn("first wave", profiled[0].reason)
 
@@ -4423,6 +4533,63 @@ class FirstWaveProfileTests(unittest.TestCase):
             )
         # The profile has no alchemy hull: no imperative, no crash.
         self.assertIsNone(alchemy_goal(world, profile=profile))
+
+    def test_profile_cannot_promote_large_freighter_over_outrider(self):
+        # Reproduces s6004 shape: hull17/hull3/h16 present in profile, but P1
+        # absolute limits must force cheap small scout (hull1 Outrider).
+        home = make_planet(
+            Id=5,
+            owner=1,
+            colonists=20000,
+            supplies=5000,
+            credits=50000,
+            Nmined=5000,
+            Tmined=5000,
+            Dmined=5000,
+            Mmined=5000,
+        )
+        home.position = (1000, 1000)
+        home.base = make_base(5, Etech=7, Htech=10, Wtech=10, Ttech=10)
+        positions = {5: (1000, 1000)}
+        for index in range(6):
+            positions[10 + index] = (1200 + index * 50, 1000)
+        world = make_world(
+            [home],
+            [make_ship(2, hull=105, xShip=1000, yShip=1000, eleN=100)],
+            target_positions=positions,
+        )
+        world.race = 1
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = make_hull_profile(
+                tmp,
+                {
+                    1: profile_hull_record(
+                        "OUTRIDER", mass=75, cargo=40, fuel=260, cost=50, engines=1
+                    ),
+                    3: profile_hull_record(
+                        "BOHEMIAN", mass=32, cargo=30, fuel=180, cost=40, engines=2
+                    ),
+                    16: profile_hull_record(
+                        "MEDIUM FREIGHTER", mass=60, cargo=200, fuel=250, cost=65, engines=1
+                    ),
+                    17: profile_hull_record(
+                        "LARGE FREIGHTER", mass=130, cargo=1200, fuel=600, cost=160, engines=2
+                    ),
+                },
+                profile_engines(),
+                {1: [1, 3, 16, 17]},
+            )
+            build = _first_wave_build(
+                world,
+                home,
+                None,
+                FleetComposition(),
+                buildable_hulls(world),
+                profile=profile,
+            )
+        self.assertIsNotNone(build)
+        self.assertEqual(build.hull, 1)
+        self.assertEqual(build.engine, 7)
 
     def test_plan_military_loads_the_profile_once(self):
         world = make_world([], [])
@@ -6996,18 +7163,15 @@ class ExpansionTests(unittest.TestCase):
         self.assertEqual(engine, 7)
         self.assertIn("colonizer", note)
 
-    def test_alchemy_hub_builds_a_cheap_hull_when_merlin_is_unaffordable(self):
-        # Turn 1 (imperative active), Htech 10, but the hub has 100 kt of
-        # duranium against Merlin's 625: the hub must not idle for ten
-        # turns saving -- it builds a cheap unarmed hull instead.
+    def test_alchemy_hub_does_not_stamp_a_hull_when_merlin_is_unaffordable(self):
+        # P4: Merlin is short on duranium and no phase need exists: the hub
+        # saves its parts/credits instead of building an unrelated hull.
         home = make_planet(Id=5, owner=1, colonists=20000, supplies=5000,
                            credits=50000, Nmined=5000, Tmined=5000,
                            Dmined=100, Mmined=5000, temp=50)
         home.base = Base(baseID=5, pNum=1, Etech=10, Htech=10, Wtech=10,
                          Ttech=10)
         home.base.Hstore = [0] * 20
-        # Merlin's engines and beams are already stored: the only missing
-        # part is the hull itself, which the duranium shortage blocks.
         home.base.Estore = [10] + [0] * 9
         home.base.Bstore = [0, 8] + [0] * 8
         world = make_world([home], [], player=1)
@@ -7017,16 +7181,12 @@ class ExpansionTests(unittest.TestCase):
         self.assertIsNotNone(goal)
         economy = plan_economy(world, alchemy=goal)
         plan = plan_military(world, economy, alchemy=goal)
-        self.assertTrue(plan.builds, "the imperative hub went idle")
-        build = plan.builds[0]
-        spec = HULLS[build.hull]
-        self.assertFalse(spec.weapon or spec.torp or spec.bays)
-        self.assertIn("does not idle", build.reason)
+        self.assertEqual(plan.builds, [])
 
-    def test_hub_builds_a_hull_before_storing_alchemy_parts(self):
-        # Storing Merlin parts emits no build order: the early hub must grow
-        # the fleet first.  With the hull unpayable but a cheap hull payable
-        # the hub still orders a real ship.
+    def test_hub_does_not_buy_merlin_parts_speculatively(self):
+        # P4: with no phase obligation and Merlin unpayable, the hub buys
+        # neither Merlin parts nor an unrelated cheap hull (no "keep the
+        # base busy" spending), so its stock stays untouched.
         home = make_planet(Id=5, owner=1, colonists=20000, supplies=5000,
                            credits=50000, Nmined=5000, Tmined=5000,
                            Dmined=100, Mmined=5000, temp=50)
@@ -7039,8 +7199,8 @@ class ExpansionTests(unittest.TestCase):
         self.assertIsNotNone(goal)
         economy = plan_economy(world, alchemy=goal)
         plan = plan_military(world, economy, alchemy=goal)
-        self.assertTrue(plan.builds, "the alchemy hub went idle")
-        self.assertTrue(plan.builds[0].order_hull, plan.builds[0].reason)
+        self.assertEqual(plan.builds, [])
+        self.assertFalse(economy.bases[0].tech)
 
     def test_only_the_hub_orders_the_alchemy_hull(self):
         # Two bases at Htech 10 and no alchemy ship: without the hub limit
@@ -7098,25 +7258,42 @@ class ExpansionTests(unittest.TestCase):
         )
 
     def test_tech_upgrade_and_build_share_the_turn(self):
-        # FIX-108: the economy's tech upgrade is no longer cancelled when
-        # a build is chosen; the build is priced against effective tech.
+        # P4: Etech 7 is bought only together with the Outrider build that
+        # needs it; the tech cost is charged before the build is priced.
         home = make_planet(Id=5, owner=1, colonists=20000, supplies=5000,
                            credits=50000, Nmined=5000, Tmined=5000,
                            Dmined=5000, Mmined=5000, temp=50)
-        home.base = Base(baseID=5, pNum=1, Etech=1, Htech=1, Wtech=1, Ttech=1)
-        world = make_world([home], [], player=1)
-        world.planets[5].position = (100, 100)
-        world.map.planet_positions = {5: (100, 100)}
+        home.base = Base(baseID=5, pNum=1, Etech=1, Htech=10, Wtech=10,
+                         Ttech=10)
+        positions = {5: (1000, 1000)}
+        for index in range(6):
+            positions[10 + index] = (1200 + index * 50, 1000)
+        others = []
+        for planet_id in range(10, 16):
+            other = make_planet(Id=planet_id, pNum=0, temp=50)
+            other.position = positions[planet_id]
+            others.append(other)
+        world = make_world(
+            [home] + others,
+            [make_ship(2, hull=105, xShip=1000, yShip=1000, eleN=100)],
+            target_positions=positions,
+        )
+        world.planets[5].position = (1000, 1000)
+        world.bases[5] = home.base
+        world.map.planet_positions = positions
+        from vgap_bot.military import first_wave_need
+        self.assertGreater(first_wave_need(world), 0)
         economy = plan_economy(world)
         plan = plan_military(world, economy)
-        # A tech upgrade is planned (engine floor first now) and the build
-        # must be priced against the effective levels, not the old record.
-        tech = economy.bases[0].tech
-        self.assertTrue(tech)
-        effective_h = max(home.base.Htech, tech.get(0x2A, 0))
-        for build in plan.builds:
-            if build.order_hull:
-                self.assertLessEqual(HULLS[build.hull].tech, effective_h)
+        self.assertEqual(economy.bases[0].tech.get(0x29), 7)
+        wave = next((b for b in plan.builds if "first wave" in b.reason), None)
+        self.assertIsNotNone(wave, [b.reason for b in plan.builds])
+        self.assertEqual(wave.hull, 1)
+        self.assertEqual(wave.engine, 7)
+        # The planet's cargo order pays tech first; the build is priced
+        # against what is left (no free hull materialized).
+        declared = economy.planet(5).cargo.get(CARGO_CREDITS, home.credits)
+        self.assertLess(declared, home.credits)
 
     def test_arrived_carrier_on_fumes_unloads_instead_of_refuelling(self):
         # FIX-107: a coloniser reaches its planet with 2 kt left; the
@@ -7153,6 +7330,148 @@ class ExpansionTests(unittest.TestCase):
         for ship_plan in economy.ships:
             if ship_plan.ship_id == 1:
                 self.assertNotIn("Col", ship_plan.unload)
+
+
+class AtomicTechP4Tests(unittest.TestCase):
+    """P4: tech is bought only together with a build that actually uses it."""
+
+    def _world(
+        self, *, temp: int = 50, natives: int = 0, species: int = 1,
+        scouts: int = 6, alchemy_ship: bool = False, targets: int = 0,
+    ) -> World:
+        home = make_planet(
+            Id=5, owner=1, colonists=20000, supplies=5000, credits=50000,
+            Nmined=5000, Tmined=5000, Dmined=5000, Mmined=5000,
+            temp=temp, natives=natives,
+        )
+        home.planet.nrace = species
+        home.position = (1000, 1000)
+        home.base = make_base(5, Etech=1, Htech=1, Wtech=1, Ttech=1)
+        home.base.Hstore = [0] * 20
+        home.base.Estore = [0] * 10
+        home.base.Bstore = [0] * 10
+        home.base.Tstore = [0] * 10
+        fleet: list[Ship] = []
+        if alchemy_ship:
+            fleet.append(
+                make_ship(2, hull=105, xShip=1000, yShip=1000, eleN=100)
+            )
+        fleet.extend(
+            make_ship(10 + i, hull=1, xShip=1000, yShip=1000, eleN=100)
+            for i in range(scouts)
+        )
+        positions = {5: (1000, 1000)}
+        world = make_world([home], fleet, target_positions=positions)
+        for i in range(targets):
+            planet = make_planet(Id=30 + i, pNum=0, temp=50)
+            positions[planet.id] = (1200 + i * 50, 1000)
+            world.planets[planet.id] = planet
+        world.map.planet_positions = positions
+        return world
+
+    def _plan(self, world: World, cargo: int, *, freighter=None):
+        economy = plan_economy(world)
+        economy.planet(5).cargo[CARGO_CREDITS] = cargo
+        expansion = ExpansionPlan(freighter=freighter)
+        with mock.patch(
+            "vgap_bot.military.expansion_rules.plan_expansion",
+            return_value=expansion,
+        ):
+            plan = plan_military(world, economy)
+        return economy, plan
+
+    def test_freighter_buys_hull_and_engine_tech_atomically(self):
+        # hull16 needs Htech 3, engine9 needs Etech 10: both are bought in
+        # the same turn as the freighter, charged once from the stock.
+        world = self._world()
+        need = FreighterNeed(
+            cargo=200, base_planet_id=5, target_planet_id=17,
+            reason="no freighter", role="transport",
+        )
+        economy, plan = self._plan(world, 10_000, freighter=need)
+        self.assertEqual(economy.bases[0].tech, {0x29: 10, 0x2A: 3})
+        freight = next(b for b in plan.builds if b.hull == 16)
+        self.assertTrue(freight.order_hull)
+        self.assertEqual(freight.engine, 9)
+        # Single Etech charge: 1->10, not 1->7 + 1->10.
+        charged = 10_000 - economy.planet(5).cargo[CARGO_CREDITS]
+        self.assertEqual(
+            charged, _tech_cost(1, 10) + _tech_cost(1, 3)
+        )
+        self.assertNotEqual(
+            charged, _tech_cost(1, 7) + _tech_cost(1, 10)
+        )
+
+    def test_freighter_without_enough_credits_buys_no_tech(self):
+        # Tech + hull + engine together must fit.  With only 5000 mc the
+        # 4800 mc of tech plus the 365 mc hull do not, so no tech order is
+        # emitted (a cheaper payable hull may still be built).
+        world = self._world()
+        need = FreighterNeed(
+            cargo=200, base_planet_id=5, target_planet_id=17,
+            reason="no freighter", role="transport",
+        )
+        economy, plan = self._plan(world, 5000, freighter=need)
+        self.assertEqual(economy.bases[0].tech, {})
+        self.assertFalse(any(b.hull == 16 for b in plan.builds))
+        self.assertEqual(economy.planet(5).cargo[CARGO_CREDITS], 5000)
+
+    def test_first_wave_and_freighter_do_not_double_charge_etech(self):
+        # Both phases are pending; the first wave wins the slot and pays
+        # Etech 1->7 exactly once (never 7 then 10 from the same stock).
+        world = self._world(scouts=0, targets=6)
+        need = FreighterNeed(
+            cargo=200, base_planet_id=5, target_planet_id=17,
+            reason="no freighter", role="transport",
+        )
+        economy, plan = self._plan(world, 10_000, freighter=need)
+        self.assertEqual(economy.bases[0].tech, {0x29: 7})
+        self.assertEqual(
+            10_000 - economy.planet(5).cargo[CARGO_CREDITS],
+            _tech_cost(1, 7),
+        )
+        self.assertTrue(any(b.hull == 1 for b in plan.builds))
+
+    def test_terraformer_buys_hull_tech_atomically(self):
+        # Extreme cold + rich natives on an owned world: Bohemian (Htech 3)
+        # is built and the exact 300 mc hull tech is charged once.
+        world = self._world(temp=11, natives=82996, alchemy_ship=True)
+        economy, plan = self._plan(world, 10_000)
+        self.assertEqual(economy.bases[0].tech, {0x2A: 3})
+        terra = next(b for b in plan.builds if b.hull == 3)
+        self.assertTrue(terra.order_hull)
+        self.assertEqual(
+            10_000 - economy.planet(5).cargo[CARGO_CREDITS],
+            _tech_cost(1, 3),
+        )
+
+    def test_terraformer_without_enough_credits_buys_no_tech(self):
+        world = self._world(temp=11, natives=82996, alchemy_ship=True)
+        economy, plan = self._plan(world, 100)
+        self.assertEqual(economy.bases[0].tech, {})
+        self.assertFalse(any(b.hull == 3 for b in plan.builds))
+        self.assertEqual(economy.planet(5).cargo[CARGO_CREDITS], 100)
+
+    def test_alchemy_hub_turn_one_buys_no_merlin_parts_or_tech(self):
+        # Turn 1, first wave unfinished: the hub waits for phase 1 instead
+        # of speculatively buying Merlin engines/beams or Htech 10.
+        world = self._world(scouts=0, targets=6)
+        goal = alchemy_goal(world)
+        self.assertIsNotNone(goal)
+        economy = plan_economy(world, alchemy=goal)
+        economy.planet(5).cargo[CARGO_CREDITS] = 50_000
+        plan = plan_military(world, economy, alchemy=goal)
+        # The only tech bought is Etech 7 for the phase-1 scout; no Merlin
+        # hull tech (Htech 10) and no speculative parts.
+        self.assertEqual(economy.bases[0].tech, {0x29: 7})
+        self.assertFalse(
+            any(b.hull == 105 or "Merlin" in b.reason for b in plan.builds)
+        )
+        # Only the phase-1 scout's engine7 is stored, never Merlin parts.
+        self.assertTrue(all(b.hull == 1 for b in plan.builds))
+        self.assertFalse(
+            any(b.engine >= 10 or b.beam >= 8 for b in plan.builds)
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -7254,21 +7573,26 @@ class SandboxMilitaryTests(unittest.TestCase):
                 final.general.turn, turn_numbers[0] + self.TURNS
             )
             self.assertGreaterEqual(tasks, 1)
-            # The alchemy imperative owns the hub: it stores the Merlin
-            # parts (a partial order has order_hull=False) or the hull
-            # itself, and buys hull tech, instead of wasting the stock on
-            # a warship first.
+            # P4: builds are phase-driven only -- first-wave scouts and the
+            # concrete freighter mission.  No speculative Merlin parts and
+            # no unrelated warships bought with accumulated stock.
             self.assertTrue(
-                any(
-                    HULLS[b.hull].id == 105 or not b.order_hull
+                all(
+                    b.hull in (1, 15, 16, 17, 105)
                     for b in builds
                     if b.hull in HULLS
                 ),
-                f"no alchemy hull/parts order: {[b.hull for b in builds]}",
+                f"unexpected builds: {[b.hull for b in builds]}",
+            )
+            self.assertFalse(
+                any(b.engine >= 10 and b.hull != 105 for b in builds)
             )
             final_bases = list(final.bases)
             self.assertTrue(final_bases, "base disappeared")
-            self.assertGreater(final_bases[0].Htech, 1)
+            # Htech 3 (hull16) and Etech 10 (engine9) are bought atomically
+            # with the freighter builds, never speculatively ahead of them.
+            self.assertEqual(final_bases[0].Htech, 3)
+            self.assertEqual(final_bases[0].Etech, 10)
 
 
 @unittest.skipUnless(FIZZ.exists(), "fizz fixture not available")

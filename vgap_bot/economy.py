@@ -1195,11 +1195,11 @@ def plan_base(
 ) -> BasePlan:
     """Defence and technology orders for one owned starbase.
 
-    ``alchemy`` is the hard imperative on its hub base: hull tech is the
-    tech order there until the alchemy hull exists (NOW-4).  The order is
-    paid from the surplus after the hub's factories and mines (see
-    :func:`_pay_for_builds`), so Merlin never freezes the hub economy.
-    Defence and secondary tech wait.
+    Tech upgrades are never bought speculatively: P4 requires a tech order
+    to be atomic with a concrete ship build ordered on the same base this
+    turn, so :func:`vgap_bot.military.plan_military` adds and pays for the
+    upgrade only when that build is affordable.  ``alchemy`` keeps its
+    economy growing while the hub saves for Merlin.
     """
     base = base_planet.base
     assert base is not None
@@ -1208,42 +1208,14 @@ def plan_base(
     reserve = settings.base_reserve
     credits = base_planet.credits
 
-    def note_tech_spend() -> None:
-        """Record what the surplus bought, so the reason names the sink."""
-        if not plan.tech:
-            return
-        spent = 0
-        for code, target in plan.tech.items():
-            current = int(getattr(base, _BASE_TECH.get(code, ""), 1) or 1)
-            spent += _tech_cost(current, target)
-        plan.reasons.append(
-            f"tech with the surplus: {spent} mc of {credits} mc at base "
-            f"#{base.baseID}, {max(0, credits - spent)} mc left"
-        )
-
     if alchemy is not None:
         plan.reasons.append("alchemy imperative")
         _extend_unique(
             plan.reason_refs, "expert:E2", "heuristic:alchemy-imperative"
         )
-        # The imperative must not freeze the drive: a base stuck at Etech 1
-        # can only mount the starting drive, every hull order is deferred
-        # and the fleet never grows.  Buy the engine floor from the surplus
-        # first, then push hull tech toward the alchemy hull.
-        if base.Etech < settings.engine_tech_floor:
-            budget = credits - reserve - 1000
-            target = settings.engine_tech_floor
-            if _tech_cost(base.Etech, target) <= budget:
-                plan.tech[0x29] = target
-            elif _tech_cost(base.Etech, base.Etech + 1) <= budget:
-                plan.tech[0x29] = base.Etech + 1
-        if base.Htech < alchemy.hull_tech:
-            # PHost accepts any jump the base can pay for: go straight to
-            # the hull's tech instead of one level per turn.  _pay_for_builds
-            # drops it only when the planet truly cannot pay.
-            plan.tech[0x2A] = min(10, alchemy.hull_tech)
-        if plan.tech:
-            note_tech_spend()
+        # P4: do not buy tech speculatively for alchemy/merlin. Tech upgrades
+        # must be atomic with an actual build ordered this turn (handled by
+        # military/planner). Keep the hub economy growing; no Htech/Etech rush.
         return plan
 
     # Base defence is expensive (10 mc + 1 D each); only raise it when the
@@ -1253,62 +1225,7 @@ def plan_base(
         if base.defense < target:
             plan.defense = target
 
-    # Hull tech first: it gates every hull in the list (and the Htech-10
-    # alchemy hull of the NOW-4 imperative), while engine/beam/torpedo
-    # components have legal low-tech stand-ins, so balanced cheapest-first
-    # growth left Htech behind for tens of turns (FIX-108).  PHost accepts a
-    # multi-level jump when the base can pay, so Htech goes as far as the
-    # surplus covers instead of one level per turn.  Structures are paid
-    # before tech in ``_pay_for_builds``, so this only spends the surplus.
-    if credits > reserve + 3000:
-        # Engine floor first: expansion and logistics hulls built below it
-        # can only mount the starting drive, which makes them useless (user
-        # rule).  The alchemy imperative returned above, so the hub keeps
-        # its hull-tech priority.
-        if base.Etech < settings.engine_tech_floor:
-            budget = credits - reserve - 1000
-            target = settings.engine_tech_floor
-            if _tech_cost(base.Etech, target) <= budget:
-                plan.tech[0x29] = target
-            elif _tech_cost(base.Etech, base.Etech + 1) <= budget:
-                plan.tech[0x29] = base.Etech + 1
-            if plan.tech:
-                note_tech_spend()
-                return plan
-        if base.Htech < 10:
-            code, level = 0x2A, base.Htech
-            surplus = credits - reserve - 1000
-            target = level
-            for candidate in range(10, level, -1):
-                if _tech_cost(level, candidate) <= surplus:
-                    target = candidate
-                    break
-            if target > level:
-                plan.tech[code] = target
-            note_tech_spend()
-            return plan
-        levels = [
-            (0x2B, base.Wtech),  # weapons
-            (0x36, base.Ttech),  # torpedoes
-            (0x29, base.Etech),  # engines
-        ]
-        levels = [(code, level) for code, level in levels if level < 10]
-        if levels:
-            code, level = min(levels, key=lambda item: item[1])
-            budget = credits - reserve - 1000
-            target = level
-            # A hoarding base buys the whole next block, not one level per
-            # turn: PHost accepts a multi-level jump and the surplus is
-            # otherwise dead weight (credit-hoard-single-base).
-            for candidate in range(10, level, -1):
-                if _tech_cost(level, candidate) <= budget:
-                    target = candidate
-                    break
-            if target > level:
-                plan.tech[code] = target
-    if plan.tech:
-        note_tech_spend()
-    elif (
+    if (
         credits > reserve + 10_000
         and base.defense >= 100
         and all(

@@ -49,6 +49,7 @@ from .economy import (
     fleet_fuel_scarce,
     fleet_fuel_state,
     hisser_capacity,
+    _tech_cost,
     hisser_count,
     hisser_gain,
     world_income_limit,
@@ -2308,6 +2309,44 @@ class LegFuelPlan:
     reason: str
 
 
+def _one_way_loaded_usage(
+    ship: Ship, distance: float, warp: int, target: int
+) -> int:
+    """One-way burn when *target* kt are on board (accounts for loaded mass)."""
+    return fuel_usage(ship, distance, warp, extra_fuel=max(0, target - ship.eleN))
+
+
+def _plan_one_way_target(
+    ship: Ship,
+    distance: float,
+    warp: int,
+    *,
+    margin: float = 0.2,
+    cap: int | None = None,
+) -> tuple[int, int, int]:
+    """(target, one_way_usage, margin_kt) for a one-way leg with margin.
+
+    Iterates to a fixed point because loading fuel increases mass/burn.
+    """
+    tank_cap = fuel_tank(ship) if cap is None else min(cap, fuel_tank(ship))
+    target = min(tank_cap, max(ship.eleN, fuel_usage(ship, distance, warp)))
+    for _ in range(16):
+        load = max(0, target - ship.eleN)
+        usage = fuel_usage(ship, distance, warp, extra_fuel=load)
+        margin_kt = max(1, int(math.ceil(usage * margin)))
+        wanted = min(tank_cap, max(ship.eleN, usage + margin_kt))
+        if wanted <= target:
+            target = wanted
+            break
+        target = wanted
+    # Report the burn/margin of the *final* load, not of the previous
+    # iteration: the caller lowers the warp when they cannot both fit.
+    load = max(0, target - ship.eleN)
+    usage = fuel_usage(ship, distance, warp, extra_fuel=load)
+    margin_kt = max(1, int(math.ceil(usage * margin)))
+    return target, usage, margin_kt
+
+
 def plan_leg_fuel(
     world: World,
     ship: Ship,
@@ -2322,9 +2361,9 @@ def plan_leg_fuel(
     surface neutronium grows by the mining rate for every turn of the trip
     (bounded by the core).  Three cases decide the load (user rule):
 
-    * an unscouted or neutral destination is loaded one-way only: in 99 % of
-      the cases its surface holds fuel that can be beamed up on arrival, so
-      neither the 20 % margin nor a return reserve is carried;
+    * an unscouted or neutral destination is loaded one-way only, but with
+      +20 % margin and fuel mass accounted for (beam up on arrival is likely,
+      but arrival at zero is not allowed);
     * a known destination that can refuel gets the one-way burn plus 20 %;
     * a known destination without fuel keeps the full reserve for the way
       back.
@@ -2336,9 +2375,12 @@ def plan_leg_fuel(
         return LegFuelPlan(0, ship.eleN, 0, 0, False, "fuel: no move needed")
     # Turn-minimal warp, then the lowest warp whose one-way burn this turn
     # is payable.  Fuel available at home may be loaded before departure.
-    tank = ship.eleN
+    tank = fuel_tank(ship)
+    available = ship.eleN
     if home is not None:
-        tank = min(fuel_tank(ship), tank + max(0, home.mined("N")))
+        available = min(tank, ship.eleN + max(0, home.mined("N")))
+    else:
+        available = min(tank, ship.eleN)
     best_turns = int(math.ceil(distance / 81.0))
     warp = 0
     for candidate in range(MIN_MOVING_WARP, 10):
@@ -2347,7 +2389,7 @@ def plan_leg_fuel(
             continue
         if fuel_usage(
             ship, min(distance, candidate * candidate), candidate
-        ) <= tank:
+        ) <= available:
             warp = candidate
             break
     if warp <= 0:
@@ -2362,7 +2404,6 @@ def plan_leg_fuel(
                 f"(best {best_turns} turn(s) at warp 9)"
             ),
         )
-    one_way = fuel_usage(ship, distance, warp)
     turns = int(math.ceil(distance / float(warp * warp)))
     # A planet is a *known* target only when the RST actually describes it
     # and somebody owns it.  An unowned (neutral) world is treated like an
@@ -2376,56 +2417,130 @@ def plan_leg_fuel(
         mined = min(core, fuel_mining_rate(destination) * turns)
         arrival = surface + mined
         refuel = arrival > 0
+
+    def _finalize_one_way(name: str, note: str) -> LegFuelPlan:
+        # Compute target with +20% margin and loaded-fuel mass.  If the
+        # margin cannot be carried at this warp, try a slower one; never
+        # send a ship that arrives empty.
+        local_warp = warp
+        while local_warp >= MIN_MOVING_WARP:
+            target, one_way_loaded, margin_kt = _plan_one_way_target(
+                ship, distance, local_warp, margin=0.2, cap=available
+            )
+            burn = _one_way_loaded_usage(ship, distance, local_warp, target)
+            if burn <= target and target >= one_way_loaded + margin_kt:
+                break
+            local_warp -= 1
+        if local_warp < MIN_MOVING_WARP:
+            return LegFuelPlan(
+                0,
+                ship.eleN,
+                fuel_usage(ship, distance, warp),
+                turns,
+                refuel,
+                (
+                    f"fuel: cannot safely reach {distance:.0f} ly at warp {warp}+; "
+                    f"need one-way+20% margin within {available} kt available"
+                ),
+            )
+        burn = _one_way_loaded_usage(ship, distance, local_warp, target)
+        if burn > target:
+            # Should not happen after loop, but do not send at zero-on-arrival.
+            return LegFuelPlan(
+                0,
+                ship.eleN,
+                burn,
+                int(math.ceil(distance / float(local_warp * local_warp))),
+                refuel,
+                (
+                    f"fuel: unsafe one-way burn {burn} kt > target {target} kt "
+                    f"at warp {local_warp} to {name}"
+                ),
+            )
+        local_turns = int(math.ceil(distance / float(local_warp * local_warp)))
+        reason = (
+            f"fuel: {local_turns} turn(s) at warp {local_warp}, "
+            f"one-way {one_way_loaded} kt (loaded mass), margin {margin_kt} kt (+20%); "
+            f"{note} -> load {target} kt"
+        )
+        if home is None and target > ship.eleN:
+            reason += "; no fuel source here, flying on the current tank"
+            target = ship.eleN
+            burn = _one_way_loaded_usage(ship, distance, local_warp, target)
+            if burn > target:
+                return LegFuelPlan(0, target, burn, local_turns, refuel, reason)
+        return LegFuelPlan(local_warp, target, one_way_loaded, local_turns, refuel, reason)
+
     if not known:
-        target = one_way
         name = (
             f"neutral #{destination.id}"
             if destination is not None
             else "unscouted target"
         )
-        reason = (
-            f"fuel: {turns} turn(s) at warp {warp}, one-way {one_way} kt; "
-            f"{name}: 99 % surface fuel on arrival (beam up) -> load "
-            f"{one_way} kt only, no 20 % margin, no return reserve"
+        note = f"{name}: 99 % surface fuel on arrival (beam up), still keep +20% margin"
+        return _finalize_one_way(name, note)
+
+    if refuel and destination is not None:
+        name = f"#{destination.id}"
+        note = (
+            f"{name} has {max(0, destination.mined('N'))} kt surface + "
+            f"{fuel_mining_rate(destination)}/turn -> {arrival} kt on arrival, refuel there"
         )
-    elif refuel and destination is not None:
-        margin = max(1, int(math.ceil(one_way * 0.2)))
-        target = one_way + margin
-        reason = (
-            f"fuel: {turns} turn(s) at warp {warp}, one-way {one_way} kt; "
-            f"#{destination.id} has {max(0, destination.mined('N'))} kt "
-            f"surface + {fuel_mining_rate(destination)}/turn -> "
-            f"{arrival} kt on arrival, refuel there -> load {target} kt "
-            f"(one-way {one_way} + 20 % = {margin} kt)"
-        )
-    else:
-        back = fuel_usage(ship, distance, warp)
-        target = one_way + back
-        name = f"#{destination.id}" if destination is not None else "target"
-        reason = (
-            f"fuel: {turns} turn(s) at warp {warp}, one-way {one_way} kt; "
-            f"{name} has no fuel on arrival -> keep {back} kt for the way "
-            f"back -> load {target} kt"
-        )
-    target = min(fuel_tank(ship), max(ship.eleN, target))
-    if home is not None:
-        target = min(target, ship.eleN + max(0, home.mined("N")))
-    else:
-        # No owned planet under the ship: a fuel load has no stock to
-        # debit, so PHost would materialize it and drop the turn as RED.
-        if target > ship.eleN:
-            reason += "; no fuel source here, flying on the current tank"
-        target = ship.eleN
-    if target < one_way and ship.eleN < one_way:
+        return _finalize_one_way(name, note)
+
+    # Known destination without fuel: keep full return reserve.
+    local_warp = warp
+    target = ship.eleN
+    one_way = fuel_usage(ship, distance, local_warp)
+    back = fuel_usage(ship, distance, local_warp)
+    for _ in range(6):
+        load = max(0, target - ship.eleN)
+        one_way = fuel_usage(ship, distance, local_warp, extra_fuel=load)
+        back = fuel_usage(ship, distance, local_warp, extra_fuel=load)
+        wanted = min(available, one_way + back)
+        if wanted == target:
+            break
+        target = wanted
+    # Ensure affordable; lower warp if needed.
+    while local_warp >= MIN_MOVING_WARP:
+        target = min(available, fuel_tank(ship))
+        for _ in range(6):
+            load = max(0, target - ship.eleN)
+            one_way = fuel_usage(ship, distance, local_warp, extra_fuel=load)
+            back = fuel_usage(ship, distance, local_warp, extra_fuel=load)
+            wanted = min(available, max(ship.eleN, one_way + back))
+            if wanted == target:
+                break
+            target = wanted
+        burn = _one_way_loaded_usage(ship, distance, local_warp, target)
+        if burn <= target and (one_way + back) <= target:
+            break
+        local_warp -= 1
+    if local_warp < MIN_MOVING_WARP:
         return LegFuelPlan(
             0,
-            target,
-            one_way,
+            ship.eleN,
+            fuel_usage(ship, distance, warp),
             turns,
-            refuel,
-            f"{reason}; not enough fuel to leave ({ship.eleN} < {one_way})",
+            False,
+            f"fuel: cannot safely make round trip {distance:.0f} ly within {available} kt",
         )
-    return LegFuelPlan(warp, target, one_way, turns, refuel, reason)
+    local_turns = int(math.ceil(distance / float(local_warp * local_warp)))
+    name = f"#{destination.id}" if destination is not None else "target"
+    reason = (
+        f"fuel: {local_turns} turn(s) at warp {local_warp}, "
+        f"one-way {one_way} kt (loaded mass); {name} has no fuel on arrival -> "
+        f"keep {back} kt for the way back -> load {target} kt"
+    )
+    if home is None and target > ship.eleN:
+        reason += "; no fuel source here, flying on the current tank"
+        target = ship.eleN
+    burn = _one_way_loaded_usage(ship, distance, local_warp, target)
+    if target < one_way and ship.eleN < one_way:
+        return LegFuelPlan(0, target, one_way, local_turns, refuel, f"{reason}; not enough fuel to leave ({ship.eleN} < {one_way})")
+    if burn > target:
+        return LegFuelPlan(0, target, burn, local_turns, refuel, f"{reason}; unsafe burn {burn} kt > target {target} kt")
+    return LegFuelPlan(local_warp, target, one_way, local_turns, refuel, reason)
 
 
 def _known_target(
@@ -3126,6 +3241,23 @@ def _deferred_build(
     )
 
 
+def _pick_scout_beam(
+    w_tech: int,
+    store: list[int],
+    *,
+    cheapest: bool = True,
+) -> int:
+    """Beam for first-wave scouts: prefer X-Ray Laser (id 2) when legal.
+
+    Falls back to normal cheapest legal beam if X-Ray is unavailable.
+    """
+    preferred = 2  # X-Ray Laser
+    spec = BEAMS.get(preferred)
+    if spec is not None and spec.tech <= w_tech:
+        return preferred
+    return _pick_component(BEAMS, w_tech, store, cheapest=cheapest)
+
+
 def _make_build(
     base,
     planet: WorldPlanet,
@@ -3137,11 +3269,12 @@ def _make_build(
     cheapest: bool,
     techs=None,
     engine: int | None = None,
+    beam: int | None = None,
 ) -> HullBuild | None:
     """Try to assemble *hull* at *base*; ``None`` when parts or pay fail.
 
-    *engine* overrides the automatic drive pick (the first-wave scout wants
-    Quantum Drive 7 even on a medium hull, see :func:`_first_wave_build`).
+    *engine*/*beam* override automatic picks (first-wave scout wants a
+    specific drive/beam).
     """
     e_tech, _h_tech, w_tech, t_tech = _effective_techs(base, techs)
     if engine is None:
@@ -3150,11 +3283,12 @@ def _make_build(
         )
     if hull.engines and engine == 0:
         return None
-    beam = (
-        _pick_component(BEAMS, w_tech, base.Bstore, cheapest=cheapest)
-        if hull.weapon
-        else 0
-    )
+    if beam is None:
+        beam = (
+            _pick_component(BEAMS, w_tech, base.Bstore, cheapest=cheapest)
+            if hull.weapon
+            else 0
+        )
     if hull.weapon and beam == 0:
         return None
     torp = (
@@ -3333,9 +3467,15 @@ def alchemy_goal(
     )
 
 
-#: Temperature PHost grows population fastest at.  Every owned planet is
-#: normalised to it (user rule: support/terraformer imperative).
+#: Temperature PHost grows population fastest at.
 TERRAFORM_TARGET_TEMP = 50
+#: PHost growth limit (formulas.html): below 15 or above 84 growth is 0.
+TERRAFORM_GROWTH_MIN_TEMP = 15
+TERRAFORM_GROWTH_MAX_TEMP = 84
+#: "Big need": rich natives on a planet where growth is impossible.
+TERRAFORM_RICH_NATIVES = 10_000
+#: Amorphous natives (species 5) are excluded from "rich natives" value.
+TERRAFORM_AMORPHOUS_SPECIES = 5
 
 
 def terraform_direction(temperature: int) -> str:
@@ -3343,6 +3483,27 @@ def terraform_direction(temperature: int) -> str:
     if temperature < TERRAFORM_TARGET_TEMP:
         return "heat"
     if temperature > TERRAFORM_TARGET_TEMP:
+        return "cool"
+    return ""
+
+
+def terraformer_big_need(planet: WorldPlanet) -> str:
+    """Direction of urgent terraforming need, or '' if none.
+
+    Big need = rich natives (>= TERRAFORM_RICH_NATIVES, non-amorphous) on an
+    owned planet with extreme temperature where PHost population/native growth
+    is zero (<15 or >84). Mild 15..84 is never a need.
+    """
+    if planet.owner <= 0:
+        return ""
+    natives = int(getattr(planet, "natives", 0) or 0)
+    species = int(getattr(planet, "species", 0) or 0)
+    if natives < TERRAFORM_RICH_NATIVES or species == TERRAFORM_AMORPHOUS_SPECIES:
+        return ""
+    temp = int(getattr(planet, "temperature", 50) or 50)
+    if temp < TERRAFORM_GROWTH_MIN_TEMP:
+        return "heat"
+    if temp > TERRAFORM_GROWTH_MAX_TEMP:
         return "cool"
     return ""
 
@@ -3429,17 +3590,17 @@ def _terraformer_imperative(
     h_tech: int,
     profile: hull_roles.HullProfile | None = None,
 ) -> HullSpec | None:
-    """Terraformer hull this base should build next, if any (user rule).
+    """Terraformer hull this base should build next, if any (big-need only).
 
-    At least one terraformer per needed direction is kept while any owned
-    planet is off the 50-degree optimum.  The hull comes from the race's
-    truehull row and its HULLFUNC functions (profile when available), the
-    cheapest exact-to-50 hull first.
+    Big need = owned planet with rich non-amorphous natives and extreme
+    temperature where PHost growth is zero (<15 or >84). Mild 15..84 planets
+    never trigger a terraformer. One terraformer per needed direction.
+    Long-term: caller must not use this before first-wave is satisfied.
     """
     needed = {
         direction
         for owned in world.owned_planets
-        if (direction := terraform_direction(owned.temperature))
+        if (direction := terraformer_big_need(owned))
     }
     if not needed:
         return None
@@ -3562,129 +3723,6 @@ def _support_imperative(
             if fuel_stock < REFINERY_FUEL_SCARCITY:
                 return hull
     return None
-
-
-def _partial_support_build(
-    base,
-    planet: WorldPlanet,
-    hull: HullSpec,
-    slot: int,
-    available: dict[int, int],
-    techs=None,
-    *,
-    allow_hull: bool = True,
-) -> HullBuild | None:
-    """Store the affordable components of the imperative hull.
-
-    Base storage survives between turns, so paying the engines and beams
-    now shrinks the final lump sum and keeps the base useful.  The hull is
-    stored last: it is the expensive all-or-nothing unit.  The returned
-    order has ``order_hull=False`` so no build order is emitted until every
-    component is in storage.
-    """
-    e_tech, _h_tech, w_tech, _t_tech = _effective_techs(base, techs)
-    engine = (
-        _pick_component(ENGINES, e_tech, base.Estore, cheapest=True)
-        if hull.engines
-        else 0
-    )
-    beam = (
-        _pick_component(BEAMS, w_tech, base.Bstore, cheapest=True)
-        if hull.weapon
-        else 0
-    )
-    needed_engines = (
-        max(0, hull.engines - base.Estore[engine - 1]) if engine else 0
-    )
-    needed_beams = (
-        max(0, hull.weapon - base.Bstore[beam - 1]) if beam else 0
-    )
-    needed_hull = (
-        max(0, 1 - base.Hstore[slot - 1]) if allow_hull else 0
-    )
-
-    start = dict(available)
-    estore = list(base.Estore)
-    bstore = list(base.Bstore)
-    hstore = list(base.Hstore)
-    paid: list[str] = []
-    paid_engine = paid_beam = paid_hull = False
-
-    def pay(t: int, d: int, m: int, credits: int) -> bool:
-        if (
-            t > available[CARGO_T]
-            or d > available[CARGO_D]
-            or m > available[CARGO_M]
-            or credits > available[CARGO_CREDITS]
-        ):
-            return False
-        available[CARGO_T] -= t
-        available[CARGO_D] -= d
-        available[CARGO_M] -= m
-        available[CARGO_CREDITS] -= credits
-        return True
-
-    if needed_engines and engine in ENGINES:
-        spec = ENGINES[engine]
-        if pay(
-            spec.t * needed_engines,
-            spec.d * needed_engines,
-            spec.m * needed_engines,
-            spec.cost * needed_engines,
-        ):
-            estore[engine - 1] += needed_engines
-            paid_engine = True
-            paid.append(f"{needed_engines} engine(s)")
-    if needed_beams and beam in BEAMS:
-        spec = BEAMS[beam]
-        if pay(
-            spec.t * needed_beams,
-            spec.d * needed_beams,
-            spec.m * needed_beams,
-            spec.cost * needed_beams,
-        ):
-            bstore[beam - 1] += needed_beams
-            paid_beam = True
-            paid.append(f"{needed_beams} beam(s)")
-    if needed_hull:
-        if pay(hull.ele_t, hull.ele_d, hull.ele_m, hull.cost):
-            hstore[slot - 1] += 1
-            paid_hull = True
-            paid.append("hull")
-    if not paid:
-        return None
-    cargo = {
-        code: value for code, value in available.items() if value != start[code]
-    }
-    return HullBuild(
-        base_id=base.baseID,
-        planet_id=planet.id,
-        hull=hull.id,
-        hull_slot=slot,
-        role=classify_hull(hull.id),
-        engine=engine,
-        beam=beam,
-        beam_count=hull.weapon if beam else 0,
-        torp=0,
-        torp_count=0,
-        cost=BuildCost(
-            tritanium=start[CARGO_T] - available[CARGO_T],
-            duranium=start[CARGO_D] - available[CARGO_D],
-            molybdenum=start[CARGO_M] - available[CARGO_M],
-            credits=start[CARGO_CREDITS] - available[CARGO_CREDITS],
-        ),
-        cargo=cargo,
-        estore=estore if paid_engine else [],
-        bstore=bstore if paid_beam else [],
-        hstore=hstore if paid_hull else [],
-        order_hull=False,
-        reason=(
-            "Alchemy imperative: store "
-            + ", ".join(paid)
-            + f" for {hull.name} while saving the rest"
-        ),
-        rule_refs=["heuristic:alchemy-imperative", "mech:build-cost"],
-    )
 
 
 def is_alchemy_ship(ship) -> bool:
@@ -3996,63 +4034,9 @@ def _choose_build(
                 ],
             )
 
-    # Terraformer imperative (user rule): every owned planet is normalised
-    # to 50 degrees, where population grows fastest.  One ship per needed
-    # direction is kept; a base that cannot pay yet saves for it instead of
-    # spending the stockpile on a warship.
-    terraformer_hull = (
-        None
-        if hub_imperative
-        else _terraformer_imperative(
-            world, planet, race, allowed, h_tech, profile=profile
-        )
-    )
-    if terraformer_hull is not None:
-        slot = hull_slot(race, terraformer_hull.id)
-        build = (
-            _make_build(
-                base,
-                planet,
-                terraformer_hull,
-                slot,
-                available,
-                composition,
-                cheapest=True,
-                techs=techs,
-            )
-            if slot is not None
-            else None
-        )
-        if build is not None:
-            target = terraform_target(
-                world,
-                terraformer_hull.id,
-                race,
-                planet.position or world.map.planet_position(planet.id),
-                profile=profile,
-            )
-            where = (
-                f"planet #{target.id} temp {target.temperature} -> "
-                f"{TERRAFORM_TARGET_TEMP}"
-                if target is not None
-                else "a planet off the 50 degree optimum"
-            )
-            return replace(
-                build,
-                role="support",
-                reason=(
-                    f"Terraformer imperative: {where}; build "
-                    f"{terraformer_hull.name} at first legal opportunity "
-                    f"(Htech {h_tech})"
-                ),
-                rule_refs=[
-                    "heuristic:terraformer-imperative",
-                    "mech:hullfunc",
-                ],
-            )
-        hub = _alchemy_hub(world)
-        if freighter_need is None and hub is not None and planet.id == hub.id:
-            return None
+    # Terraformer is long-term/big-need only and handled in plan_builds
+    # after first-wave need is satisfied. Do not block builds or save for it
+    # inside _choose_build.
 
     if support_hull is not None:
         # Save for it only at the hub base (other bases keep working)
@@ -4067,55 +4051,11 @@ def _choose_build(
             return None
 
     if hub_imperative:
-        # Merlin is still not payable: the hub never idles.  Build the
-        # cheapest useful hull (unarmed when the race has one) from what is
-        # left after the structures instead of saving for ten turns (user
-        # rule: the base does not idle, the economy keeps growing).
-        for _, hull, slot in fallback:
-            if hull.weapon or hull.torp or hull.bays:
-                continue
-            build = _make_build(
-                base,
-                planet,
-                hull,
-                slot,
-                available,
-                composition,
-                cheapest=True,
-                techs=techs,
-            )
-            if build is not None:
-                return replace(
-                    build,
-                    role=classify_hull(hull.id),
-                    reason=(
-                        "alchemy imperative: Merlin is not payable yet; "
-                        f"build {hull.name} so the hub does not idle"
-                    ),
-                    rule_refs=[
-                        "heuristic:alchemy-imperative",
-                        "heuristic:alchemy-wait-cheap-hull",
-                    ],
-                )
-        # Only when the hub cannot build any hull: store the Merlin parts.
-        # A base that stores parts emits no build order, so the early game
-        # must grow the fleet first and save afterwards.
-        if alchemy is not None:
-            support_hull = HULLS.get(alchemy.hull_id)
-            if support_hull is not None:
-                slot = hull_slot(race, support_hull.id)
-                if slot is not None:
-                    partial = _partial_support_build(
-                        base,
-                        planet,
-                        support_hull,
-                        slot,
-                        available,
-                        techs=techs,
-                        allow_hull=h_tech >= support_hull.tech,
-                    )
-                    if partial is not None:
-                        return partial
+        # P4: no speculative "keep the hub busy" hull and no speculative
+        # Merlin parts.  Phase obligations (first wave, freighter, big
+        # terraformer need) are served by plan_builds; a full Merlin is
+        # ordered above when it is legal and payable, otherwise the hub
+        # keeps its stock instead of slowly buying parts across turns.
         return None
 
     # A fuel-starved fleet does not get another warship: the dry ships
@@ -4272,65 +4212,55 @@ def _first_wave_build(
 ) -> HullBuild | None:
     """Cheapest tiny cargo hull as a first-wave scout-colonizer.
 
-    With a *profile* the hulls the ``initial-recon``/``initial-expansion``
-    phases rank (roles ``scout``/``colonizer``) are tried first, so a custom
-    ship list decides which hull flies the wave.  Without one the old rule
-    (a tiny, cheap cargo hull) is the fallback.
-
-    The drive is chosen for a scout: the profile's recommended engine when
-    the base's effective Etech allows it and the hull can be paid; otherwise
-    the cheapest legal drive is used and the reason says why.
+    Absolute first-wave limits are never relaxed by a ``hull_roles`` profile:
+    the hull must be a small, cheap, non-specialized cargo ship that can
+    actually scout/colonize.  The drive is chosen for a scout: the profile's
+    recommended engine when the base's effective Etech allows it and the hull
+    can be paid; otherwise the cheapest legal drive is used and the reason
+    says why.
     """
     base = world.base_at(planet.id)
     if base is None or base.buildhull:
         return None
-    e_tech, h_tech, _w_tech, _t_tech = _effective_techs(base, techs)
+    e_tech, h_tech, w_tech, _t_tech = _effective_techs(base, techs)
     race = own_race(world)
-    preferences: dict[int, float] = {}
-    if profile is not None:
-        for phase in ("initial-recon", "initial-expansion"):
-            try:
-                choices = hull_roles.hulls_for_phase(
-                    phase, profile=profile, race=race
-                )
-            except (hull_roles.HullProfileError, ValueError):
-                continue
-            for choice in choices:
-                score = max(
-                    choice.role_score("scout"),
-                    choice.role_score("colonizer"),
-                )
-                if score > preferences.get(choice.hull_id, 0.0):
-                    preferences[choice.hull_id] = score
     candidates: list[tuple] = []
     for hull_id in allowed:
         hull = HULLS.get(hull_id)
         if hull is None or hull.cargo <= 0:
             continue
-        # A profile hull may be bigger than the classic light scout; a hull
-        # the profile does not name keeps the old tiny-and-cheap limit.
-        if (
-            hull.mass > expansion_rules.LIGHT_SCOUT_MASS
-            and hull_id not in preferences
-        ):
+        # Absolute first-wave limits (profile cannot override these).
+        if hull.mass > expansion_rules.LIGHT_SCOUT_MASS:
+            continue
+        if hull.cargo > 200:
+            continue
+        if is_support_hull(hull_id, race) or is_terraformer(hull_id, race):
+            continue
+        if classify_hull(hull_id) == "transport":
             continue
         slot = hull_slot(race, hull_id)
         if slot is None or hull.tech > h_tech:
             continue
-        armed = 1 if (hull.weapon or hull.torp or hull.bays) else 0
-        price = hull.cost + hull.ele_t + hull.ele_d + hull.ele_m
-        candidates.append(
-            (
-                0 if hull_id in preferences else 1,
-                -preferences.get(hull_id, 0.0),
-                armed,
-                price,
-                -hull.cargo,
-                hull_id,
-                hull,
-                slot,
-            )
+        engine, _drive = _scout_drive(hull, e_tech, profile)
+        engine_spec = ENGINES.get(engine)
+        engine_cost = (
+            engine_spec.cost * max(1, hull.engines) if engine_spec else 0
         )
+        # Scout beam: prefer X-Ray Laser (id 2) when legal/payable; fallback cheapest.
+        beam = _pick_scout_beam(w_tech, base.Bstore, cheapest=True) if hull.weapon else 0
+        beam_spec = BEAMS.get(beam)
+        beam_cost = beam_spec.cost * hull.weapon if beam_spec else 0
+        armed = 1 if hull.weapon else 0
+        price = (
+            hull.cost
+            + hull.ele_t
+            + hull.ele_d
+            + hull.ele_m
+            + engine_cost
+            + beam_cost
+        )
+        # Minimal total cost; armed preferred over unarmed at equal price.
+        candidates.append((price, 0 if armed else 1, hull.mass, hull_id, hull, slot, engine, beam))
     candidates.sort()
     available = {
         CARGO_T: _available(planet, economy, CARGO_T, planet.mined("T")),
@@ -4355,17 +4285,7 @@ def _first_wave_build(
             rule_refs=("expert:E7", "heuristic:first-wave", "mech:fuel"),
         )
 
-    for (
-        _rank,
-        _preference,
-        _armed,
-        _price,
-        _cargo,
-        _hull_id,
-        hull,
-        slot,
-    ) in candidates:
-        engine, _drive = _scout_drive(hull, e_tech, profile)
+    for _price, _unarmed, _mass, _hull_id, hull, slot, engine, beam in candidates:
         if engine <= 0:
             continue
         build = _make_build(
@@ -4378,14 +4298,45 @@ def _first_wave_build(
             cheapest=True,
             techs=techs,
             engine=engine,
+            beam=beam if hull.weapon else None,
         )
+        if build is None and hull.weapon and beam != 1:
+            # X-Ray preferred but not payable: fallback to cheapest legal beam.
+            fallback_beam = _pick_component(BEAMS, w_tech, base.Bstore, cheapest=True)
+            if fallback_beam and fallback_beam != beam:
+                build = _make_build(
+                    base,
+                    planet,
+                    hull,
+                    slot,
+                    available,
+                    composition,
+                    cheapest=True,
+                    techs=techs,
+                    engine=engine,
+                    beam=fallback_beam,
+                )
         if build is not None:
             return described(build, hull, engine)
     # No scout drive (tech or money): defer the hull instead of filling the
     # slot with the starting drive (user rule).
+    for _price, _unarmed, _mass, _hull_id, hull, slot, engine, _beam in candidates:
+        if engine > 0:
+            # Had a valid engine but could not pay/build; try next.
+            continue
+        drive = _scout_drive(hull, e_tech, profile)[1]
+        return _deferred_build(
+            base,
+            planet,
+            hull,
+            slot,
+            role="scout",
+            reason=f"first wave deferred: {drive}",
+        )
+    # Engines existed but none payable as a full build: defer cheapest.
     if candidates:
-        *_, hull, slot = candidates[0]
-        engine, drive = _scout_drive(hull, e_tech, profile)
+        _price, _unarmed, _mass, _hull_id, hull, slot, engine, _beam = candidates[0]
+        _engine, drive = _scout_drive(hull, e_tech, profile)
         return _deferred_build(
             base,
             planet,
@@ -4483,13 +4434,10 @@ def plan_builds(
             profile=profile,
             preferred_warship=preferred_warship,
         )
-        if wave_left > 0 and (
-            build is None
-            or not (
-                is_support_hull(build.hull)
-                or is_terraformer(build.hull, own_race(world))
-            )
-        ):
+        # P4: phase obligations come first.  An unfinished first wave owns
+        # the base slot even at the alchemy hub -- an atomic Merlin bought
+        # here would spend turn 1's stock before any scout exists.
+        if wave_left > 0:
             wave = _first_wave_build(
                 world,
                 planet,
@@ -4506,6 +4454,52 @@ def plan_builds(
             ):
                 build = wave
                 wave_left -= 1
+        # P3: terraformer only on big need, after first wave, and never
+        # displacing critical scout/freighter/alchemy build. If not payable,
+        # do not hoard/block.
+        if wave_left <= 0 and freighter_need is None:
+            race = own_race(world)
+            terra_hull = _terraformer_imperative(
+                world, planet, race, allowed,
+                (techs[1] if techs else (world.base_at(planet.id).Htech if world.base_at(planet.id) else 1)),
+                profile,
+            )
+            if terra_hull is not None:
+                # Do not displace support/alchemy/refinery or active freighter need.
+                displace = build is None or (
+                    not is_support_hull(build.hull, race)
+                    and classify_hull(build.hull) != "transport"
+                    and build.role not in ("scout", "colonizer")
+                )
+                if displace:
+                    slot = hull_slot(race, terra_hull.id)
+                    if slot is not None:
+                        available = {
+                            CARGO_T: _available(planet, economy, CARGO_T, planet.mined("T")),
+                            CARGO_D: _available(planet, economy, CARGO_D, planet.mined("D")),
+                            CARGO_M: _available(planet, economy, CARGO_M, planet.mined("M")),
+                            CARGO_CREDITS: _available(planet, economy, CARGO_CREDITS, planet.credits),
+                        }
+                        terra_build = _make_build(
+                            base, planet, terra_hull, slot, available, composition,
+                            cheapest=True, techs=techs,
+                        )
+                        if terra_build is not None:
+                            target = terraform_target(world, terra_hull.id, race,
+                                planet.position or world.map.planet_position(planet.id), profile=profile)
+                            where = (
+                                f"planet #{target.id} temp {target.temperature} -> {TERRAFORM_TARGET_TEMP}"
+                                if target is not None else "extreme-temperature planet"
+                            )
+                            build = replace(
+                                terra_build,
+                                role="support",
+                                reason=(
+                                    f"Terraformer imperative/big need: {where}; build "
+                                    f"{terra_hull.name} (rich natives, growth 0)"
+                                ),
+                                rule_refs=["heuristic:terraformer-big-need", "mech:hullfunc"],
+                            )
         if build is not None:
             dry, total = fleet_fuel_state(world)
             builds.append(
@@ -6363,14 +6357,25 @@ def _wave_home(world: World) -> WorldPlanet | None:
 
 
 def _first_wave_hull(ship: Ship) -> bool:
-    """True for a very small, cheap hull that can carry colonists."""
+    """True for a very small, cheap hull that can carry colonists.
+
+    Support/terraformer/alchemy/refinery hulls are never first-wave scouts,
+    even if small (e.g. Bohemian/Eros).  Transport-class hulls are excluded so
+    large freighters are not counted as first-wave scouts.
+    """
     spec = HULLS.get(ship.hull)
     if spec is None:
         return False
-    return (
-        spec.mass <= expansion_rules.LIGHT_SCOUT_MASS
-        and spec.cargo > 0
-    )
+    if spec.cargo <= 0:
+        return False
+    if spec.mass > expansion_rules.LIGHT_SCOUT_MASS:
+        return False
+    race = ship.pNum
+    if is_support_hull(ship.hull, race) or is_terraformer(ship.hull, race):
+        return False
+    if classify_hull(ship.hull) == "transport":
+        return False
+    return True
 
 
 def _unoccupied_planet_targets(
@@ -6932,6 +6937,43 @@ def idle_tasks(
                 )
             )
             continue
+        # Dry ship on a non-own planet: beam up fuel instead of sensor sweep.
+        if fuel < 1:
+            planet_here = None
+            for planet in world.planets.values():
+                known = planet.position or world.map.planet_position(planet.id)
+                if known == position and planet.owner != ship.pNum:
+                    planet_here = planet
+                    break
+            if planet_here is None:
+                pid = world.any_planet_at(position)
+                if pid is not None:
+                    candidate = world.planets.get(pid)
+                    if candidate is not None and candidate.owner != ship.pNum:
+                        planet_here = candidate
+                    elif candidate is None:
+                        # Unknown/unscouted planet record: still beam up on spot.
+                        class _P:
+                            id = pid
+
+                        planet_here = _P()
+            if planet_here is not None:
+                result.append(
+                    ShipTask(
+                        ship_id=ship.ID,
+                        role=role.role,
+                        mission=MISSION_GATHER_FUEL,
+                        waypoint=None,
+                        target_id=getattr(planet_here, "id", 0),
+                        enemy=0,
+                        speed=0,
+                        reason=(
+                            f"idle: dry at non-own planet #{getattr(planet_here, 'id', 0)}, "
+                            f"beam up fuel"
+                        ),
+                    )
+                )
+                continue
 
         mission = MISSION_EXPLORE
         destination: tuple[int, int] | None = None
@@ -8076,13 +8118,14 @@ def expansion_tasks(
         used.add(route.ship_id)
         load = _paired_fuel_load(ship, fuel, home)
         planet_load: dict[int, int] = {}
+        reason = f"{route.reason}; {leg_fuel.reason}"
         if home is not None and expansion_rules.SHIP_CARGO_FUEL in load:
             base = planet_base(home, PLANET_CARGO_N, home.mined("N"))
             granted = min(
                 max(0, load[expansion_rules.SHIP_CARGO_FUEL] - ship.eleN),
                 planet_available(home, PLANET_CARGO_N, base),
             )
-            warp = _travel_warp(
+            actual_warp = _travel_warp(
                 replace(ship, eleN=ship.eleN + granted),
                 leg.distance,
                 urgent=True,
@@ -8093,7 +8136,7 @@ def expansion_tasks(
                     or leg_fuel.fuel_target <= leg_fuel.one_way
                 ),
             )
-            if warp == 0:
+            if actual_warp == 0:
                 continue
             if granted <= 0:
                 del load[expansion_rules.SHIP_CARGO_FUEL]
@@ -8103,6 +8146,41 @@ def expansion_tasks(
                 planet_load[PLANET_CARGO_N] = remaining[
                     (home.id, PLANET_CARGO_N)
                 ]
+            # Keep speed/reason consistent with the actual warp after load.
+            if actual_warp != warp:
+                warp = actual_warp
+                turns = int(math.ceil(leg.distance / float(warp * warp)))
+                reason = (
+                    f"{route.reason}; {leg_fuel.reason}; "
+                    f"actual warp {warp} after loading ({turns} turn(s))"
+                )
+        # Final safety: if load makes planned warp unaffordable, lower consistently.
+        planned_load = load.get(expansion_rules.SHIP_CARGO_FUEL, ship.eleN) - ship.eleN
+        burn = fuel_usage(
+            ship,
+            min(leg.distance, warp * warp) if warp > 0 else leg.distance,
+            warp,
+            extra_fuel=max(0, planned_load),
+        )
+        available_fuel = ship.eleN + max(0, planned_load)
+        if warp > 0 and burn > available_fuel:
+            safe = _travel_warp(
+                replace(ship, eleN=available_fuel),
+                leg.distance,
+                urgent=True,
+                one_way=(
+                    leg_fuel.refuel
+                    or leg_fuel.fuel_target <= leg_fuel.one_way
+                ),
+            )
+            if safe == 0:
+                continue
+            warp = safe
+            turns = int(math.ceil(leg.distance / float(warp * warp)))
+            reason = (
+                f"{route.reason}; {leg_fuel.reason}; "
+                f"actual warp {warp} after load mass check ({turns} turn(s))"
+            )
         tasks.append(
             ShipTask(
                 ship_id=route.ship_id,
@@ -8112,7 +8190,7 @@ def expansion_tasks(
                 target_id=leg.planet_id,
                 enemy=0,
                 speed=warp,
-                reason=f"{route.reason}; {leg_fuel.reason}",
+                reason=reason,
                 load=load,
                 planet_load=planet_load,
                 load_planet=home.id if home is not None else 0,
@@ -14947,6 +15025,104 @@ CAMPAIGN_KINDS_BY_ROLE: dict[str, frozenset[str]] = {
 }
 
 
+#: Starbase tech order code -> native base attribute.
+_ATOMIC_TECH_ATTR = {0x29: "Etech", 0x2A: "Htech", 0x2B: "Wtech", 0x36: "Ttech"}
+#: Tech level that unlocks every part of the built-in ship list.
+_ATOMIC_FULL_TECH = 10
+
+
+def _apply_atomic_tech(
+    world: World,
+    economy: EconomyPlan,
+    planet: WorldPlanet,
+    code: int,
+    target: int,
+) -> int | None:
+    """Set this turn's planned tech *code* to absolute *target*.
+
+    Credits are charged/refunded from the planet's remaining stock so the
+    build can be priced against the after-tech budget (PHost buys tech
+    before parts).  Returns the previous credit value, or ``None`` when
+    the increase cannot be paid.  ``target <= native`` removes the order
+    and refunds everything (rollback).
+    """
+    base = world.base_at(planet.id)
+    attr = _ATOMIC_TECH_ATTR.get(code)
+    if base is None or attr is None:
+        return None
+    native = int(getattr(base, attr, 1) or 1)
+    target = max(native, min(int(target), _ATOMIC_FULL_TECH))
+    base_plan = next(
+        (b for b in economy.bases if b.base_id == base.baseID), None
+    )
+    plan = economy.planet(planet.id)
+    if base_plan is None or plan is None:
+        return None
+    current = int(base_plan.tech.get(code, native))
+    budget = plan.cargo.get(CARGO_CREDITS, planet.credits)
+    if target > current:
+        cost = _tech_cost(current, target)
+        if budget < cost:
+            return None
+        plan.cargo[CARGO_CREDITS] = budget - cost
+    elif target < current:
+        plan.cargo[CARGO_CREDITS] = budget + _tech_cost(target, current)
+    base_plan.reasons = [
+        reason
+        for reason in base_plan.reasons
+        if not reason.startswith(f"atomic tech {code:#04x}")
+    ]
+    if target <= native:
+        base_plan.tech.pop(code, None)
+    else:
+        base_plan.tech[code] = target
+        base_plan.reasons.append(
+            f"atomic tech {code:#04x} -> {target} paid with the build on "
+            f"base #{base.baseID}"
+        )
+    return budget
+
+
+def _build_tech_targets(build, base) -> dict[int, int]:
+    """Tech levels this build requires by order code (above the base).
+
+    A deferred build (``order_hull=False``) needs nothing: no parts are
+    bought, so no tech may be charged for it.
+    """
+    required: dict[int, int] = {}
+    if not build.order_hull or base is None:
+        return required
+    for code, part_id, specs, native in (
+        (0x29, build.engine, ENGINES, base.Etech),
+        (0x2A, build.hull, HULLS, base.Htech),
+        (0x2B, build.beam, BEAMS, base.Wtech),
+        (0x36, build.torp, TORPS, base.Ttech),
+    ):
+        spec = specs.get(part_id) if part_id else None
+        if spec is not None and spec.tech > native:
+            required[code] = spec.tech
+    return required
+
+
+def _build_needs_tech(build, base, code: int) -> bool:
+    """True when *build* actually uses the level bought by *code*."""
+    if not build.order_hull:
+        return False
+    if code == 0x29:
+        spec = ENGINES.get(build.engine)
+        return spec is not None and spec.tech > base.Etech
+    if code == 0x2A:
+        spec = HULLS.get(build.hull)
+        return spec is not None and spec.tech > base.Htech
+    if code == 0x2B:
+        spec = BEAMS.get(build.beam)
+        return spec is not None and spec.tech > base.Wtech
+    if code == 0x36:
+        spec = TORPS.get(build.torp)
+        return spec is not None and spec.tech > base.Ttech
+    return False
+
+
 def plan_military(
     world: World,
     economy: EconomyPlan | None = None,
@@ -15303,45 +15479,123 @@ def plan_military(
     if settings.build_all_bases and build_limit > 0:
         build_limit = max(build_limit, len(world.owned_bases))
 
-    # Buy tech, then parts, then the build order -- all in one turn.  The
-    # PHost base documentation describes exactly this sequence, and sandbox
-    # probes (seed 201, race 1 base 17) confirm both halves: a hull at the
-    # *old* tech level and a hull needing the *upgraded* Htech both build
-    # cleanly in the same turn as the upgrade, with no Red Alert, when the
-    # tech order precedes the parts/build orders and both costs are paid
-    # (FIX-108 probe D1/D2).  The old code assumed the opposite and
-    # cancelled the economy's upgrade whenever a build was chosen; since
-    # the cheapest-fallback build fires nearly every turn, tech stayed at
-    # 1 until turn ~40 (arena seeds 201-203, races 7/9).  Instead the
-    # build is now planned against the *effective* tech (current level
-    # plus this turn's upgrade).  Credits stay consistent because the
-    # economy plan already deducted the tech cost from the planet cargo
-    # the build is priced against.
+    # P4: no speculative tech.  Economy leaves ``BasePlan.tech`` empty;
+    # upgrades are added here only when the same turn actually orders a
+    # build that needs them.  Discover the hull/role each base wants with
+    # all tech available, charge the *full* set of required levels once per
+    # (base, code), then re-plan against the after-tech budget.  The final
+    # pass trims any level the ordered build does not actually use and
+    # refunds it, so a build that cannot be paid leaves no tech order at
+    # all (PHost buys tech before parts, so no credits materialize).
     tech_upgrades: dict[int, dict[int, int]] = {}
     if economy is not None:
         for base_plan in economy.bases:
             if base_plan.tech:
                 tech_upgrades[base_plan.base_id] = dict(base_plan.tech)
 
-    builds = (
-        plan_builds(
-            world,
-            economy,
-            composition,
-            max_builds=build_limit,
-            freighter_need=expansion.freighter,
-            tech_upgrades=tech_upgrades,
-            alchemy=alchemy,
-            expansion_short=(
-                len(expansion.routes) < len(expansion.targets)
-            ),
-            first_wave_need=first_wave_need(world),
-            profile=profile,
-            preferred_warship=settings.preferred_warship,
+    def make_builds():
+        return (
+            plan_builds(
+                world,
+                economy,
+                composition,
+                max_builds=build_limit,
+                freighter_need=expansion.freighter,
+                tech_upgrades=tech_upgrades,
+                alchemy=alchemy,
+                expansion_short=(
+                    len(expansion.routes) < len(expansion.targets)
+                ),
+                first_wave_need=first_wave_need(world),
+                profile=profile,
+                preferred_warship=settings.preferred_warship,
+            )
+            if settings.build_ships
+            else []
         )
-        if settings.build_ships
-        else []
-    )
+
+    builds = make_builds()
+    atomic: dict[tuple[int, int], int] = {}
+    if economy is not None and settings.build_ships and build_limit > 0:
+        planet_by_base = {
+            base.baseID: planet
+            for planet in world.owned_planets
+            if (base := world.base_at(planet.id)) is not None
+        }
+
+        # Pass 1: what would each base build if every tech were legal?
+        # This fixes the hull/engine/beam role without a tech gate; the
+        # affordability check below prices the *whole* turn (tech + build).
+        real_upgrades = tech_upgrades
+        tech_upgrades = {
+            base_id: {
+                0x29: _ATOMIC_FULL_TECH,
+                0x2A: _ATOMIC_FULL_TECH,
+                0x2B: _ATOMIC_FULL_TECH,
+                0x36: _ATOMIC_FULL_TECH,
+            }
+            for base_id in planet_by_base
+        }
+        candidates = make_builds()
+        tech_upgrades = real_upgrades
+
+        wanted: dict[tuple[int, int], int] = {}
+        for build in candidates:
+            base = world.base_at(build.base_id)
+            for code, target in _build_tech_targets(build, base).items():
+                key = (build.base_id, code)
+                if target > wanted.get(key, 0):
+                    wanted[key] = target
+
+        # Charge each (base, code) once with the aggregated max target.
+        for (base_id, code), target in sorted(wanted.items()):
+            planet = planet_by_base.get(base_id)
+            if planet is None:
+                continue
+            if _apply_atomic_tech(world, economy, planet, code, target) is None:
+                continue
+            tech_upgrades.setdefault(base_id, {})[code] = target
+            atomic[(base_id, code)] = target
+
+        # Pass 2 + trim: re-plan with the effective tech, then keep only
+        # the levels an actually ordered build uses.  Lowering a level can
+        # make a part illegal and force a cheaper build, so converge.
+        if atomic:
+            for _ in range(4):
+                builds = make_builds()
+                final: dict[tuple[int, int], int] = {}
+                for build in builds:
+                    base = world.base_at(build.base_id)
+                    for code, target in _build_tech_targets(build, base).items():
+                        key = (build.base_id, code)
+                        if target > final.get(key, 0):
+                            final[key] = target
+                changed = False
+                for key, target in list(atomic.items()):
+                    need = final.get(key, 0)
+                    if need >= target:
+                        continue
+                    base_id, code = key
+                    planet = planet_by_base.get(base_id)
+                    if planet is None:
+                        continue
+                    if _apply_atomic_tech(
+                        world, economy, planet, code, need
+                    ) is None:
+                        continue
+                    if need <= int(
+                        getattr(world.base_at(planet.id), _ATOMIC_TECH_ATTR[code], 1)
+                        or 1
+                    ):
+                        tech_upgrades.get(base_id, {}).pop(code, None)
+                        if not tech_upgrades.get(base_id):
+                            tech_upgrades.pop(base_id, None)
+                    else:
+                        tech_upgrades[base_id][code] = need
+                    atomic[key] = need
+                    changed = True
+                if not changed:
+                    break
 
     # Expansion cargo runs are planned last: the planet cargo values they
     # pair with the ship loads must reflect the final economy plan (upgrade

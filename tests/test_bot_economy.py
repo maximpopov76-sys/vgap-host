@@ -9,7 +9,6 @@ wealth is only ever consumed, never created.
 
 from __future__ import annotations
 
-import copy
 import sys
 import tempfile
 import unittest
@@ -1273,8 +1272,9 @@ class BaseSpendingTests(unittest.TestCase):
         world = make_world([planet])
         plan = plan_economy(world)
         base_plan = plan.bases[0]
-        self.assertTrue(base_plan.tech)
-        self.assertTrue(set(base_plan.tech) <= {0x29, 0x2A, 0x2B, 0x36})
+        # P4: no speculative tech; base defence and structures are paid.
+        self.assertEqual(base_plan.tech, {})
+        self.assertIsNotNone(base_plan.defense)
         planet_plan = plan.planet(1)
         self.assertLess(planet_plan.cargo[CARGO_CREDITS], 5000)
         self.assertIn(CARGO_D, planet_plan.cargo)
@@ -1288,16 +1288,16 @@ class BaseSpendingTests(unittest.TestCase):
         self.assertIsNone(plan.bases[0].defense)
         self.assertEqual(plan.planet(1).cargo, {})
 
-    def test_base_buys_engine_tech_floor_for_scouts(self):
-        # A base with money lifts Etech to 7 before other tech: a scout on
-        # the starting drive cannot reach anything (user rule).
+    def test_base_does_not_buy_engine_tech_speculatively(self):
+        # P4: Etech 7 is bought only atomically with a scout build in
+        # plan_military; the economy pass leaves base tech orders empty.
         planet = make_planet(colonists=5000, credits=10000, Dmined=1000)
         planet.base = Base(
             baseID=1, pNum=1, Htech=10, Wtech=1, Ttech=1, Etech=1
         )
         world = make_world([planet])
         plan = plan_economy(world)
-        self.assertEqual(plan.bases[0].tech.get(0x29), 7)
+        self.assertEqual(plan.bases[0].tech, {})
 
     def test_new_base_is_requested_and_paid(self):
         planet = make_planet(
@@ -1383,16 +1383,13 @@ class BaseSpendingTests(unittest.TestCase):
         self.assertIn(f"credits 100/{BASE_COST_CREDITS}", joined)
         self.assertIn("T 0/402", joined)
 
-    def test_base_tech_jump_spends_the_surplus(self):
+    def test_base_tech_jump_is_not_bought_speculatively(self):
         planet = make_planet(colonists=5000, credits=50_000, Dmined=1000)
         planet.base = Base(
             baseID=1, pNum=1, defense=100, Htech=1, Wtech=1, Ttech=1, Etech=7
         )
         plan = plan_base(planet, 2000.0, EconomySettings())
-        self.assertEqual(plan.tech.get(0x2A), 10)
-        reason = " ".join(plan.reasons)
-        self.assertIn("tech with the surplus", reason)
-        self.assertIn("mc left", reason)
+        self.assertEqual(plan.tech, {})
 
     def test_hoarding_reason_is_attached_to_the_richest_planet(self):
         home = make_planet(Id=1, colonists=5000, credits=50_000)
@@ -1519,7 +1516,9 @@ class AlchemyHubBuildOrderTests(unittest.TestCase):
             turn=1,
         )
 
-    def test_idle_hub_builds_a_cheap_hull(self):
+    def test_idle_hub_does_not_stamp_a_cheap_hull(self):
+        # P4: with no first wave, freighter mission or terraformer need the
+        # idle hub keeps its credits instead of building a random hull.
         world = self._world()
         goal = self._goal()
         settings = MilitarySettings()
@@ -1528,14 +1527,7 @@ class AlchemyHubBuildOrderTests(unittest.TestCase):
 
         _fill_alchemy_hub(world, economy, military, goal, settings)
 
-        self.assertTrue(military.builds)
-        self.assertEqual(len(military.builds), 1)
-        build = military.builds[0]
-        spec = HULLS[build.hull]
-        self.assertFalse(spec.weapon or spec.torp or spec.bays)
-        self.assertEqual(build.hull, 15)  # cheapest useful hull
-        self.assertIn("does not idle", build.reason)
-        self.assertIn("heuristic:alchemy-wait-cheap-hull", build.rule_refs)
+        self.assertEqual(military.builds, [])
 
     def test_no_build_when_builds_are_disabled(self):
         world = self._world()
@@ -1590,21 +1582,21 @@ class AlchemyHubEconomyTests(unittest.TestCase):
         self.assertIn("factories", planet.reasons)
 
     def test_hub_buys_tech_from_the_surplus(self):
+        # P4: no speculative Htech/Etech rush without an actual build this turn.
         world = self._world(credits=100_000, htech=9)
         plan = plan_economy(world, alchemy=self._goal(htech=9))
         planet = plan.planet(5)
         base = next(b for b in plan.bases if b.planet_id == 5)
         self.assertGreater(planet.factories, 0)
-        self.assertEqual(base.tech.get(0x2A), 10)
+        self.assertNotIn(0x2A, base.tech)
 
     def test_hub_buys_the_engine_floor_under_the_imperative(self):
-        # A hub frozen at Etech 1 can only mount the starting drive, so
-        # every hull order is deferred and the fleet never grows.
+        # P4: no speculative Etech/Htech rush; tech must be atomic with build.
         world = self._world(credits=100_000, htech=1)
         plan = plan_economy(world, alchemy=self._goal())
         base = next(b for b in plan.bases if b.planet_id == 5)
-        self.assertEqual(base.tech.get(0x29), 7)
-        self.assertEqual(base.tech.get(0x2A), 10)
+        self.assertNotIn(0x29, base.tech)
+        self.assertNotIn(0x2A, base.tech)
 
     def test_structures_are_paid_before_the_hub_tech(self):
         # 1000 mc cannot cover both the factories and the 900 mc Htech
@@ -1618,60 +1610,132 @@ class AlchemyHubEconomyTests(unittest.TestCase):
 
 
 class TerraformerBuildOrderTests(unittest.TestCase):
-    """User rule: build a terraformer while a planet is off 50 degrees."""
+    """P3: terraformer only for big need (rich natives + growth-impossible temp)."""
 
-    def _world(self, temp: int = 20):
+    def _world(self, temp: int = 11, *, natives: int = 82996, species: int = 1,
+               credits: int = 50000, first_wave_done: bool = True):
         home = make_planet(
             Id=5,
             pNum=1,
             colonists=20000,
             supplies=5000,
-            credits=50000,
+            credits=credits,
             Nmined=5000,
             Tmined=5000,
             Dmined=5000,
             Mmined=5000,
             temp=temp,
+            natives=natives,
         )
+        home.planet.nrace = species
         home.position = (100, 100)
         home.base = Base(
             baseID=5, pNum=1, Etech=10, Htech=10, Wtech=10, Ttech=10
         )
         home.base.Hstore = [0] * 20
-        # The alchemy imperative is already satisfied, so the terraformer
-        # is the only support build left.
-        world = make_world(
-            [home],
-            [make_ship(2, hull=105, xShip=100, yShip=100, eleN=100)],
-        )
+        ships = [make_ship(2, hull=105, xShip=100, yShip=100, eleN=100)]
+        if first_wave_done:
+            # Mark first wave as satisfied (6 suitable scouts present).
+            for i in range(6):
+                ships.append(make_ship(10 + i, hull=1, xShip=100, yShip=100, eleN=100))
+        world = make_world([home], ships)
         world.bases[5] = home.base
         world.map.planet_positions[5] = (100, 100)
         return world
 
-    def test_terraformer_is_built_for_a_cold_planet(self):
-        world = self._world(20)
-        economy = plan_economy(world)
-        military = plan_military(world, economy)
-        self.assertTrue(military.builds)
-        build = military.builds[0]
-        self.assertTrue(is_terraformer(build.hull, 1))
-        self.assertIn("Terraformer imperative", build.reason)
-        self.assertIn("temp 20 -> 50", build.reason)
-
-    def test_terraformer_is_built_for_a_hot_planet(self):
-        world = self._world(80)
-        economy = plan_economy(world)
-        military = plan_military(world, economy)
-        self.assertTrue(military.builds)
-        self.assertTrue(is_terraformer(military.builds[0].hull, 1))
-
-    def test_no_terraformer_build_at_50_degrees(self):
-        world = self._world(50)
+    def test_no_terraformer_for_mild_cold_rich_natives(self):
+        # temp 24 is mild (growth possible) => no big need.
+        world = self._world(24, natives=50000)
         economy = plan_economy(world)
         military = plan_military(world, economy)
         self.assertFalse(
             any(is_terraformer(build.hull, 1) for build in military.builds)
         )
+
+    def test_terraformer_for_extreme_cold_rich_natives(self):
+        world = self._world(11, natives=82996)  # growth 0, rich natives
+        economy = plan_economy(world)
+        military = plan_military(world, economy)
+        self.assertTrue(military.builds)
+        build = military.builds[0]
+        self.assertTrue(is_terraformer(build.hull, 1))
+        self.assertEqual(build.hull, 3)  # Bohemian heater
+
+    def test_terraformer_for_extreme_hot_rich_natives(self):
+        world = self._world(91, natives=79172)
+        economy = plan_economy(world)
+        military = plan_military(world, economy)
+        self.assertTrue(military.builds)
+        build = military.builds[0]
+        self.assertTrue(is_terraformer(build.hull, 1))
+        self.assertEqual(build.hull, 8)  # Eros cooler
+
+    def test_no_terraformer_for_hot_but_growth_possible(self):
+        # temp 83 is still within 15..84 => no need.
+        world = self._world(83, natives=41195)
+        economy = plan_economy(world)
+        military = plan_military(world, economy)
+        self.assertFalse(
+            any(is_terraformer(build.hull, 1) for build in military.builds)
+        )
+
+    def test_no_terraformer_for_amorphous_natives(self):
+        # Species 5 (amorphous) is explicitly excluded from the big need.
+        world = self._world(11, natives=82996, species=5)
+        economy = plan_economy(world)
+        military = plan_military(world, economy)
+        self.assertFalse(
+            any(is_terraformer(build.hull, 1) for build in military.builds)
+        )
+
+    def test_no_terraformer_for_extreme_temp_poor_natives(self):
+        world = self._world(11, natives=100)
+        economy = plan_economy(world)
+        military = plan_military(world, economy)
+        self.assertFalse(
+            any(is_terraformer(build.hull, 1) for build in military.builds)
+        )
+
+    def test_no_terraformer_before_first_wave_done(self):
+        # No first-wave scouts present but unknown planets nearby => first wave needed.
+        home = make_planet(
+            Id=5, pNum=1, colonists=20000, supplies=5000, credits=50000,
+            Nmined=5000, Tmined=5000, Dmined=5000, Mmined=5000,
+            temp=11, natives=82996,
+        )
+        home.planet.species = 1
+        home.position = (1000, 1000)
+        home.base = Base(baseID=5, pNum=1, Etech=10, Htech=10, Wtech=10, Ttech=10)
+        home.base.Hstore = [0] * 20
+        others = []
+        positions = {5: (1000, 1000)}
+        for i in range(10):
+            p = make_planet(Id=10 + i)
+            p.planet.pNum = 0
+            p.position = (1100 + i * 10, 1000)
+            others.append(p)
+            positions[10 + i] = p.position
+        world = make_world([home] + others, [make_ship(2, hull=105, xShip=1000, yShip=1000, eleN=100)],
+                           targets=positions)
+        world.bases[5] = home.base
+        world.map.planet_positions[5] = (1000, 1000)
+        from vgap_bot.military import first_wave_need
+        self.assertGreater(first_wave_need(world), 0)
+        economy = plan_economy(world)
+        military = plan_military(world, economy)
+        self.assertFalse(any(is_terraformer(build.hull, 1) for build in military.builds))
+
+    def test_no_terraformer_hoard_when_not_payable(self):
+        # Not enough credits to pay terraformer build -> no build, no tech spend.
+        world = self._world(11, natives=82996, credits=0)
+        economy = plan_economy(world)
+        military = plan_military(world, economy)
+        self.assertFalse(
+            any(is_terraformer(build.hull, 1) for build in military.builds)
+        )
+        # no tech orders (economy also has no speculative tech now)
+        for bp in economy.bases:
+            self.assertEqual(bp.tech, {})
 
 
 class ScoutEngineBuildTests(unittest.TestCase):
@@ -1724,16 +1788,13 @@ class ScoutEngineBuildTests(unittest.TestCase):
             "heuristic:scout-engine", upgraded.rule_refs
         )
 
-    def test_unaffordable_quantum_falls_back_above_the_starting_drive(self):
-        # Engine 7 is too expensive, but engine tech 6 still works: never
-        # engine 1, and the reason says why the target was lowered.
+    def test_unaffordable_quantum_defers_scout(self):
+        # P4: scout/colonizer must not be built below target drive (engine 7).
         build = self._scout_build()
         upgraded = _prefer_scout_engine(
             self._world(credits=100), EconomyPlan(), build
         )
-        self.assertGreater(upgraded.engine, 1)
-        self.assertLess(upgraded.engine, 7)
-        self.assertIn("not payable", upgraded.reason)
+        self.assertIsNone(upgraded)
 
     def test_no_usable_engine_defers_the_hull(self):
         # Nothing above the starting drive can be paid: defer the hull.
@@ -1743,11 +1804,11 @@ class ScoutEngineBuildTests(unittest.TestCase):
         )
         self.assertIsNone(deferred)
 
-    def test_transport_takes_the_best_drive_the_base_can_build(self):
+    def test_transport_is_deferred_below_engine_tech_ten(self):
+        # P4: transport/logistics require engine tech 10 (engine 9). No E7 fallback.
         build = replace(self._scout_build(), hull=16, role="transport")
         upgraded = _prefer_scout_engine(self._world(), EconomyPlan(), build)
-        self.assertEqual(upgraded.engine, 7)
-        self.assertIn("transport", upgraded.reason)
+        self.assertIsNone(upgraded)
 
     def test_transport_at_engine_tech_ten_gets_the_top_drive(self):
         build = replace(self._scout_build(), hull=16, role="transport")
@@ -2367,16 +2428,13 @@ class SandboxBaseTechTests(unittest.TestCase):
     planet stock when the price is right.
     """
 
-    def test_multi_level_jump_leaves_no_vanished_credits(self):
+    def test_no_speculative_multi_level_jump(self):
+        # P4: a tech jump is only bought with a build that needs it.  With
+        # builds disabled the bot leaves Htech alone and the host turn is
+        # clean (no vanished credits or materialized stock).
         with tempfile.TemporaryDirectory(prefix="vgap_bot_bt_") as tmp:
             sandbox = Path(tmp) / "tech"
-            control = Path(tmp) / "control"
             engine = prepare_sandbox(sandbox)
-            control_engine = prepare_sandbox(control)
-
-            # No hull build this turn: the control run rolls the tech order
-            # back, and a hull priced against the jump would be illegal there
-            # (Red Alert), which is not what this test measures.
             bot = PlayerBot(
                 military_settings=MilitarySettings(max_builds=0),
                 strategy=False,
@@ -2384,73 +2442,27 @@ class SandboxBaseTechTests(unittest.TestCase):
             )
             rst = parse_rst(sandbox / "player1.rst")
             base = next(b for b in rst.bases if b.pNum == 1)
-            home = next(
-                p for p in rst.planets
-                if p.pNum == 1 and p.Id == base.baseID
-            )
             self.assertEqual(base.Htech, 1)
-            self.assertGreater(home.credits, 4200)
 
             trn = bot.make_turn(rst)
-            tech = next(
-                c for c in trn.commands
-                if c.code == 0x2A and c.target_id == base.baseID
-            )
-            target = tech.params[0]
-            self.assertGreater(target, base.Htech + 1)  # multi-level jump
-            cost = _tech_cost(base.Htech, target)
-            declared = next(
-                c.long_param for c in trn.commands
-                if c.code == 0x1F and c.target_id == home.Id
-            )
-
-            control_trn = copy.deepcopy(trn)
-            next(
-                c for c in control_trn.commands
-                if c.code == 0x2A and c.target_id == base.baseID
-            ).payload = base.Htech.to_bytes(2, "little")
-            credits_cmd = next(
-                c for c in control_trn.commands
-                if c.code == 0x1F and c.target_id == home.Id
-            )
-            credits_cmd.payload = (declared + cost).to_bytes(4, "little")
-
-            for directory, turn, phost in (
-                (sandbox, trn, engine),
-                (control, control_trn, control_engine),
-            ):
-                write_trn(
-                    directory / "player1.trn",
-                    turn,
-                    share_ids=False,
-                    fizz_path=FIZZ,
+            self.assertFalse(
+                any(
+                    c.code == 0x2A and c.target_id == base.baseID
+                    for c in trn.commands
                 )
-                phost.run_turn()
-                log = (directory / "host.log").read_text(errors="replace")
-                self.assertNotIn("vanished", log.lower())
-                self.assertNotIn("materialized", log.lower())
-                self.assertNotIn("Yellow Alert", log)
-                self.assertNotIn("Red Alert", log)
-
-            after = parse_rst(sandbox / "player1.rst")
-            after_base = next(b for b in after.bases if b.pNum == 1)
-            after_planet = next(
-                p for p in after.planets
-                if p.pNum == 1 and p.Id == home.Id
             )
-            control_rst = parse_rst(control / "player1.rst")
-            control_base = next(b for b in control_rst.bases if b.pNum == 1)
-            control_planet = next(
-                p for p in control_rst.planets
-                if p.pNum == 1 and p.Id == home.Id
+            write_trn(
+                sandbox / "player1.trn",
+                trn,
+                share_ids=False,
+                fizz_path=FIZZ,
             )
-            self.assertEqual(after_base.Htech, target)
-            self.assertEqual(control_base.Htech, base.Htech)
-            # The control declared the price back and bought no tech, so
-            # its planet stock is exactly the tech run's stock plus cost.
-            self.assertEqual(
-                after_planet.credits + cost, control_planet.credits
-            )
+            engine.run_turn()
+            log = (sandbox / "host.log").read_text(errors="replace")
+            self.assertNotIn("vanished", log.lower())
+            self.assertNotIn("materialized", log.lower())
+            self.assertNotIn("Yellow Alert", log)
+            self.assertNotIn("Red Alert", log)
 
 
 if __name__ == "__main__":

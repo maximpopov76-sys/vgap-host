@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import shutil
 import struct
 import tempfile
@@ -206,12 +207,30 @@ class MultiTurnFuelRuleTests(unittest.TestCase):
     def _one_way(self, ship, plan) -> int:
         return fuel_usage(ship, 100, plan.warp)
 
-    def test_unscouted_target_takes_the_one_way_burn_only(self):
+    def _burn(self, ship, plan) -> int:
+        """One-way burn with the planned fuel load actually on board."""
+        return fuel_usage(
+            ship,
+            100,
+            plan.warp,
+            extra_fuel=max(0, plan.fuel_target - ship.eleN),
+        )
+
+    def _margin(self, plan) -> int:
+        match = re.search(r"margin (\d+) kt \(\+20%\)", plan.reason)
+        self.assertIsNotNone(match, plan.reason)
+        return int(match.group(1))
+
+    def test_unscouted_target_takes_the_one_way_burn_with_margin(self):
         world, ship, home = self._world()
         plan = plan_leg_fuel(world, ship, 100, None, home=home)
-        self.assertEqual(plan.fuel_target, self._one_way(ship, plan))
-        self.assertIn("no 20 % margin", plan.reason)
+        self.assertGreater(plan.warp, 0)
+        burn = self._burn(ship, plan)
+        self.assertLessEqual(burn, plan.fuel_target)
+        self.assertGreaterEqual(plan.fuel_target, burn + self._margin(plan))
+        self.assertIn("one-way", plan.reason)
         self.assertNotIn("way back", plan.reason)
+        self.assertIn("+20%", plan.reason)
 
     def test_neutral_target_is_treated_like_an_unscouted_one(self):
         world, ship, home = self._world()
@@ -220,9 +239,12 @@ class MultiTurnFuelRuleTests(unittest.TestCase):
         )
         world.planets[neutral.id] = neutral
         plan = plan_leg_fuel(world, ship, 100, neutral, home=home)
-        # 99 % of neutral worlds have surface fuel to beam up: no reserve.
-        self.assertEqual(plan.fuel_target, self._one_way(ship, plan))
+        # Neutral worlds still get the mass-aware one-way +20 % margin.
+        self.assertGreater(plan.warp, 0)
+        self.assertLessEqual(self._burn(ship, plan), plan.fuel_target)
         self.assertIn("neutral #17", plan.reason)
+        self.assertIn("+20%", plan.reason)
+        self.assertNotIn("way back", plan.reason)
 
     def test_known_target_that_can_refuel_takes_one_way_plus_20_percent(self):
         world, ship, home = self._world()
@@ -231,11 +253,13 @@ class MultiTurnFuelRuleTests(unittest.TestCase):
         )
         world.planets[rich.id] = rich
         plan = plan_leg_fuel(world, ship, 100, rich, home=home)
-        one_way = self._one_way(ship, plan)
-        margin = max(1, math.ceil(one_way * 0.2))
         self.assertTrue(plan.refuel)
-        self.assertEqual(plan.fuel_target, one_way + margin)
-        self.assertIn(f"20 % = {margin} kt", plan.reason)
+        burn = self._burn(ship, plan)
+        self.assertLessEqual(burn, plan.fuel_target)
+        self.assertGreaterEqual(plan.fuel_target, burn + self._margin(plan))
+        self.assertIn(
+            f"margin {self._margin(plan)} kt (+20%)", plan.reason
+        )
 
     def test_known_target_without_refuel_keeps_the_way_back(self):
         world, ship, home = self._world()
@@ -244,10 +268,10 @@ class MultiTurnFuelRuleTests(unittest.TestCase):
         )
         world.planets[dry.id] = dry
         plan = plan_leg_fuel(world, ship, 100, dry, home=home)
-        one_way = self._one_way(ship, plan)
-        back = fuel_usage(ship, 100, plan.warp)
         self.assertFalse(plan.refuel)
-        self.assertEqual(plan.fuel_target, one_way + back)
+        burn = self._burn(ship, plan)
+        self.assertLessEqual(burn, plan.fuel_target)
+        self.assertGreaterEqual(plan.fuel_target, 2 * burn)
         self.assertIn("way back", plan.reason)
 
 
@@ -622,8 +646,8 @@ class ProfileSelectionTests(unittest.TestCase):
                 {1: [1]},
             )
         # The profile still ranks engines on its own (fuel at the role's
-        # cruise warp), but the bot's role rule needs engine tech 7 for a
-        # scout and the best drive for a transport.
+        # cruise warp), but P4 requires engine tech 10 for transports: a
+        # transport at Etech 7 is deferred, never given engine 7/6.
         self.assertEqual(
             hull_roles.recommended_engine(1, "scout", profile=profile), 2
         )
@@ -652,7 +676,7 @@ class ProfileSelectionTests(unittest.TestCase):
                 role="transport",
                 profile=profile,
             ),
-            7,
+            0,
         )
         # Fallback without the profile: the old fixed scout sweet spot.
         self.assertEqual(

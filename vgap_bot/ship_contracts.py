@@ -889,6 +889,39 @@ def _alchemy_allows(contract: ShipContract, view: _TaskView, role: str) -> bool:
     return True
 
 
+def _is_evac_flight(view: _TaskView, world) -> bool:
+    """A temporary officer evacuation, legal for every contract role.
+
+    The reason must name the evacuation, the hold must not be abused as a
+    cargo/tanker/tow run and the destination must be an own planet when it can
+    be resolved.  Whether the threat really exists is the convergence audit's
+    job (``C_EMERGENCY_EVIDENCE``): a rogue evac without a threat stays an
+    orphan there, not here.
+    """
+    reason = view.reason
+    if "evac" not in reason and "evacuat" not in reason:
+        return False
+    if view.has_cargo or view.tow:
+        return False
+    if view.fuel_give is not None or view.fuel_target is not None:
+        return False
+    if view.target_id <= 0:
+        return False
+    if world is not None:
+        try:
+            planet = world.planet(view.target_id)
+        except Exception:  # noqa: BLE001 - a test double may lack planet()
+            planet = None
+        if planet is not None:
+            player = _as_int(getattr(world, "player", 0), 0)
+            owner = _as_int(
+                getattr(planet, "owner", getattr(planet, "pNum", 0)), 0
+            )
+            if owner != player:
+                return False
+    return True
+
+
 def contract_allows_task(
     contract: ShipContract | None, task, assignments=None, world=None
 ) -> bool:
@@ -910,6 +943,11 @@ def contract_allows_task(
         return False
     try:
         view = _task_view(task)
+        if _is_evac_flight(view, world):
+            # The officer directive suspends the contract for one flight, it
+            # does not change it: the ship keeps its role and returns to it
+            # as soon as the threat is gone.
+            return True
         if contract.role == ROLE_OTHER:
             # No role-specific ban; global upper rules are enforced elsewhere.
             return True

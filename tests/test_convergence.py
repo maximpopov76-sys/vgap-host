@@ -39,7 +39,7 @@ from vgap_bot.convergence import (
 from vgap_bot.decisions import TURN_SUMMARY_KIND
 from vgap_bot.economy import EconomyPlan, PlanetPlan, ShipPlan
 from vgap_bot.expansion import ExpansionPlan
-from vgap_bot.military import BuildCost, HullBuild, MilitaryPlan, ShipTask
+from vgap_bot.military import BuildCost, HullBuild, MilitaryPlan, ShipTask, Threat
 from vgap_bot.model import Base, Planet, RstFile, Ship, TrnCommand
 from vgap_bot.player import PlayerBot
 from vgap_bot.rst import parse_rst
@@ -665,6 +665,141 @@ class AuditBadCaseTests(unittest.TestCase):
         )
         self.assertEqual(ship_proof.verdict, "fail")
         self.assertIn(C_ROLE_CONTRACT, ship_proof.violated)
+
+
+class EmergencyEvacConvergenceTests(unittest.TestCase):
+    """X.emergency_evac and P4.fleet_defense judge a real evac directive."""
+
+    @staticmethod
+    def _world() -> World:
+        home = make_planet(1, colonists=100)
+        free = replace(make_planet(2, owner=0), position=(400, 100))
+        return make_world(
+            planets=[home, free],
+            ships=[make_ship(10, hull=15, eng=7, eleN=100, xShip=150, yShip=100)],
+        )
+
+    @staticmethod
+    def _threat() -> Threat:
+        return Threat(
+            target_id=100,
+            owner=2,
+            race=2,
+            kind="ship",
+            hull=1,
+            firepower=1,
+            position=(190, 100),
+            distance=40.0,
+            severity=2,
+        )
+
+    @staticmethod
+    def _evac(target_id: int = 1) -> ShipTask:
+        return ShipTask(
+            ship_id=10,
+            role="freighter",
+            mission=1,
+            waypoint=(100, 100),
+            target_id=target_id,
+            enemy=0,
+            speed=7,
+            reason=(
+                "evac: contact #100 (Lizard Alliance, firepower 1) 40 ly "
+                "from ship #10; retreat to own hub #1"
+            ),
+            owner="emergency",
+            rule_refs=("expert:emergency-evac", "mech:threat-evidence"),
+        )
+
+    def _plan(self, *, threats, tasks) -> SimpleNamespace:
+        world = self._world()
+        commands = []
+        decisions = []
+        for task in tasks:
+            commands.extend(
+                [
+                    TrnCommand.words(0x02, task.ship_id, task.speed),
+                    TrnCommand.words(0x03, task.ship_id, *task.waypoint),
+                    TrnCommand.words(0x04, task.ship_id, task.mission),
+                ]
+            )
+            decisions.extend(
+                [
+                    decision("ship", task.ship_id, 0x02, task.speed),
+                    decision("ship", task.ship_id, 0x03, task.waypoint[0]),
+                    decision("ship", task.ship_id, 0x04, task.mission),
+                ]
+            )
+        return SimpleNamespace(
+            world=world,
+            economy=None,
+            military=MilitaryPlan(threats=list(threats), tasks=list(tasks)),
+            expansion=ExpansionPlan(),
+            commands=commands,
+            decisions=decisions,
+        )
+
+    @staticmethod
+    def _obligations(plan) -> dict:
+        return {
+            item["id"]: item
+            for item in derive_obligations(
+                plan.world,
+                plan.economy,
+                plan.military,
+                plan.expansion,
+                "recon",
+                {},
+            )
+        }
+
+    def test_evac_fulfils_emergency_and_defense(self):
+        plan = self._plan(threats=[self._threat()], tasks=[self._evac()])
+        obligations = self._obligations(plan)
+        self.assertTrue(obligations["X.emergency_evac"]["required"])
+        self.assertTrue(obligations["X.emergency_evac"]["fulfilled"])
+        self.assertTrue(obligations["P4.fleet_defense"]["required"])
+        self.assertTrue(obligations["P4.fleet_defense"]["fulfilled"])
+        self.assertIn(
+            "evacuation response",
+            obligations["P4.fleet_defense"]["reason"],
+        )
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x04, actor_kind="ship", actor_id=10)
+        self.assertEqual(proof.verdict, "pass")
+        self.assertEqual(proof.meet_node, st.X_EMERGENCY_EVAC)
+        self.assertEqual(proof.top_path, ["G0", st.X_EMERGENCY_EVAC])
+        self.assertEqual(proof.bottom_path, [st.X_EMERGENCY_EVAC, "G0"])
+        self.assertEqual(proof.violated, [])
+
+    def test_immediate_threat_without_evac_stays_unmet(self):
+        plan = self._plan(threats=[self._threat()], tasks=[])
+        obligations = self._obligations(plan)
+        self.assertTrue(obligations["X.emergency_evac"]["required"])
+        self.assertFalse(obligations["X.emergency_evac"]["fulfilled"])
+        self.assertTrue(obligations["P4.fleet_defense"]["required"])
+        self.assertFalse(obligations["P4.fleet_defense"]["fulfilled"])
+
+    def test_rogue_evac_without_threat_is_orphan(self):
+        plan = self._plan(threats=[], tasks=[self._evac()])
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x04, actor_kind="ship", actor_id=10)
+        self.assertIn(C_EMERGENCY_EVIDENCE, proof.violated)
+        self.assertIsNone(proof.meet_node)
+        # Every order of the rogue flight (speed, waypoint, mission) is an
+        # orphan: one orphan per command, none of them ascends.
+        self.assertEqual(convergence.orphan_commands, len(plan.commands))
+
+    def test_evac_to_a_foreign_planet_does_not_fulfil(self):
+        plan = self._plan(
+            threats=[self._threat()], tasks=[self._evac(target_id=2)]
+        )
+        obligations = self._obligations(plan)
+        self.assertTrue(obligations["X.emergency_evac"]["required"])
+        self.assertFalse(obligations["X.emergency_evac"]["fulfilled"])
+        self.assertFalse(obligations["P4.fleet_defense"]["fulfilled"])
+        convergence = audit_turn(plan, contracts={})
+        self.assertGreaterEqual(convergence.unmet_obligations, 1)
 
 
 # ---------------------------------------------------------------------------

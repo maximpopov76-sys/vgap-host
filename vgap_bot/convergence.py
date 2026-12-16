@@ -896,6 +896,49 @@ def _has_threat_evidence(military: Any, world: Any = None) -> bool:
     return False
 
 
+def _has_armed_threat(military: Any) -> bool:
+    """True when at least one contact can actually shoot (firepower > 0)."""
+    return any(
+        _as_int(_get(threat, "firepower", 0)) > 0
+        for threat in _items(_get(military, "threats", None))
+    )
+
+
+def _evac_destination_ok(task: Any, world: Any) -> bool:
+    """The evacuation names an own planet as its destination."""
+    target_id = _as_int(_get(task, "target_id", 0))
+    if target_id <= 0:
+        return False
+    if world is None:
+        # A partial plan has no planet records: the positive target is all
+        # that can be checked.
+        return True
+    target = _planet_by_id(world, target_id)
+    if target is None:
+        return False
+    return _planet_owner(target) == _as_int(_get(world, "player", 0))
+
+
+def _evac_task_valid(task: Any, military: Any, world: Any) -> bool:
+    """A real evacuation directive, not any task with the word ``evac``.
+
+    Requires an evac reason, a real armed contact as evidence and an own
+    planet as destination.  Without a threat the directive is an orphan
+    (``C_EMERGENCY_EVIDENCE``), and a flight to a foreign world does not
+    satisfy the emergency obligation.
+    """
+    if not _is_evac_task(task):
+        return False
+    reason = _task_reason(task)
+    if "evac" not in reason and "evacuat" not in reason:
+        return False
+    if _task_mission(task) in (4, 8):  # kill / intercept are not a retreat
+        return False
+    if not _has_armed_threat(military):
+        return False
+    return _evac_destination_ok(task, world)
+
+
 #: Map distance at which a contact is close enough to an owned ship or
 #: planet to justify an evacuation directive.  These are the same proximity
 #: bands ``military._threat_severity`` already uses (80 for ships, 100 for
@@ -1281,54 +1324,71 @@ def derive_obligations(
     serious_threats = [threat for threat in threats if _needs_defense(threat)]
     combat_tasks = [task for task in tasks if _is_combat_task(task)]
     warship_builds = [build for build in builds if _is_warship_build(build, world)]
+    evac_tasks = [task for task in tasks if _is_evac_task(task)]
+    valid_evac = [
+        task for task in evac_tasks if _evac_task_valid(task, military, world)
+    ]
+    # An evacuation is a defense response only while the threat is immediate:
+    # saving the fleet is then the achievable answer when no warship exists.
+    evac_response = bool(valid_evac) and _immediate_threat(military)
     # Recon without a threat has no mandate for combat adventures; a combat
     # task there must ascend to an inactive P4 branch and fail.
     defense_required = bool(serious_threats) or (
         bool(combat_tasks) and phase != PHASE_RECON
     )
     defense_fulfilled = (
-        not serious_threats or bool(combat_tasks or warship_builds)
+        not serious_threats
+        or bool(combat_tasks or warship_builds)
+        or evac_response
     )
+    if serious_threats and not (combat_tasks or warship_builds) and evac_response:
+        defense_reason = (
+            f"{len(serious_threats)} serious threat(s) of {len(threats)} "
+            f"contact(s); no combat task or warship build: evacuation "
+            f"response for {len(valid_evac)} immediate threat(s)"
+        )
+    else:
+        defense_reason = (
+            f"{len(serious_threats)} serious threat(s) of "
+            f"{len(threats)} contact(s); "
+            f"{len(combat_tasks)} combat task(s), "
+            f"{len(warship_builds)} warship build(s)"
+        )
     obligations.append(
         _obligation(
             "P4.fleet_defense",
             required=defense_required,
             fulfilled=defense_fulfilled,
             deferred=not defense_required,
-            reason=(
-                f"{len(serious_threats)} serious threat(s) of "
-                f"{len(threats)} contact(s); "
-                f"{len(combat_tasks)} combat task(s), "
-                f"{len(warship_builds)} warship build(s)"
-            ),
+            reason=defense_reason,
         )
     )
 
     # -- X.emergency_evac ---------------------------------------------------
     evidence = _has_threat_evidence(military, world)
-    evac_tasks = [task for task in tasks if _is_evac_task(task)]
     # An ordinary contact is P4's business.  Evacuation is only mandatory for
-    # a contact close to an owned planet/ship or when a real evac order
-    # exists; a distant threat must not force an evacuation directive.
+    # an immediate armed contact; a distant threat must not force one.  A
+    # rogue evac task without that condition stays an orphan through ascent.
     emergency_required = (
         evidence
-        and (_immediate_threat(military) or bool(evac_tasks))
+        and _immediate_threat(military)
         and bool(planets or _owned(world, "owned_ships"))
     )
     obligations.append(
         _obligation(
             "X.emergency_evac",
             required=emergency_required,
-            fulfilled=bool(evac_tasks) or not emergency_required,
+            fulfilled=bool(valid_evac) or not emergency_required,
             deferred=not emergency_required,
             reason=(
-                f"{len(evac_tasks)} evacuation task(s) for a confirmed threat"
-                if emergency_required and evac_tasks
+                f"{len(valid_evac)} evacuation task(s) answer an immediate "
+                "threat"
+                if emergency_required and valid_evac
                 else (
-                    "immediate threat but no evacuation directive"
+                    "immediate threat but no valid evacuation directive"
                     if emergency_required
                     else (
-                        "no immediate threat or evacuation task"
+                        "no immediate threat for the current contact(s)"
                         if evidence
                         else "no threat evidence"
                     )
@@ -1394,6 +1454,9 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
     role = _task_role(task)
     mission = _task_mission(task)
     reason = _task_reason(task)
+    if _is_evac_task(task):
+        # A retreat to a safe own world is not an empty scouting cycle.
+        return False
     if _task_has_cargo(task):
         return False
     # A tanker leg is logistics, not an empty explore cycle: the fuel is the
@@ -1589,6 +1652,14 @@ def _proof(
         if bottom_id in OBLIGATION_NODES
         else bottom_id
     )
+    # The upward path is the real branch of the reached node, walked from the
+    # node back to G0 (the reverse of the top-down path).  The active phase is
+    # only a fallback for a node the tree does not know.
+    bottom_path = list(reversed(_tree_path(bottom_node))) or [
+        bottom_node,
+        phase_node,
+        "G0",
+    ]
     # The downward path is the real path of the node it reaches, not the
     # active phase with the node glued on: a meet outside the active phase
     # (e.g. E.bookkeeping during recon) still has its own branch.
@@ -1611,7 +1682,7 @@ def _proof(
         code=code,
         verdict=verdict,
         top_path=top_path,
-        bottom_path=["G0", phase_node, bottom_node],
+        bottom_path=bottom_path,
         meet_node=meet_node,
         violated=list(violated),
         reason=reason,

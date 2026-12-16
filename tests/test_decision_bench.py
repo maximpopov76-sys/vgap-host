@@ -685,6 +685,28 @@ class RealScenarioTests(unittest.TestCase):
         result = run_scenario(scenario, scenario.expectation)
         self.assertEqual(result.verdict, "PASS", "\n".join(result.mismatches))
 
+    def test_evac_scenarios_stay_pass(self):
+        for name in ("evac_evidence_without_threat", "evac_evidence_with_threat"):
+            with self.subTest(name):
+                scenario = BASIC_SCENARIOS[name]
+                result = run_scenario(scenario, scenario.expectation)
+                self.assertEqual(
+                    result.verdict, "PASS", "\n".join(result.mismatches)
+                )
+                if name == "evac_evidence_with_threat":
+                    unmet = {
+                        item["id"]
+                        for item in result.convergence.get("unmet", [])
+                    }
+                    self.assertNotIn("X.emergency_evac", unmet)
+                    self.assertNotIn("P4.fleet_defense", unmet)
+                else:
+                    reasons = " ".join(
+                        entry.get("gate_reason", "")
+                        for entry in result.actual["rejected_decisions"]
+                    )
+                    self.assertIn("C_EMERGENCY_EVIDENCE", reasons)
+
 
 # ---------------------------------------------------------------------------
 # Red team on a real plan

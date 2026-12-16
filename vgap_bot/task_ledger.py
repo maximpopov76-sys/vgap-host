@@ -115,6 +115,9 @@ LOG_ONLY_EVENTS = frozenset(
 #: disagree this table wins.
 OWNER_PRIORITY = {
     "combat": 100,
+    # Officer emergency directive (evacuation): above every ordinary planner,
+    # below an actual fight.
+    "emergency": 99,
     "intercept": 95,
     "tow": 90,
     "tanker": 88,

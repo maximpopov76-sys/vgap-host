@@ -29,9 +29,12 @@ from vgap_bot import hull_roles
 from vgap_bot.ship_contracts import (
     ContractBook,
     PHASE_RECON,
+    ROLE_ALCHEMY,
     ROLE_FIRST_WAVE_SCOUT,
+    ROLE_FREIGHTER,
     ROLE_OTHER,
     ROLE_SCOUT,
+    ROLE_TERRAFORMER,
     ShipContract,
     active_phase,
     contract_allows_task,
@@ -126,7 +129,9 @@ from vgap_bot.military import (
     credit_haul_tasks,
     diversify_fleet,
     drop_banned_scout_targets,
+    emergency_evac_tasks,
     enemy_hulls,
+    immediate_threats,
     enforce_waypoint_limit,
     escalate_fuel_waits,
     fuel_load_tasks,
@@ -513,6 +518,147 @@ class ThreatTests(unittest.TestCase):
         )
         threats = assess_threats(world)
         self.assertEqual(threats[0].target_id, 2)
+
+
+class EmergencyEvacTests(unittest.TestCase):
+    """Officer override: an immediate armed threat evacuates vulnerable ships."""
+
+    def _world(self, *, targets=True, fuel: int = 100) -> World:
+        home = replace(
+            make_planet(1), position=(100, 100), base=make_base(1)
+        )
+        outpost = replace(make_planet(2), position=(180, 100))
+        return make_world(
+            planets=[home, outpost],
+            ships=[
+                make_ship(
+                    10, hull=15, eng=7, eleN=fuel, xShip=150, yShip=100
+                )
+            ],
+            targets=(
+                [make_target(100, owner=2, hull=1, x=190, y=100)]
+                if targets
+                else []
+            ),
+        )
+
+    def _evac(self, world: World):
+        threats = assess_threats(world)
+        roles = classify_fleet(entry.ship for entry in world.owned_ships)
+        return emergency_evac_tasks(world, roles, threats, [])
+
+    def test_unarmed_freighter_evacuates_from_immediate_threat(self):
+        world = self._world()
+        tasks = self._evac(world)
+        self.assertEqual([task.ship_id for task in tasks], [10])
+        evac = tasks[0]
+        self.assertTrue(evac.reason.startswith("evac: "))
+        # Evidence: contact id, owner race, distance from the threatened ship.
+        self.assertIn("#100", evac.reason)
+        self.assertIn("Lizard Alliance", evac.reason)
+        self.assertIn("40.0 ly from ship #10", evac.reason)
+        # Destination: the safe hub, never the outpost 10 ly from the enemy.
+        self.assertEqual(evac.target_id, 1)
+        self.assertEqual(evac.waypoint, (100, 100))
+        self.assertGreater(evac.speed, 0)
+        self.assertEqual(evac.mission, MISSION_EXPLORE)
+        self.assertEqual(evac.owner, "emergency")
+        self.assertIn("expert:emergency-evac", evac.rule_refs)
+        self.assertIn("mech:threat-evidence", evac.rule_refs)
+
+    def test_no_threat_means_no_evacuation(self):
+        self.assertEqual(self._evac(self._world(targets=False)), [])
+
+    def test_unarmed_contact_is_not_an_evac_trigger(self):
+        world = self._world(targets=False)
+        world.rst.targets = [
+            make_target(100, owner=9, hull=15, x=190, y=100)
+        ]
+        threats = assess_threats(world)
+        self.assertEqual(immediate_threats(threats), [])
+        self.assertEqual(self._evac(world), [])
+
+    def test_warship_is_left_to_the_combat_branch(self):
+        home = replace(make_planet(1), position=(100, 100))
+        world = make_world(
+            planets=[home],
+            ships=[
+                make_ship(
+                    20,
+                    hull=13,
+                    wbanks=8,
+                    tube=6,
+                    eleN=260,
+                    xShip=150,
+                    yShip=100,
+                )
+            ],
+            targets=[make_target(100, owner=2, hull=1, x=190, y=100)],
+        )
+        roles = classify_fleet(entry.ship for entry in world.owned_ships)
+        self.assertTrue(roles[0].warship)
+        self.assertEqual(
+            emergency_evac_tasks(world, roles, assess_threats(world), []), []
+        )
+
+    def test_dry_ship_cannot_evac_without_fuel(self):
+        self.assertEqual(self._evac(self._world(fuel=0)), [])
+
+    def test_evac_flight_is_compatible_with_every_contract_role(self):
+        world = self._world()
+        evac = self._evac(world)[0]
+        contracts = (
+            (ROLE_FREIGHTER, ("freighter", "logistics", "transport"), ()),
+            (ROLE_FIRST_WAVE_SCOUT, ("scout",), (MISSION_EXPLORE,)),
+            (ROLE_SCOUT, ("scout",), (MISSION_EXPLORE,)),
+            (ROLE_TERRAFORMER, ("support",), (MISSION_EXPLORE,)),
+            (ROLE_ALCHEMY, ("alchemy", "support"), (MISSION_GATHER_FUEL,)),
+        )
+        for role, allowed_roles, allowed_missions in contracts:
+            with self.subTest(role=role):
+                contract = ShipContract(
+                    ship_id=10,
+                    role=role,
+                    phase="logistics",
+                    owner="test",
+                    created_turn=1,
+                    allowed_task_roles=allowed_roles,
+                    allowed_missions=allowed_missions,
+                )
+                self.assertTrue(
+                    contract_allows_task(contract, evac, {}, world)
+                )
+
+    def test_contract_still_rejects_a_rogue_non_evac_task(self):
+        world = self._world()
+        contract = ShipContract(
+            ship_id=10,
+            role=ROLE_FIRST_WAVE_SCOUT,
+            phase="recon",
+            owner="recon",
+            created_turn=1,
+            allowed_task_roles=("scout",),
+            allowed_missions=(MISSION_EXPLORE,),
+        )
+        rogue = ShipTask(
+            ship_id=10,
+            role="transport",
+            mission=MISSION_SENSOR_SWEEP,
+            waypoint=None,
+            target_id=101,
+            enemy=0,
+            speed=7,
+            reason="rogue: haul cargo instead of scouting",
+        )
+        self.assertFalse(contract_allows_task(contract, rogue, {}, world))
+
+    def test_plan_military_keeps_the_evac_over_the_normal_task(self):
+        world = self._world()
+        plan = plan_military(world)
+        own = [task for task in plan.tasks if task.ship_id == 10]
+        self.assertEqual(len(own), 1, own)
+        self.assertTrue(own[0].reason.startswith("evac: "))
+        self.assertGreater(own[0].speed, 0)
 
 
 # ---------------------------------------------------------------------------

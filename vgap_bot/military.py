@@ -97,7 +97,7 @@ from .hullfunc import (
     load_hullfunc,
 )
 from .model import Ship, TrnCommand
-from .world import World, WorldPlanet
+from .world import World, WorldPlanet, WorldShip
 
 # ---------------------------------------------------------------------------
 # Standard TRN missions (same numbers as VPC/PHost)
@@ -176,6 +176,12 @@ def task_rank(task) -> int:
     mission); everything that is not combat or refuel is hold/idle.
     """
     mission = getattr(task, "mission", 0)
+    # An emergency officer directive (evacuation) outranks every ordinary
+    # job: the economy must not take the hull back while the threat stands.
+    owner = str(getattr(task, "owner", "") or "")
+    reason = str(getattr(task, "reason", "") or "").lower()
+    if owner == "emergency" or reason.startswith("evac:"):
+        return TASK_RANK_COMBAT
     if mission in (MISSION_KILL, MISSION_INTERCEPT):
         return TASK_RANK_COMBAT
     if mission in (MISSION_GATHER_FUEL, MISSION_TOW):
@@ -1244,6 +1250,38 @@ def assess_threats(world: World) -> list[Threat]:
 def nearest_threat(world: World) -> Threat | None:
     threats = assess_threats(world)
     return threats[0] if threats else None
+
+
+#: Proximity bands of an immediate threat, in light years.  They mirror
+#: :data:`vgap_bot.convergence.IMMEDIATE_SHIP_THREAT_DISTANCE` and
+#: :data:`vgap_bot.convergence.IMMEDIATE_PLANET_THREAT_DISTANCE`: the planner
+#: and the independent audit must use the same numbers or a planned
+#: evacuation could not ascend to ``X.emergency_evac``.
+IMMEDIATE_SHIP_THREAT_DISTANCE = 80
+IMMEDIATE_PLANET_THREAT_DISTANCE = 100
+
+
+def immediate_threats(threats) -> list[Threat]:
+    """Contacts close enough to an owned ship/planet to warrant evacuation.
+
+    Same criteria as the convergence audit (``_immediate_threat``): a known
+    position and distance, an armed contact for a ship (a planet contact may
+    be unarmed -- its defences are the threat), and the 80/100 ly bands.
+    """
+    result: list[Threat] = []
+    for threat in threats:
+        if threat.position is None or threat.distance is None:
+            continue
+        if threat.kind != "planet" and threat.firepower <= 0:
+            continue
+        limit = (
+            IMMEDIATE_PLANET_THREAT_DISTANCE
+            if threat.kind == "planet"
+            else IMMEDIATE_SHIP_THREAT_DISTANCE
+        )
+        if float(threat.distance) <= limit:
+            result.append(threat)
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -15597,6 +15635,373 @@ def _merge_contract_violations(
     return merged
 
 
+#: Task role of an evacuation flight per contract role.  The contract itself
+#: is never rewritten: the evacuation is a temporary officer directive, so the
+#: role only describes the flight and the ship keeps its contract.
+EVAC_ROLES_BY_CONTRACT = {
+    ship_contracts.ROLE_FREIGHTER: "freighter",
+    ship_contracts.ROLE_FIRST_WAVE_SCOUT: "scout",
+    ship_contracts.ROLE_SCOUT: "scout",
+    ship_contracts.ROLE_TERRAFORMER: "support",
+    ship_contracts.ROLE_ALCHEMY: "support",
+}
+
+
+def _is_evac_order(task) -> bool:
+    """True for an evacuation directive (reason ``evac:`` or officer owner)."""
+    reason = str(getattr(task, "reason", "") or "").lower()
+    owner = str(getattr(task, "owner", "") or "")
+    return reason.startswith("evac:") or owner == "emergency"
+
+
+def evac_task_role(role: ShipRole, contract=None) -> str:
+    """Task role of an evacuation that stays compatible with the contract."""
+    contract_role = str(getattr(contract, "role", "") or "")
+    mapped = EVAC_ROLES_BY_CONTRACT.get(contract_role)
+    if mapped:
+        return mapped
+    if role.role in ("freighter", "transport", "scout"):
+        return role.role
+    if role.terraforms or role.is_alchemy or role.is_refinery:
+        return "support"
+    return "freighter" if role.cargo >= 200 else "scout"
+
+
+def _nearest_immediate_threat(
+    world: World, ship: Ship, immediate: list[Threat]
+) -> tuple[Threat | None, float]:
+    """(closest immediate contact, distance) for one ship, or (None, 0).
+
+    The normal ship band is :data:`IMMEDIATE_SHIP_THREAT_DISTANCE`.  It widens
+    to the planet band (:data:`IMMEDIATE_PLANET_THREAT_DISTANCE`) when the
+    contact presses an owned planet: a ship inside that envelope is in the
+    same engagement as the planet and is pulled out too.  This is the same
+    80/100 pair the audit uses, not a new threshold.
+    """
+    origin = (ship.xShip, ship.yShip)
+    # A ship orbiting an owned world inherits the planet's wider band.
+    at_planet = world.own_planet_at(origin) is not None
+    planet_points = [
+        point
+        for planet in world.owned_planets
+        if (point := _known_planet_position(world, planet)) is not None
+    ]
+    best: tuple[Threat, float] | None = None
+    for threat in immediate:
+        if threat.position is None:
+            continue
+        distance = world.map.distance(origin, threat.position)
+        limit = (
+            IMMEDIATE_PLANET_THREAT_DISTANCE
+            if at_planet
+            else IMMEDIATE_SHIP_THREAT_DISTANCE
+        )
+        if any(
+            world.map.distance(point, threat.position)
+            <= IMMEDIATE_PLANET_THREAT_DISTANCE
+            for point in planet_points
+        ):
+            limit = IMMEDIATE_PLANET_THREAT_DISTANCE
+        if distance > limit:
+            continue
+        if best is None or distance < best[1]:
+            best = (threat, distance)
+    return best if best is not None else (None, 0.0)
+
+
+def _evac_destination(
+    world: World,
+    ship: Ship,
+    immediate: list[Threat],
+    used: dict[tuple[int, int], int],
+    *,
+    keep_target: int = 0,
+    min_clearance: float = 0.0,
+) -> tuple[WorldPlanet, tuple[int, int], int] | None:
+    """Safest reachable own planet for one evacuation, or ``None``.
+
+    A planet is safe when every immediate contact is farther away than the
+    ship band.  Reachability is the PHost one-way burn (the ship does not
+    return): :func:`_travel_warp` with ``one_way=True``.  *min_clearance*
+    additionally asks for a destination farther from the contact than the
+    ship is now, so a precautionary recall is a real retreat.
+    """
+    origin = (ship.xShip, ship.yShip)
+    floor = max(float(IMMEDIATE_SHIP_THREAT_DISTANCE), float(min_clearance))
+    candidates: list[tuple] = []
+    for planet in world.owned_planets:
+        position = _known_planet_position(world, planet)
+        if position is None:
+            continue
+        clearance = min(
+            world.map.distance(position, threat.position)
+            for threat in immediate
+            if threat.position is not None
+        )
+        if clearance <= floor:
+            continue
+        distance = world.map.distance(origin, position)
+        if distance <= 1:
+            continue
+        if used.get(position, 0) >= MAX_SHIPS_PER_WAYPOINT:
+            continue
+        # A one-way evacuation needs the whole trip paid, not just the
+        # first hop: ``_one_way_reach_warp`` prices the full distance.
+        warp = _one_way_reach_warp(ship, distance)
+        if warp <= 0:
+            continue
+        turns = int(math.ceil(distance / float(max(1, warp * warp))))
+        # Hub first (a starbase can refuel and unload), then the fastest
+        # flight, then the safest destination, then the nearest, the most
+        # populated and finally the id for a deterministic order.
+        key = (
+            0 if planet.has_base else 1,
+            turns,
+            0 if planet.id == keep_target else 1,
+            -clearance,
+            distance,
+            -planet.colonists,
+            planet.id,
+        )
+        candidates.append((key, planet, position, warp))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0])
+    _key, planet, position, warp = candidates[0]
+    return planet, position, warp
+
+
+def emergency_evac_tasks(
+    world: World,
+    roles,
+    threats,
+    tasks=(),
+    *,
+    contracts=None,
+) -> list[ShipTask]:
+    """Evacuate vulnerable ships away from an immediate armed threat.
+
+    The officer directive of ``ATTENTION.md`` §8-9: when an armed hostile
+    contact is within :data:`IMMEDIATE_SHIP_THREAT_DISTANCE` of an unarmed /
+    non-combat ship, the ship is sent to a safe own planet instead of its
+    ordinary job.  Warships are left to the combat branch, ships already out
+    of the band are untouched, and the destination must be more than the ship
+    band away from every immediate contact and reachable with the fuel on
+    board (one-way PHost burn).
+
+    When the contact presses an owned world and no ship is inside the band,
+    the nearest mobile vulnerable ship is recalled as a precaution to a
+    world farther from the contact than it is now; the reason says so
+    explicitly instead of pretending the ship was in danger.
+
+    This is per-turn detection only: when the contact is gone the next turn
+    no evacuation is planned and the ordinary role resumes.  The full
+    Officer/Sergeant/Release lifecycle (a persisted directive, explicit
+    release, cluster attachment) is a later stage.
+    """
+    if world is None:
+        return []
+    immediate = immediate_threats(threats)
+    if not immediate:
+        return []
+    roles_by_id = {role.ship_id: role for role in roles}
+    contracts_by_id: dict[int, object] = {}
+    raw_contracts = getattr(contracts, "ships", None)
+    if raw_contracts is None and isinstance(contracts, dict):
+        raw_contracts = contracts
+    for ship_id, contract in (raw_contracts or {}).items():
+        try:
+            contracts_by_id[int(ship_id)] = contract
+        except (TypeError, ValueError):
+            continue
+    previous = {
+        task.ship_id: task for task in tasks if _is_evac_order(task)
+    }
+
+    threatened: list[tuple[WorldShip, ShipRole, Threat, float]] = []
+    for entry in sorted(world.owned_ships, key=lambda item: item.ship.ID):
+        ship = entry.ship
+        role = roles_by_id.get(ship.ID) or classify_ship(ship)
+        if role.warship:
+            continue
+        threat, distance = _nearest_immediate_threat(world, ship, immediate)
+        if threat is None:
+            continue
+        threatened.append((entry, role, threat, distance))
+
+    planet_points = [
+        (planet.id, point)
+        for planet in world.owned_planets
+        if (point := _known_planet_position(world, planet)) is not None
+    ]
+    moving = {entry.ship.ID for entry, _role, _threat, _distance in threatened}
+    used: dict[tuple[int, int], int] = {}
+    for task in tasks:
+        if task.ship_id in moving or task.waypoint is None or task.speed <= 0:
+            continue
+        point = tuple(task.waypoint)
+        used[point] = used.get(point, 0) + 1
+
+    # Choose one destination per ship first and reserve it, so several ships
+    # never overfill one waypoint and a ship that cannot move does not count
+    # as an answer.
+    chosen: list[tuple[WorldShip, ShipRole, Threat, float]] = []
+    fixed: dict[int, tuple[WorldPlanet, tuple[int, int], int]] = {}
+    for entry, role, threat, distance in threatened:
+        old = previous.get(entry.ship.ID)
+        destination = _evac_destination(
+            world,
+            entry.ship,
+            immediate,
+            used,
+            keep_target=old.target_id if old is not None else 0,
+        )
+        if destination is None:
+            continue
+        chosen.append((entry, role, threat, distance))
+        fixed[entry.ship.ID] = destination
+        used[destination[1]] = used.get(destination[1], 0) + 1
+
+    # Precautionary recall: the contact presses an owned world but no ship can
+    # answer from inside the band (nothing there, or every hull is dry).
+    # Staying silent would leave the emergency directive unanswered; recall
+    # the nearest mobile vulnerable ship to a world farther from the contact
+    # than the ship is now.
+    precaution_planet: dict[int, int] = {}
+    if not chosen:
+        pressed = any(
+            threat.position is not None
+            and any(
+                world.map.distance(point, threat.position)
+                <= IMMEDIATE_PLANET_THREAT_DISTANCE
+                for _planet_id, point in planet_points
+            )
+            for threat in immediate
+        )
+        if pressed:
+            recalls: list[tuple[float, int, WorldShip, ShipRole, Threat]] = []
+            for entry in sorted(
+                world.owned_ships, key=lambda item: item.ship.ID
+            ):
+                ship = entry.ship
+                role = roles_by_id.get(ship.ID) or classify_ship(ship)
+                if role.warship or ship.eleN < 1:
+                    continue
+                nearest: tuple[Threat, float] | None = None
+                for threat in immediate:
+                    if threat.position is None:
+                        continue
+                    distance = world.map.distance(
+                        (ship.xShip, ship.yShip), threat.position
+                    )
+                    if nearest is None or distance < nearest[1]:
+                        nearest = (threat, distance)
+                if nearest is None:
+                    continue
+                recalls.append(
+                    (nearest[1], ship.ID, entry, role, nearest[0])
+                )
+            recalls.sort(key=lambda item: (item[0], item[1]))
+            for distance, _ship_id, entry, role, threat in recalls:
+                # The candidate's own current order will be replaced, so it
+                # must not reserve a waypoint slot during the probe.
+                probe_used = dict(used)
+                own = next(
+                    (
+                        tuple(task.waypoint)
+                        for task in tasks
+                        if task.ship_id == entry.ship.ID
+                        and task.waypoint is not None
+                        and task.speed > 0
+                    ),
+                    None,
+                )
+                if own is not None:
+                    probe_used[own] = max(0, probe_used.get(own, 0) - 1)
+                destination = _evac_destination(
+                    world,
+                    entry.ship,
+                    immediate,
+                    probe_used,
+                    min_clearance=distance,
+                )
+                if destination is None:
+                    continue
+                chosen.append((entry, role, threat, distance))
+                fixed[entry.ship.ID] = destination
+                for planet_id, point in planet_points:
+                    if (
+                        threat.position is not None
+                        and world.map.distance(point, threat.position)
+                        <= IMMEDIATE_PLANET_THREAT_DISTANCE
+                    ):
+                        precaution_planet[entry.ship.ID] = planet_id
+                        break
+                break
+    threatened = chosen
+    if not threatened:
+        return []
+
+    result: list[ShipTask] = []
+    for entry, role, threat, distance in threatened:
+        ship = entry.ship
+        planet, position, warp = fixed[ship.ID]
+        contract = contracts_by_id.get(ship.ID)
+        task_role = evac_task_role(role, contract)
+        hull = HULLS.get(threat.hull)
+        hull_name = hull.name if hull is not None else f"hull {threat.hull}"
+        clearance = min(
+            world.map.distance(position, item.position)
+            for item in immediate
+            if item.position is not None
+        )
+        here = world.own_planet_at((ship.xShip, ship.yShip))
+        where = f" at own planet #{here.id}" if here is not None else ""
+        contact = (
+            f"contact #{threat.target_id} ({threat.race_name} {hull_name}, "
+            f"firepower {threat.firepower}) at "
+            f"({threat.position[0]},{threat.position[1]})"
+        )
+        destination_text = (
+            f"own {'hub' if planet.has_base else 'planet'} #{planet.id} at "
+            f"({position[0]},{position[1]}), {clearance:.1f} ly from the "
+            f"contact (> {IMMEDIATE_SHIP_THREAT_DISTANCE} is safe); one-way "
+            f"warp {warp} is payable with {max(0, ship.eleN)} kt"
+        )
+        pressed_planet = precaution_planet.get(ship.ID)
+        if pressed_planet is not None:
+            reason = (
+                f"evac: {contact} presses own planet #{pressed_planet}; no "
+                f"vulnerable ship is inside the "
+                f"{IMMEDIATE_SHIP_THREAT_DISTANCE}/"
+                f"{IMMEDIATE_PLANET_THREAT_DISTANCE} band, the nearest mobile "
+                f"ship #{ship.ID}{where} is {distance:.1f} ly away; "
+                f"precautionary recall to {destination_text}"
+            )
+        else:
+            reason = (
+                f"evac: {contact}, {distance:.1f} ly from ship "
+                f"#{ship.ID}{where}; retreat to {destination_text}"
+            )
+        result.append(
+            ShipTask(
+                ship_id=ship.ID,
+                role=task_role,
+                mission=MISSION_EXPLORE,
+                waypoint=position,
+                target_id=planet.id,
+                enemy=0,
+                speed=warp,
+                reason=reason,
+                assigned_role=task_role,
+                fuel=max(0, ship.eleN),
+                owner="emergency",
+                rule_refs=("expert:emergency-evac", "mech:threat-evidence"),
+            )
+        )
+    return result
+
+
 def plan_military(
     world: World,
     economy: EconomyPlan | None = None,
@@ -16442,6 +16847,19 @@ def plan_military(
         # The violations stay on the ledger: player.turn_summary reads them
         # first and the final drain(record=True) in player._plan consumes
         # them once, after the summary was built.
+    # Officer override (ATTENTION §8-9): an immediate armed threat pre-empts
+    # the ordinary task of a vulnerable ship with an evacuation flight.  It
+    # runs after every ordinary planner, so no rotation, tanker, idle,
+    # diversification or dedupe pass can quietly take the hull back; the
+    # contract filter below still validates the flight.  Per-turn detection
+    # only: the full Officer/Sergeant/Release lifecycle is a later stage.
+    evac_tasks = emergency_evac_tasks(
+        world, roles, threats, tasks, contracts=contract_book
+    )
+    if evac_tasks:
+        evac_ids = {task.ship_id for task in evac_tasks}
+        tasks = [task for task in tasks if task.ship_id not in evac_ids]
+        tasks.extend(evac_tasks)
     # Last post pass: the passes above plan for their own goals and may add
     # a task the contract forbids (escort/defender/transport for a
     # first-wave scout).  Enforce the contracts on the final list and merge
@@ -16512,6 +16930,7 @@ __all__ = [
     "DOCTRINE_PRIORITY",
     "ENGINES",
     "ENGINE_FUEL",
+    "EVAC_ROLES_BY_CONTRACT",
     "FUEL_PLANET_RESERVE",
     "FUEL_QUEUE_LIMIT",
     "FUEL_REQUIRED_MISSIONS",
@@ -16555,6 +16974,8 @@ __all__ = [
     "HULL_FUNCS",
     "HullBuild",
     "HullSpec",
+    "IMMEDIATE_PLANET_THREAT_DISTANCE",
+    "IMMEDIATE_SHIP_THREAT_DISTANCE",
     "MAX_SHIPS_PER_WAYPOINT",
     "MISSION_COLONIZE",
     "MISSION_EXPLORE",
@@ -16602,9 +17023,11 @@ __all__ = [
     "credit_haul_tasks",
     "diversify_fleet",
     "drop_banned_scout_targets",
+    "emergency_evac_tasks",
     "enemy_hulls",
     "enforce_waypoint_limit",
     "escalate_fuel_waits",
+    "evac_task_role",
     "fuel_load_tasks",
     "fuel_reserve",
     "fuel_state_path",
@@ -16620,6 +17043,7 @@ __all__ = [
     "hull_terraform_direction",
     "hull_slot",
     "idle_tasks",
+    "immediate_threats",
     "intent_state_path",
     "intercept_reach",
     "is_carrier",

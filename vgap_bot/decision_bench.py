@@ -2593,9 +2593,13 @@ def _evac_state(*, threat: bool) -> dict:
             "task": {
                 "role": "transport",
                 "mission": 5,
-                "target_id": 101,
+                "target_id": 17 if threat else 101,
                 "speed": 7,
-                "reason": "evac civilians from the front",
+                "reason": (
+                    "evac: contact near home, retreat to #17"
+                    if threat
+                    else "evac civilians from the front"
+                ),
             },
             "command": {"code": 0x04, "value": 5},
         }

@@ -174,6 +174,11 @@ _FREIGHTER_DRY_HOLD_ROLES = frozenset(
     {"refuel", "support", "garrison", "logistics", "freighter", "transport"}
 )
 
+#: Labels a dry scout may carry while it holds station at warp 0 waiting for
+#: fuel (mission 11, no cargo transfer, no tow).  A moving mission 11 still
+#: needs the full first-wave fuel evidence.
+_SCOUT_DRY_HOLD_ROLES = frozenset({"refuel", "support", "garrison"})
+
 
 # ---------------------------------------------------------------------------
 # Coercion helpers: a broken state file or a weird task must never crash
@@ -909,6 +914,54 @@ def _first_wave_idle_refuel(view: _TaskView, role: str) -> bool:
     return role in ("refuel", "freighter", "scout", "support")
 
 
+def _scout_dry_hold(view: _TaskView, role: str) -> bool:
+    """True for a dry scout waiting at warp 0 for a tanker (mission 11).
+
+    ``idle_tasks``/the tanker pass leave a dry hull on a planet with an empty
+    tank and mission 11 at speed 0 (``dry: waiting for tanker ...``, ``no
+    tanker can reach: write the wait off``): it neither moves nor transfers
+    cargo, it only waits to be refuelled.  That is the same legal stationary
+    fuel wait already accepted for a freighter/alchemy hull, not a scout or
+    cargo job.
+
+    Only the wait reasons are accepted and only fuel slots may appear in the
+    hold.  A moving mission 11 without first-wave fuel evidence, a
+    tow/unload, an explore/colonize/cargo reason, a non-fuel cargo slot or a
+    combat/transport label stays forbidden.
+    """
+    if role not in _SCOUT_DRY_HOLD_ROLES:
+        return False
+    if view.mission != MISSION_GATHER_FUEL:
+        return False
+    if view.speed != 0:
+        return False
+    if view.tow or view.unload:
+        return False
+    if view.fuel_give is not None or view.fuel_target is not None:
+        return False
+    reason = view.reason
+    if "first wave" in reason or "first-wave" in reason:
+        return False
+    if not (
+        "dry" in reason
+        or "waiting for tanker" in reason
+        or "write the wait off" in reason
+        or "no tanker" in reason
+    ):
+        return False
+    if "explore" in reason or "colonize" in reason or "cargo" in reason:
+        return False
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    if not load_keys.issubset({SHIP_CARGO_FUEL}):
+        return False
+    if not planet_keys.issubset({PLANET_CARGO_N}):
+        return False
+    return True
+
+
 def _scout_hisss_allows(view: _TaskView, role: str) -> bool:
     """True for the Lizard Hissssss mission of a scout.
 
@@ -992,6 +1045,10 @@ def _first_wave_allows(
     if _scout_hisss_allows(view, role):
         return True
     if _first_wave_idle_refuel(view, role):
+        return True
+    if _scout_dry_hold(view, role):
+        # A parked mission-11 fuel wait moves nowhere and transfers nothing:
+        # it is support holding, not a scout or cargo task.
         return True
     # The real colony cycle is a scout job whatever label the allocator put
     # on it (colonizer/logistics); it is checked before the forbidden table.

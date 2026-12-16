@@ -5350,6 +5350,52 @@ def _paired_receiver(
     return receiver if _fuel_transfer_balanced(task, receiver) else None
 
 
+def _planet_fuel_order(
+    task: ShipTask,
+    load: dict[int, int],
+    world: World | None,
+    race: int,
+) -> bool:
+    """True when the ``0x0B`` order is a planet transfer, not a pair half.
+
+    A ship may raise or lower its tank at a planet it orbits: the matching
+    ``0x19`` planet order is the other half (``fuel_load_tasks`` and the
+    expansion loaders always write both).  Such a task can still carry
+    ``fuel_give``/``fuel_target`` from an older tanker leg, so it must not be
+    dropped as a lone ship-to-ship half.  The value may come from ``load`` or
+    from one of the pair fields.  Without the world, ``load_planet`` is
+    trusted; with it the planet must exist, be ours and hold enough
+    neutronium for the increase.
+    """
+    planet_id = int(getattr(task, "load_planet", 0) or 0)
+    if not planet_id:
+        return False
+    planet_load = getattr(task, "planet_load", None) or {}
+    if PLANET_CARGO_N in planet_load:
+        return True
+    value = load.get(CMD_FUEL)
+    if value is None:
+        for field in ("fuel_target", "fuel_give"):
+            candidate = getattr(task, field, None)
+            if candidate is not None:
+                value = int(candidate)
+                break
+    if value is None:
+        return False
+    if world is None:
+        return True
+    planet = world.planet(planet_id)
+    if planet is None:
+        return False
+    owner = int(getattr(planet, "owner", 0))
+    player = int(race or getattr(world, "player", 0))
+    if owner == 0 or (player and owner != player):
+        return False
+    current = getattr(task, "fuel", None)
+    needed = 0 if current is None else max(0, int(value) - int(current))
+    return max(0, int(planet.mined("N"))) >= needed
+
+
 def task_commands(
     tasks,
     *,
@@ -5358,6 +5404,7 @@ def task_commands(
     race: int = 0,
     allies: frozenset[int] = frozenset(),
     ledger: TaskLedger | None = None,
+    world: World | None = None,
 ) -> list[TrnCommand]:
     """Encode ship tasks as standard TRN orders.
 
@@ -5370,6 +5417,8 @@ def task_commands(
 
     With *ledger* every decision of a task carries the ledger record of its
     ship in ``Decision.task`` (spec 3.6); the commands do not change.
+    *world* lets the fuel-pair check verify that a planet load has a real
+    neutronium source; without it the explicit ``0x19`` pairing is trusted.
     """
     tasks, overridden = _arbitrate_tasks(tasks, ledger=ledger)
     ledger_active = (
@@ -5383,15 +5432,26 @@ def task_commands(
         load = dict(getattr(task, "load", None) or {})
         fuel_target = getattr(task, "fuel_target", None)
         fuel_give = getattr(task, "fuel_give", None)
-        if ledger_active:
-            # A same-race 0x0B transfer is only legal as two balanced absolute
-            # values: never emit one half alone (PHost materializes it).
-            if fuel_target is not None and _paired_giver(by_ship, task) is None:
-                fuel_target = None
-                load.pop(CMD_FUEL, None)
-            if fuel_give is not None and _paired_receiver(by_ship, task) is None:
-                fuel_give = None
-                load.pop(CMD_FUEL, None)
+        # A same-race 0x0B transfer is only legal as two balanced absolute
+        # values: never emit one half alone (PHost materializes or loses the
+        # difference and drops the turn).  This is physical correctness, not
+        # a ledger rule, so it applies in off, shadow and enforce alike.
+        # A planet load keeps its 0x0B: the 0x19 planet order is its half.
+        planet_fuel = _planet_fuel_order(task, load, world, race)
+        if (
+            fuel_target is not None
+            and _paired_giver(by_ship, task) is None
+            and not planet_fuel
+        ):
+            fuel_target = None
+            load.pop(CMD_FUEL, None)
+        if (
+            fuel_give is not None
+            and _paired_receiver(by_ship, task) is None
+            and not planet_fuel
+        ):
+            fuel_give = None
+            load.pop(CMD_FUEL, None)
         lost_alternatives = [
             _lost_task_alternative(
                 loser, task, with_identity=ledger_active

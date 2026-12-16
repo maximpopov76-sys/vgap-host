@@ -16,6 +16,7 @@ cargo) must stay in force.
 """
 
 import unittest
+from dataclasses import replace
 
 from tests.test_bot_military import make_planet, make_ship, make_world
 from vgap_bot import military
@@ -29,6 +30,7 @@ from vgap_bot.ship_contracts import (
     PHASE_COLONIZATION,
     PHASE_LOGISTICS,
     ROLE_ALCHEMY,
+    ROLE_FIRST_WAVE_SCOUT,
     ROLE_FREIGHTER,
     ROLE_SCOUT,
     ContractBook,
@@ -404,6 +406,79 @@ class FirstWaveColonistCycleTest(unittest.TestCase):
             reason="first wave: carry 40 colonists to planet #340 (1 per planet)",
         )
         self.assertFalse(contract_allows_task(contract, task, {}, None))
+
+
+class ScoutDryHoldTest(unittest.TestCase):
+    """A dry scout waiting at warp 0 for a tanker is support, not a scout job."""
+
+    def _dry_hold(self, contract, reason: str, **kwargs):
+        return make_task(
+            ship_id=contract.ship_id,
+            role=kwargs.pop("role", "refuel"),
+            mission=MISSION_GATHER_FUEL,
+            speed=0,
+            reason=reason,
+            **kwargs,
+        )
+
+    def test_dry_wait_mission11_warp0_is_kept(self):
+        contracts = (
+            scout_contract(),
+            replace(scout_contract(), role=ROLE_FIRST_WAVE_SCOUT),
+        )
+        reasons = (
+            "dry: waiting for tanker #236 (reviewed in 12 turns, ~4 turns, 52 kt)",
+            "dry 8 turns and no tanker can reach: write the wait off",
+            "idle: dry at own planet, no tanker in range",
+        )
+        for contract in contracts:
+            for reason in reasons:
+                task = self._dry_hold(contract, reason)
+                self.assertTrue(
+                    contract_allows_task(contract, task),
+                    f"{contract.role}: hold rejected: {reason}",
+                )
+
+    def test_fuel_only_hold_is_kept(self):
+        contract = scout_contract()
+        task = self._dry_hold(
+            contract,
+            "dry: waiting for tanker #236",
+            role="support",
+            load={SHIP_FUEL: 20},
+            planet_load={PLANET_FUEL: 120},
+        )
+        self.assertTrue(contract_allows_task(contract, task))
+
+    def test_moving_mission11_without_evidence_is_rejected(self):
+        contract = scout_contract()
+        task = make_task(
+            ship_id=1,
+            role="refuel",
+            mission=MISSION_GATHER_FUEL,
+            speed=7,
+            waypoint=(1200, 1000),
+            reason="dry: waiting for tanker #236",
+        )
+        self.assertFalse(contract_allows_task(contract, task))
+
+    def test_mission11_with_foreign_cargo_is_rejected(self):
+        contract = scout_contract()
+        task = self._dry_hold(
+            contract, "dry: waiting for tanker #236", load={SHIP_COLONISTS: 10}
+        )
+        self.assertFalse(contract_allows_task(contract, task))
+
+    def test_combat_mission4_is_rejected(self):
+        contract = scout_contract()
+        task = make_task(
+            ship_id=1,
+            role="scout",
+            mission=MISSION_KILL,
+            speed=0,
+            reason="dry: waiting for tanker #236",
+        )
+        self.assertFalse(contract_allows_task(contract, task))
 
 
 if __name__ == "__main__":

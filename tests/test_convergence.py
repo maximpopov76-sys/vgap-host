@@ -264,6 +264,52 @@ def add_command(plan, command, record) -> None:
     plan.decisions.append(record)
 
 
+def add_big_need_pair(plan) -> None:
+    """Two owned big-need worlds: #2 needs cooling, #4 needs heating."""
+    plan.world.planets[2] = make_planet(
+        Id=2, owner=1, temp=96, natives=53873, nrace=1
+    )
+    plan.world.planets[4] = make_planet(
+        Id=4, owner=1, temp=5, natives=53873, nrace=1
+    )
+
+
+def add_terraformer(plan, target_id: int) -> None:
+    """Ship 3 is a terraformer flying to *target_id* (speed order only)."""
+    add_ship(plan, make_ship(3, hull=3, eng=7, eleN=100))
+    plan.military.tasks.append(
+        ShipTask(
+            ship_id=3,
+            role="terraformer",
+            mission=1,
+            waypoint=(20, 0),
+            target_id=target_id,
+            enemy=0,
+            speed=5,
+            reason=f"idle: terraformer: fly to planet #{target_id}",
+        )
+    )
+    add_command(
+        plan,
+        TrnCommand.words(0x02, 3, 5),
+        decision("ship", 3, 0x02, 5, reason="terraform speed"),
+    )
+
+
+def obligations_by_id(plan, phase: str = "recon") -> dict:
+    return {
+        item["id"]: item
+        for item in derive_obligations(
+            plan.world,
+            plan.economy,
+            plan.military,
+            plan.expansion,
+            phase,
+            {},
+        )
+    }
+
+
 # ---------------------------------------------------------------------------
 # Strategy tree
 # ---------------------------------------------------------------------------
@@ -547,6 +593,86 @@ class AuditBadCaseTests(unittest.TestCase):
         proof = proof_for(convergence, code=0x35, actor_kind="base", actor_id=1)
         self.assertEqual(proof.verdict, "fail")
         self.assertIn(C_TERRAFORMER_BIG_NEED, proof.violated)
+
+    def test_terraformer_work_keeps_big_need_active_with_higher_work(self):
+        """Real terraformer work beats the deferral next to first-wave work."""
+        plan = make_turn_plan()
+        add_big_need_pair(plan)
+        add_terraformer(plan, target_id=2)
+        p2 = obligations_by_id(plan)["P2.terraformer_big_need"]
+        self.assertTrue(p2["required"])
+        self.assertFalse(p2["deferred"])
+        # Only the cool direction is served: the obligation stays unmet.
+        self.assertFalse(p2["fulfilled"])
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=3)
+        self.assertEqual(proof.verdict, "pass", proof.reason)
+        self.assertEqual(proof.meet_node, "P2.terraformer_big_need")
+
+    def test_big_need_without_terraformer_work_stays_deferred(self):
+        """No terraformer order: first-wave work still defers P2."""
+        plan = make_turn_plan()
+        add_big_need_pair(plan)
+        add_ship(plan, make_ship(3, hull=3, eng=7, eleN=100))
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 3, 5),
+            decision("ship", 3, 0x02, 5, reason="terraform speed"),
+        )
+        p2 = obligations_by_id(plan)["P2.terraformer_big_need"]
+        self.assertTrue(p2["required"])
+        self.assertTrue(p2["deferred"])
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=3)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIsNone(proof.meet_node)
+        self.assertGreaterEqual(convergence.orphan_commands, 1)
+
+    def test_terraformer_work_in_recon_keeps_big_need_active(self):
+        """Recon alone used to defer P2; terraformer work keeps it active."""
+        plan = make_turn_plan()
+        add_big_need_pair(plan)
+        plan.military.builds = []
+        plan.military.tasks = []
+        add_terraformer(plan, target_id=2)
+        p2 = obligations_by_id(plan)["P2.terraformer_big_need"]
+        self.assertTrue(p2["required"])
+        self.assertFalse(p2["deferred"])
+        self.assertFalse(p2["fulfilled"])
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=3)
+        self.assertEqual(proof.verdict, "pass", proof.reason)
+        self.assertEqual(proof.meet_node, "P2.terraformer_big_need")
+
+    def test_recon_combat_task_still_fails_fleet_defense(self):
+        """The P2 change must not weaken P4 in recon."""
+        plan = make_turn_plan()
+        add_ship(plan, make_ship(5, hull=10, eng=7, eleN=100))
+        plan.military.tasks.append(
+            ShipTask(
+                ship_id=5,
+                role="warship",
+                mission=4,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=2,
+                speed=5,
+                reason="kill the intruder",
+            )
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x04, 5, 4),
+            decision("ship", 5, 0x04, 4, reason="intercept"),
+        )
+        p4 = obligations_by_id(plan)["P4.fleet_defense"]
+        self.assertFalse(p4["required"])
+        self.assertTrue(p4["deferred"])
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x04, actor_kind="ship", actor_id=5)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertEqual(proof.meet_node, "P4.fleet_defense")
+        self.assertGreaterEqual(convergence.orphan_commands, 1)
 
     def test_empty_freighter_exploring_is_rejected(self):
         plan = make_turn_plan()

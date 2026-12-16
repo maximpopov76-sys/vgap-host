@@ -1048,6 +1048,15 @@ def _any_base_resources(world: Any) -> bool:
     return False
 
 
+def _terraform_target_id(record: Any) -> int:
+    """The world a terraformer order serves (build or ship task)."""
+    return (
+        _as_int(_get(record, "target_planet_id", 0))
+        or _as_int(_get(record, "target_id", 0))
+        or _as_int(_get(record, "planet_id", 0))
+    )
+
+
 def _terraform_directions(
     world: Any, builds: list, tasks: list
 ) -> set[str]:
@@ -1262,7 +1271,9 @@ def derive_obligations(
     # Terraforming is long-term work: it only gets the base when the current
     # phase has spare capacity (user rule).  An active first-wave, freighter
     # or logistics job is a higher obligation, so an uncovered big need is
-    # deferred rather than unmet.
+    # deferred rather than unmet.  Deferral means "not obliged this turn",
+    # not "forbidden": a terraformer already working a big-need world keeps
+    # the branch active even in recon or next to a higher-priority job.
     higher_work = any(
         _is_real_build(build) and not _is_terraform_build(build, world)
         for build in builds
@@ -1270,6 +1281,16 @@ def derive_obligations(
         _is_freighter_task(task)
         or "first wave" in _task_reason(task)
         or "first-wave" in _task_reason(task)
+        for task in all_tasks
+    )
+    big_need_ids = {_planet_id(planet) for planet in big_need}
+    terra_work = any(
+        _is_terraform_build(build, world)
+        and _terraform_target_id(build) in big_need_ids
+        for build in builds
+    ) or any(
+        _is_terraform_task(task)
+        and _terraform_target_id(task) in big_need_ids
         for task in all_tasks
     )
     obligations.append(
@@ -1280,6 +1301,7 @@ def derive_obligations(
             deferred=(
                 terra_required
                 and not terra_fulfilled
+                and not terra_work
                 and (phase == PHASE_RECON or higher_work)
             ),
             reason=(

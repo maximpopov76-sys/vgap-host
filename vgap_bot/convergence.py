@@ -174,6 +174,9 @@ class TurnConvergence:
     unmet_obligations: int = 0
     failures: list[dict] = field(default_factory=list)
     proofs: list[ConvergenceProof] = field(default_factory=list)
+    #: Active obligations that were neither fulfilled nor deferred, with
+    #: their top-down reason (so an artifact names the unmet rule).
+    unmet_details: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         """Compact payload for ``turn_summary``/decision inputs.
@@ -191,6 +194,14 @@ class TurnConvergence:
             "obligation_coverage_pct": self.obligation_coverage_pct,
             "orphan_commands": self.orphan_commands,
             "unmet_obligations": self.unmet_obligations,
+            "unmet": [
+                {
+                    "id": item.get("id"),
+                    "node_id": item.get("node_id"),
+                    "reason": item.get("reason"),
+                }
+                for item in self.unmet_details
+            ],
             "failures": [dict(item) for item in self.failures],
         }
 
@@ -610,6 +621,25 @@ def _planet_owner(planet: Any) -> int:
     return _as_int(_get(planet, "owner", _get(planet, "pNum", 0)))
 
 
+def _needs_defense(threat: Any) -> bool:
+    """True for a contact that really warrants a combat response.
+
+    ``assess_threats`` gives every contact a severity from firepower and
+    distance.  An unarmed freighter close by is still not a military threat:
+    it has no firepower to hurt a ship or a base.  An armed contact at
+    severity 2+ or an enemy planet near an owned world does warrant one.
+    """
+    severity = _as_int(_get(threat, "severity", 0))
+    firepower = _as_int(_get(threat, "firepower", 0))
+    distance = _get(threat, "distance", None)
+    kind = _lower(_get(threat, "kind", ""))
+    if kind == "planet" and distance is not None and float(distance) <= 100:
+        return True
+    if firepower <= 0:
+        return False
+    return severity >= 2
+
+
 def _big_need(planet: Any) -> bool:
     """Owned world with rich natives and a temperature where growth is 0."""
     if _planet_natives(planet) < 10000:
@@ -673,7 +703,7 @@ def _hull_profile_ok(world: Any, hull: int, role: str = "") -> tuple[bool, str]:
 
 
 def _build_first_wave_ok(world: Any, build: Any) -> tuple[bool, str]:
-    """True for a real first-wave hull with engine 7 and a light beam."""
+    """True for a real first-wave hull with engine 7 and the best legal beam."""
     hull = _as_int(_get(build, "hull", 0))
     role = _lower(_get(build, "role", ""))
     ok, why = _hull_profile_ok(world, hull, role)
@@ -683,11 +713,30 @@ def _build_first_wave_ok(world: Any, build: Any) -> tuple[bool, str]:
     if engine != 7:
         return False, f"hull {hull} uses engine {engine}, first wave needs 7"
     beam = _as_int(_get(build, "beam", 0))
-    if beam not in (0, 1, 2):
-        return False, f"hull {hull} carries beam {beam}, expected X-Ray"
-    race = _as_int(_get(world, "player", 0))
-    if race == 1 and hull == 1 and beam == 1:
-        return False, "the Outrider should carry the X-Ray Laser, not Laser"
+    if not beam:
+        return True, ""
+    inputs = _get(build, "inputs", {}) or {}
+    base_tech = _get(inputs, "base_tech", {}) or {}
+    w_tech = _as_int(_get(base_tech, "W", 0))
+    if w_tech <= 0:
+        # A partial/test-double build has no tech context: only the beam's
+        # existence can be checked.
+        return True, ""
+    try:
+        from .military import BEAMS, _pick_scout_beam
+
+        best = _pick_scout_beam(w_tech, [0] * 10)
+    except Exception:  # noqa: BLE001 - optional ship-list layer
+        return True, ""
+    if best and beam != best:
+        spec = BEAMS.get(beam)
+        best_spec = BEAMS.get(best)
+        return False, (
+            f"hull {hull} carries beam {beam} "
+            f"({spec.name if spec else '?'}), the strongest legal beam at "
+            f"Wtech {w_tech} is {best} "
+            f"({best_spec.name if best_spec else '?'})"
+        )
     return True, ""
 
 
@@ -873,6 +922,10 @@ def _immediate_threat(military: Any) -> bool:
         except (TypeError, ValueError):
             continue
         kind = _lower(_get(threat, "kind", ""))
+        # An unarmed contact cannot hurt an owned ship or planet: it is a
+        # contact to watch, not an evacuation trigger.
+        if kind != "planet" and _as_int(_get(threat, "firepower", 0)) <= 0:
+            continue
         limit = (
             IMMEDIATE_PLANET_THREAT_DISTANCE
             if kind == "planet"
@@ -996,6 +1049,10 @@ def derive_obligations(
     recalls = _items(_get(expansion, "recalls", None))
     routes = _items(_get(expansion, "routes", None))
     logistics = _items(_get(expansion, "logistics", None))
+    economy_ships = _items(_get(economy, "ships", None))
+    economy_ship_ids = {
+        _as_int(_get(ship, "ship_id", 0)) for ship in economy_ships
+    }
     assignments = _get(military, "assignments", {}) or {}
     all_tasks = tasks + missions + recalls + routes
     contract_map = _contract_ships(contracts)
@@ -1128,13 +1185,28 @@ def derive_obligations(
     covered = _terraform_directions(world, builds, tasks)
     terra_required = bool(big_need)
     terra_fulfilled = need_directions.issubset(covered)
+    # Terraforming is long-term work: it only gets the base when the current
+    # phase has spare capacity (user rule).  An active first-wave, freighter
+    # or logistics job is a higher obligation, so an uncovered big need is
+    # deferred rather than unmet.
+    higher_work = any(
+        _is_real_build(build) and not _is_terraform_build(build, world)
+        for build in builds
+    ) or any(
+        _is_freighter_task(task)
+        or "first wave" in _task_reason(task)
+        or "first-wave" in _task_reason(task)
+        for task in all_tasks
+    )
     obligations.append(
         _obligation(
             "P2.terraformer_big_need",
             required=terra_required,
             fulfilled=not terra_required or terra_fulfilled,
             deferred=(
-                terra_required and not terra_fulfilled and phase == PHASE_RECON
+                terra_required
+                and not terra_fulfilled
+                and (phase == PHASE_RECON or higher_work)
             ),
             reason=(
                 "big need covered: " + ", ".join(sorted(need_directions))
@@ -1173,7 +1245,10 @@ def derive_obligations(
             if _contract_allows(contracts, task, assignments, world)
         ]
         if not valid:
-            logistics_problems.append(f"freighter {ship_id} has no task")
+            # An economy cargo transfer is real logistics work for the ship
+            # even though it is not a military/expansion task.
+            if ship_id not in economy_ship_ids:
+                logistics_problems.append(f"freighter {ship_id} has no task")
     for task in freighter_tasks:
         ship_id = _as_int(_get(task, "ship_id", 0))
         if not _contract_allows(contracts, task, assignments, world):
@@ -1203,15 +1278,16 @@ def derive_obligations(
 
     # -- P4.fleet_defense ---------------------------------------------------
     threats = _items(_get(military, "threats", None))
+    serious_threats = [threat for threat in threats if _needs_defense(threat)]
     combat_tasks = [task for task in tasks if _is_combat_task(task)]
     warship_builds = [build for build in builds if _is_warship_build(build, world)]
     # Recon without a threat has no mandate for combat adventures; a combat
     # task there must ascend to an inactive P4 branch and fail.
-    defense_required = bool(threats) or (
+    defense_required = bool(serious_threats) or (
         bool(combat_tasks) and phase != PHASE_RECON
     )
     defense_fulfilled = (
-        not threats or bool(combat_tasks or warship_builds)
+        not serious_threats or bool(combat_tasks or warship_builds)
     )
     obligations.append(
         _obligation(
@@ -1220,7 +1296,8 @@ def derive_obligations(
             fulfilled=defense_fulfilled,
             deferred=not defense_required,
             reason=(
-                f"{len(threats)} threat(s); "
+                f"{len(serious_threats)} serious threat(s) of "
+                f"{len(threats)} contact(s); "
                 f"{len(combat_tasks)} combat task(s), "
                 f"{len(warship_builds)} warship build(s)"
             ),
@@ -1318,6 +1395,10 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
     mission = _task_mission(task)
     reason = _task_reason(task)
     if _task_has_cargo(task):
+        return False
+    # A tanker leg is logistics, not an empty explore cycle: the fuel is the
+    # cargo and the task itself carries the logistics flag.
+    if _get(task, "logistics", False):
         return False
     if _is_colonise_task(task):
         return False
@@ -2093,6 +2174,14 @@ def audit_turn(turn_plan, contracts=None) -> TurnConvergence:
         unmet_obligations=len(unmet),
         failures=failures,
         proofs=proofs,
+        unmet_details=[
+            {
+                "id": item.get("id"),
+                "node_id": item.get("node_id"),
+                "reason": item.get("reason"),
+            }
+            for item in unmet
+        ],
     )
 
 

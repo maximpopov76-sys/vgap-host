@@ -378,12 +378,14 @@ class TurnConvergencePayloadTests(unittest.TestCase):
                 "obligation_coverage_pct",
                 "orphan_commands",
                 "unmet_obligations",
+                "unmet",
                 "failures",
             },
         )
-        self.assertEqual(len(payload), 9)
+        self.assertEqual(len(payload), 10)
         self.assertNotIn("proofs", payload)
         self.assertEqual(payload["failures"], [{"reason": "orphan"}])
+        self.assertEqual(payload["unmet"], [])
 
 
 # ---------------------------------------------------------------------------

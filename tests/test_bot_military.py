@@ -59,6 +59,7 @@ from vgap_bot.military import (
     FIRST_WAVE_MIN,
     HISS_MAX_PER_TARGET,
     HULLS,
+    BEAMS,
     INTERCEPT_MAX_TURNS,
     MAX_INTERCEPTORS_PER_THREAT,
     MAX_SHIPS_PER_WAYPOINT,
@@ -179,6 +180,7 @@ from vgap_bot.military import (
     _ledger_facts,
     _nearest_fuel_planet,
     _one_way_reach_warp,
+    _pick_scout_beam,
     _resolve_stall,
     _rotation_budget_spent,
     _scout_drive,
@@ -834,7 +836,11 @@ class FuelTests(unittest.TestCase):
         # names the source.  It must not promise a tanker queue that may
         # have no tanker at all.
         self.assertNotEqual(task.mission, MISSION_GATHER_FUEL)
-        self.assertEqual(task.role, "scout")
+        # The idle pass keeps the ship's real role (a Small Freighter is not
+        # relabelled a scout) and only a real scout may sweep: the dry
+        # freighter holds in space.
+        self.assertEqual(task.role, "freighter")
+        self.assertEqual(task.mission, 0)
         self.assertNotIn("tanker queue may deliver", task.reason)
         self.assertIn("nearest fuel source #5", task.reason)
 
@@ -4698,6 +4704,98 @@ class FirstWaveBuildTests(unittest.TestCase):
         self.assertEqual(build.engine, 7)
         self.assertIn("engine tech 7", build.reason)
 
+    def test_first_wave_explains_every_rejected_hull(self):
+        world = self._world()
+        builds = plan_builds(
+            world, None, FleetComposition(), first_wave_need=1
+        )
+        self.assertEqual(len(builds), 1)
+        build = builds[0]
+        options = {item["option"]: item for item in build.alternatives}
+        self.assertTrue(
+            any(option.startswith("hull17 ") for option in options), options
+        )
+        self.assertTrue(
+            any(option.startswith("hull3 ") for option in options), options
+        )
+        self.assertTrue(
+            any(option.startswith("hull16 ") for option in options), options
+        )
+        hull17 = next(
+            item for key, item in options.items() if key.startswith("hull17 ")
+        )
+        self.assertIn("mass", hull17["why_not"])
+        self.assertIn("cargo", hull17["why_not"])
+        hull3 = next(
+            item for key, item in options.items() if key.startswith("hull3 ")
+        )
+        self.assertIn("terraformer", hull3["why_not"])
+        hull16 = next(
+            item for key, item in options.items() if key.startswith("hull16 ")
+        )
+        self.assertIn("transport", hull16["why_not"])
+        # The constraint ids come from the real checks, not a static list.
+        self.assertIn("C_FIRST_WAVE_HULL", build.constraints)
+
+    def test_first_wave_choice_follows_hull_properties_not_a_fixed_id(self):
+        # Make the Outrider unaffordable and the Nocturne a legal tiny scout:
+        # the planner must move to the new best hull instead of keeping
+        # hull 1 because it is the Outrider.
+        outrider = replace(HULLS[1], cost=1000)
+        nocturne = replace(HULLS[2], tech=1, mass=90, cargo=50, weapon=1,
+                           torp=0)
+        world = self._world()
+        with mock.patch.dict(HULLS, {1: outrider, 2: nocturne}):
+            builds = plan_builds(
+                world, None, FleetComposition(), first_wave_need=1
+            )
+        self.assertEqual(len(builds), 1)
+        self.assertEqual(builds[0].hull, 2)
+        self.assertTrue(
+            any(
+                item["option"].startswith("hull1 ")
+                and "more expensive" in item["why_not"]
+                for item in builds[0].alternatives
+            ),
+            builds[0].alternatives,
+        )
+
+    def test_first_wave_mass_limit_is_not_bypassed_by_a_fixed_hull(self):
+        # Making the Outrider too heavy removes it from the wave by the same
+        # general mass rule; the planner must not keep building hull 1.
+        heavy = replace(HULLS[1], mass=130)
+        tiny = replace(
+            HULLS[2], tech=1, mass=90, cargo=50, weapon=1, torp=0
+        )
+        world = self._world()
+        with mock.patch.dict(HULLS, {1: heavy, 2: tiny}):
+            builds = plan_builds(
+                world, None, FleetComposition(), first_wave_need=1
+            )
+        self.assertEqual(len(builds), 1)
+        self.assertTrue(builds[0].order_hull)
+        self.assertEqual(builds[0].hull, 2)
+        self.assertTrue(
+            any(
+                item["option"].startswith("hull1 ")
+                and "mass 130" in item["why_not"]
+                for item in builds[0].alternatives
+            ),
+            builds[0].alternatives,
+        )
+
+    def test_first_wave_beam_follows_the_ship_list(self):
+        self.assertEqual(_pick_scout_beam(1, [0] * 10), 2)
+        # A stronger entry-level Laser changes the answer: no id is fixed.
+        with mock.patch.dict(BEAMS, {1: replace(BEAMS[1], kill=5)}):
+            self.assertEqual(_pick_scout_beam(1, [0] * 10), 1)
+        # A pricier Laser is also the better beam by the documented rank.
+        with mock.patch.dict(BEAMS, {1: replace(BEAMS[1], cost=3)}):
+            self.assertEqual(_pick_scout_beam(1, [0] * 10), 1)
+        # If X-Ray is no longer legal at Wtech 1, Laser is the only choice.
+        with mock.patch.dict(BEAMS, {2: replace(BEAMS[2], tech=2)}):
+            self.assertEqual(_pick_scout_beam(1, [0] * 10), 1)
+
     def test_hub_imperative_does_not_block_first_wave_scout(self):
         # P4: an active alchemy imperative must not suppress the first-wave
         # scout build that the current phase actually needs.
@@ -7484,6 +7582,17 @@ class ExpansionTests(unittest.TestCase):
         self.assertEqual(engine, 7)
         self.assertIn("colonizer", note)
 
+    def test_medium_freighter_waits_for_transwarp(self):
+        # Hull 16 (200 kt) is transport-class: at Etech 7 it is deferred
+        # with a reason, at Etech 10 it gets engine 9.
+        engine, note = _scout_drive(HULLS[16], 7, role="colonizer")
+        self.assertEqual(engine, 0)
+        self.assertIn("deferred", note)
+        self.assertIn("engine tech 10", note)
+        engine, note = _scout_drive(HULLS[16], 10, role="colonizer")
+        self.assertEqual(engine, 9)
+        self.assertIn("transport", note)
+
     def test_alchemy_hub_does_not_stamp_a_hull_when_merlin_is_unaffordable(self):
         # P4: Merlin is short on duranium and no phase need exists: the hub
         # saves its parts/credits instead of building an unrelated hull.
@@ -7734,7 +7843,13 @@ class AtomicTechP4Tests(unittest.TestCase):
         )
         economy, plan = self._plan(world, 5000, freighter=need)
         self.assertEqual(economy.bases[0].tech, {})
-        self.assertFalse(any(b.hull == 16 for b in plan.builds))
+        # A deferred HullBuild is a record, not an order: no hull16 command.
+        self.assertFalse(
+            any(b.hull == 16 and b.order_hull for b in plan.builds)
+        )
+        self.assertTrue(
+            all(not b.order_hull for b in plan.builds if b.hull == 16)
+        )
         self.assertEqual(economy.planet(5).cargo[CARGO_CREDITS], 5000)
 
     def test_first_wave_and_freighter_do_not_double_charge_etech(self):

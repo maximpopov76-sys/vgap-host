@@ -1829,6 +1829,22 @@ class ScoutEngineBuildTests(unittest.TestCase):
         self.assertIn("transport", upgraded.reason)
         self.assertNotIn("Quantum", upgraded.reason)
 
+    def test_medium_freighter_colony_build_waits_for_engine_tech_ten(self):
+        # Hull 16 (200 kt hold) is a transport even under a colonizer role:
+        # at Etech 7 the hull is deferred, never built on Quantum Drive 7.
+        build = replace(self._scout_build(), hull=16, role="colonizer")
+        self.assertIsNone(
+            _prefer_scout_engine(self._world(), EconomyPlan(), build)
+        )
+
+    def test_medium_freighter_colony_build_takes_transwarp_at_ten(self):
+        build = replace(self._scout_build(), hull=16, role="colonizer")
+        world = self._world()
+        world.bases[5].Etech = 10
+        upgraded = _prefer_scout_engine(world, EconomyPlan(), build)
+        self.assertEqual(upgraded.engine, 9)
+        self.assertIn("transport", upgraded.reason)
+
 
 class FreighterTests(unittest.TestCase):
     def test_freighter_in_orbit_unloads(self):

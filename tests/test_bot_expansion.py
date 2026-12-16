@@ -577,6 +577,68 @@ class ScoutEngineTests(unittest.TestCase):
             7,
         )
 
+    def test_medium_freighter_colony_run_is_deferred_below_engine_ten(self):
+        # Hull 16 (Medium Freighter, 200 kt hold) is transport-class even
+        # when the expansion plan calls it a colonizer: engine tech 10 is a
+        # hard precondition, so at Etech 7 it is deferred, never engine 7.
+        self.assertEqual(
+            choose_engine(
+                ENGINES,
+                7,
+                hull_mass=60,
+                hull_engines=1,
+                hull_cargo=200,
+                role="colonizer",
+                hull_class="transport",
+            ),
+            0,
+        )
+
+    def test_medium_freighter_gets_transwarp_at_engine_ten(self):
+        self.assertEqual(
+            choose_engine(
+                ENGINES,
+                10,
+                hull_mass=60,
+                hull_engines=1,
+                hull_cargo=200,
+                role="colonizer",
+                hull_class="transport",
+            ),
+            9,
+        )
+
+    def test_small_freighter_keeps_the_scout_drive(self):
+        # Hull 15 (Small Freighter, 70 kt) is the early colonisation hull:
+        # its small hold keeps Quantum Drive 7.
+        self.assertEqual(
+            choose_engine(
+                ENGINES,
+                7,
+                hull_mass=30,
+                hull_engines=1,
+                hull_cargo=70,
+                role="colonizer",
+                hull_class="freighter",
+            ),
+            7,
+        )
+
+    def test_armed_cargo_hull_is_not_turned_into_a_transport(self):
+        # Cargo alone must not downgrade an armed hull to the logistics role.
+        self.assertEqual(
+            choose_engine(
+                ENGINES,
+                10,
+                hull_mass=170,
+                hull_engines=2,
+                hull_cargo=350,
+                role="scout",
+                hull_firepower=4,
+            ),
+            7,
+        )
+
     def test_medium_scout_gets_quantum_seven(self):
         # A medium freighter (mass 60) flying colonists is a scout too.
         self.assertEqual(

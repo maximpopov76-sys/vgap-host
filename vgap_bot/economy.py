@@ -247,6 +247,9 @@ class BasePlan:
     tech: dict[int, int] = field(default_factory=dict)
     reasons: list[str] = field(default_factory=list)
     reason_refs: list[str] = field(default_factory=list)
+    #: Tech levels the atomic pass wanted but could not pay: code ->
+    #: ``{target, native, cost, budget, reason}`` (explains a missing order).
+    tech_blocked: dict[int, dict] = field(default_factory=dict)
 
 
 @dataclass

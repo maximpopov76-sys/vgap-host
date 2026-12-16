@@ -1051,6 +1051,12 @@ LIGHT_SCOUT_MASS = 100
 #: logistics loop, never a scout).
 LOGISTICS_CARGO = 1000
 
+#: Cargo at or above which an unarmed hull is a transport even when the plan
+#: calls it a colonizer/scout: Medium/Large Freighters (200/1200/2600 kt) are
+#: the logistics loop and need the Transwarp drive, never the scout drive.
+#: A small hold (Small Freighter, 70 kt) keeps the early scout drive.
+TRANSPORT_CARGO = 200
+
 #: Quantum Drive 7 is engine tech 7 in the standard list.  A scout or
 #: colonizer below it cannot reach its targets, so the hull is deferred
 #: rather than built on the starting drive (user rule).
@@ -1071,16 +1077,29 @@ ROLE_ENGINE_TECH: dict[str, int] = {
 SCOUT_ENGINE = 7
 
 
-def dominant_engine_role(role: str, *, cargo: int = 0) -> str:
-    """Engine role of a hull after its hold is taken into account.
+def dominant_engine_role(
+    role: str,
+    *,
+    cargo: int = 0,
+    hull_class: str = "",
+    firepower: int = 0,
+) -> str:
+    """Engine role of a hull after its hold and class are taken into account.
 
     A multi-role hull can be ranked as a scout by the profile and still be
-    the logistics loop: with a 1000+ kt hold the transport role dominates,
-    so it gets the logistics drive, never the scout drive (user rule).  A
-    small hold keeps the role the caller gave it -- early scouting and
-    colonisation stay on Quantum Drive 7.
+    the logistics loop: a transport-class hull, a 1000+ kt hold, or an
+    unarmed hull with a 200+ kt hold gets the logistics drive, never the
+    scout drive (user rule).  A small hold keeps the role the caller gave
+    it -- early scouting and colonisation stay on Quantum Drive 7 -- and an
+    armed hull is never downgraded to a transport by its cargo alone.
     """
-    if role in ("scout", "colonizer") and cargo >= LOGISTICS_CARGO:
+    if role not in ("scout", "colonizer"):
+        return role
+    if hull_class == "transport":
+        return "transport"
+    if cargo >= LOGISTICS_CARGO:
+        return "transport"
+    if cargo >= TRANSPORT_CARGO and firepower <= 0:
         return "transport"
     return role
 
@@ -1095,6 +1114,8 @@ def choose_engine(
     hull_id: int | None = None,
     role: str | None = None,
     hull_cargo: int = 0,
+    hull_class: str = "",
+    hull_firepower: int = 0,
     profile: hull_roles.HullProfile | None = None,
 ) -> int:
     """Engine for a new hull under the role rules, else the cheapest.
@@ -1103,8 +1124,9 @@ def choose_engine(
     drive at or below that tech: scouts and colonizers need engine tech
     :data:`SCOUT_ENGINE_TECH` (Quantum Drive 7 in the standard list) and are
     deferred (0) below it, transports/logistics take the highest drive the
-    base can build.  A 1000+ kt hold always counts as logistics even when
-    the caller passed a scout/colonizer role (:func:`dominant_engine_role`).
+    base can build.  A transport-class hull or a 200+ kt unarmed hold always
+    counts as logistics even when the caller passed a scout/colonizer role
+    (:func:`dominant_engine_role`).
     Engine tech 1 (the starting drive) is never handed to such a role: a
     ship that cannot move is worse than no ship (user rule).  With a
     *profile* its recommendation breaks ties among the legal drives.
@@ -1136,7 +1158,10 @@ def choose_engine(
         if info is not None:
             hull_cargo = int(info.cargo)
     wanted_role = dominant_engine_role(
-        role or ("scout" if scout else ""), cargo=hull_cargo
+        role or ("scout" if scout else ""),
+        cargo=hull_cargo,
+        hull_class=hull_class,
+        firepower=hull_firepower,
     )
     target = ROLE_ENGINE_TECH.get(wanted_role)
     if target is not None:

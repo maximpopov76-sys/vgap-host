@@ -52,8 +52,10 @@ from .expansion import (
 )
 from .hullfunc import FUNC_ALCHEMY
 from .military import (
+    BEAMS,
     ENGINES,
     HULLS,
+    TORPS,
     MISSION_GATHER_SUPPLIES,
     BuildCost,
     MilitaryPlan,
@@ -61,6 +63,7 @@ from .military import (
     TASK_RANK_CARGO,
     TASK_RANK_NAMES,
     alchemy_goal,
+    classify_hull,
     classify_ship,
     hull_has_function,
     military_commands,
@@ -460,6 +463,7 @@ def planet_commands(
     turn: int = 0,
     race: int = 0,
     world: World | None = None,
+    military=None,
 ) -> list[TrnCommand]:
     """Translate planet and base plans into TRN orders."""
     commands: list[TrnCommand] = []
@@ -654,17 +658,97 @@ def planet_commands(
                 inputs={"base": base.base_id, "planet": base.planet_id},
             )
         for code, level in sorted(base.tech.items()):
+            build = next(
+                (
+                    item
+                    for item in (military.builds if military is not None else [])
+                    if item.base_id == base.base_id and item.order_hull
+                ),
+                None,
+            )
+            tech_info = dict(
+                ((build.inputs or {}).get("tech") or {})
+                if build is not None
+                else {}
+            )
+            code_key = f"{code:#04x}"
+            part = ""
+            if build is not None:
+                if code == 0x29:
+                    spec = ENGINES.get(build.engine)
+                    part = f"engine {build.engine}"
+                elif code == 0x2A:
+                    spec = HULLS.get(build.hull)
+                    part = f"hull {build.hull}"
+                elif code == 0x2B:
+                    spec = BEAMS.get(build.beam)
+                    part = f"beam {build.beam}"
+                else:
+                    spec = TORPS.get(build.torp)
+                    part = f"torpedo {build.torp}"
+                if spec is not None:
+                    part = f"{part} ({spec.name})"
+            tech_inputs = {"base": base.base_id, "level": level}
+            if tech_info:
+                tech_inputs.update(
+                    {
+                        "tech": tech_info,
+                        "build": (
+                            {
+                                "hull": build.hull,
+                                "role": build.role,
+                                "engine": build.engine,
+                                "beam": build.beam,
+                            }
+                            if build is not None
+                            else None
+                        ),
+                        "constraints": ["C_ATOMIC_TECH"],
+                    }
+                )
+            alternatives = [
+                {
+                    "option": f"buy {other} tech",
+                    "why_not": why,
+                }
+                for other, why in (
+                    tech_info.get("why_not_bought") or {}
+                ).items()
+                if other != code_key
+            ]
+            if tech_info:
+                alternatives.append(
+                    {
+                        "option": "skip the tech and the hull",
+                        "why_not": (
+                            "the ordered hull needs this level; without it "
+                            "the build is deferred instead of downgraded"
+                        ),
+                    }
+                )
             record(
                 TrnCommand.words(code, base.base_id, level),
                 summary=(
                     f"base {base.base_id}: tech 0x{code:02X} -> {level}"
                 ),
                 reason=(
-                    "raise the cheapest useful technology level while "
-                    "credits stay above the reserve"
+                    (
+                        f"atomic tech: {part} of the ordered hull "
+                        f"{build.hull if build is not None else '?'} needs "
+                        f"{level}; tech cost "
+                        f"{tech_info.get('tech_cost', 0)} mc + build "
+                        f"{tech_info.get('build_cost', {}).get('credits', 0)} mc"
+                        " paid from the base budget"
+                    )
+                    if tech_info
+                    else (
+                        "raise the cheapest useful technology level while "
+                        "credits stay above the reserve"
+                    )
                 ),
                 rule_ref=_unique(base_refs, "heuristic:cheapest-tech"),
-                inputs={"base": base.base_id, "level": level},
+                inputs=tech_inputs,
+                alternatives=alternatives or None,
             )
     return commands
 
@@ -2297,6 +2381,7 @@ def build_commands(
             turn=turn,
             race=race,
             world=plan.world,
+            military=plan.military,
         )
         + ship_commands(
             plan.economy,
@@ -2688,10 +2773,15 @@ def _prefer_scout_engine(
         hull_id=build.hull,
         role=build.role,
         hull_cargo=int(getattr(hull, "cargo", 0) or 0),
+        hull_class=classify_hull(build.hull),
+        hull_firepower=int(getattr(hull, "firepower", 0) or 0),
         profile=profile,
     )
     effective = dominant_engine_role(
-        build.role, cargo=int(getattr(hull, "cargo", 0) or 0)
+        build.role,
+        cargo=int(getattr(hull, "cargo", 0) or 0),
+        hull_class=classify_hull(build.hull),
+        firepower=int(getattr(hull, "firepower", 0) or 0),
     )
     # Never leave a role hull on the starting drive.
     if chosen <= 0:

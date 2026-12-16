@@ -514,7 +514,13 @@ def hull_slot(race: int, hull_id: int) -> int | None:
 
 @dataclass(frozen=True)
 class ComponentSpec:
-    """One engine, beam or torpedo launcher type."""
+    """One engine, beam or torpedo launcher type.
+
+    ``kill``/``expl`` are the combat properties of a beam from
+    ``beamspec.dat`` (killing power and explosion chance); they stay 0 for
+    engines/torpedoes and for the built-in fallback list, which only carries
+    the price and mineral data.
+    """
 
     id: int
     name: str
@@ -523,6 +529,8 @@ class ComponentSpec:
     t: int
     d: int
     m: int
+    kill: int = 0
+    expl: int = 0
 
 
 #: Engine drives: id, name, tech, mc, T, D, M.
@@ -689,11 +697,19 @@ def _read_beams(path: Path) -> tuple[dict[int, ComponentSpec], dict[int, int]]:
     mass: dict[int, int] = {}
     for index in range(min(len(_BUILTIN_BEAMS), len(raw) // 36)):
         record = raw[index * 36 : (index + 1) * 36]
-        cost, trit, dura, moly, weight, tech, _kill, _expl = struct.unpack_from(
+        cost, trit, dura, moly, weight, tech, kill, expl = struct.unpack_from(
             "<8H", record, 20
         )
         beams[index + 1] = ComponentSpec(
-            index + 1, _ship_name(record[:20]), tech, cost, trit, dura, moly
+            index + 1,
+            _ship_name(record[:20]),
+            tech,
+            cost,
+            trit,
+            dura,
+            moly,
+            kill=kill,
+            expl=expl,
         )
         mass[index + 1] = weight
     return beams, mass
@@ -2707,6 +2723,7 @@ def assign_tasks(
     assignments: dict[int, RoleAssignment] | None = None,
     paired_loads: set[int] | frozenset[int] = frozenset(),
     fuel_queue: dict[int, int] | None = None,
+    contracts=None,
 ) -> list[ShipTask]:
     """Give each useful ship the best campaign it can handle.
 
@@ -2911,6 +2928,30 @@ def assign_tasks(
             waypoint = waypoint or _patrol_point(world, ship)
 
         reason = cancel_reason or campaign.reason
+        if contracts is not None:
+            contract = contracts.get(role.ship_id)
+            if contract is not None:
+                # A contracted ship keeps its role: the campaign may not
+                # hand it a mission the contract forbids (a scout contract
+                # must never be turned into a kill/intercept order).  Drop
+                # the campaign for this ship instead of recording a
+                # violation later.
+                probe = ShipTask(
+                    ship_id=role.ship_id,
+                    role=role.role,
+                    mission=mission,
+                    waypoint=waypoint,
+                    target_id=target_id,
+                    enemy=enemy,
+                    speed=0,
+                    reason=reason,
+                    assigned_role=role.role,
+                )
+                if not ship_contracts.contract_allows_task(
+                    contract, probe, assignments, world
+                ):
+                    used.discard(role.ship_id)
+                    continue
         distance = (
             world.map.distance((ship.xShip, ship.yShip), waypoint)
             if waypoint is not None
@@ -3119,6 +3160,15 @@ class HullBuild:
     #: False for a parts-only order: store components now, build the hull
     #: on a later turn when everything is in the base storage.
     order_hull: bool = True
+    #: Rejected candidates of the same decision with their computed reason
+    #: (e.g. "hull17 ...: mass 130 > 100").
+    alternatives: list[dict] = field(default_factory=list)
+    #: Constraint ids the planner really applied to this order
+    #: (``C_FIRST_WAVE_HULL``, ``C_ATOMIC_TECH``, ...).
+    constraints: list[str] = field(default_factory=list)
+    #: Extra explained facts for the decision inputs (hull properties,
+    #: engine/beam specs, price, tech budget and payment).
+    inputs: dict = field(default_factory=dict)
 
 
 def _part_cost(spec: ComponentSpec, count: int) -> BuildCost:
@@ -3242,21 +3292,47 @@ def _deferred_build(
     )
 
 
+def beam_strength(spec: ComponentSpec) -> tuple[int, int, int, int]:
+    """Capability rank of a beam inside its tech class.
+
+    The combat properties the ship list provides come first (killing power,
+    explosion chance), then price, then id.  No hull/beam id or name is
+    special-cased.  The capture bonus of a beam is not part of
+    ``ComponentSpec`` (it lives in fields the bot does not parse), so the
+    documented rule of the first wave is the entry-level armed beam: the
+    lowest legal tech class, best beam inside it, no weapon-tech purchase.
+    """
+    return (spec.kill, spec.expl, spec.cost, spec.id)
+
+
 def _pick_scout_beam(
     w_tech: int,
     store: list[int],
     *,
     cheapest: bool = True,
 ) -> int:
-    """Beam for first-wave scouts: prefer X-Ray Laser (id 2) when legal.
+    """Entry-level armed beam for a first-wave scout, preferring stored parts.
 
-    Falls back to normal cheapest legal beam if X-Ray is unavailable.
+    A first-wave scout is a cheap expansion hull: it must not buy weapon tech
+    to arm itself, so only the lowest legal beam-tech class is considered and
+    the best beam inside it follows :func:`beam_strength` over ``BEAMS`` (the
+    same table the build uses).  With Wtech 1 that is Laser vs X-Ray, and the
+    stronger (pricier) X-Ray wins; a mutated ship list changes the answer.
+    ``cheapest`` is kept for the callers/backward compatibility.
     """
-    preferred = 2  # X-Ray Laser
-    spec = BEAMS.get(preferred)
-    if spec is not None and spec.tech <= w_tech:
-        return preferred
-    return _pick_component(BEAMS, w_tech, store, cheapest=cheapest)
+    valid = [
+        beam_id for beam_id, spec in BEAMS.items() if spec.tech <= w_tech
+    ]
+    if not valid:
+        return 0
+    lowest = min(BEAMS[beam_id].tech for beam_id in valid)
+    tier = [beam_id for beam_id in valid if BEAMS[beam_id].tech == lowest]
+
+    def key(beam_id: int) -> tuple[int, tuple[int, int, int, int]]:
+        stored = store[beam_id - 1] if beam_id - 1 < len(store) else 0
+        return (1 if stored else 0, beam_strength(BEAMS[beam_id]))
+
+    return max(tier, key=key)
 
 
 def _make_build(
@@ -3896,11 +3972,27 @@ def _choose_build(
         )
         hull = HULLS.get(hull_id) if hull_id is not None else None
         slot = hull_slot(race, hull_id) if hull_id is not None else None
-        if hull is not None and slot is not None and hull.tech <= h_tech:
+        if hull is not None and slot is not None:
             role = freighter_need.role or "transport"
             engine, drive = _scout_drive(
                 hull, e_tech, profile, role=role
             )
+            if hull.tech > h_tech:
+                # The hull itself is not legal yet: still a deferral, with
+                # the drive rule in the reason (both missing levels are the
+                # reason why nothing was ordered).
+                return _deferred_build(
+                    base,
+                    planet,
+                    hull,
+                    slot,
+                    role=role,
+                    reason=(
+                        f"{freighter_need.reason}; deferred: hull tech "
+                        f"{hull.tech} is not available at Htech {h_tech}; "
+                        f"{drive}"
+                    ),
+                )
             for candidate in _engine_candidates(engine):
                 build = _make_build(
                     base,
@@ -3934,37 +4026,11 @@ def _choose_build(
                         "heuristic:role-engine",
                     ],
                 )
-            # No usable drive for the freighter: a deferred order emits no
-            # command but still occupies the base slot, so nothing else was
-            # ever built (base idle for the whole early game).  Try the
-            # cheapest legal hull first and keep the deferral only when even
-            # that cannot be paid.
-            if e_tech >= 2:
-                for _, other, other_slot in fallback:
-                    build = _make_build(
-                        base,
-                        planet,
-                        other,
-                        other_slot,
-                        available,
-                        composition,
-                        cheapest=True,
-                        techs=techs,
-                    )
-                    if build is not None:
-                        return replace(
-                            build,
-                            reason=(
-                                f"{freighter_need.reason}; freighter "
-                                f"deferred: {drive}; build {other.name} "
-                                "instead so the base does not idle"
-                            ),
-                            rule_refs=[
-                                "expert:E2",
-                                "heuristic:no-idle-base",
-                                *build.rule_refs,
-                            ],
-                        )
+            # No usable drive for the freighter: the order is deferred.  A
+            # transport without its engine-9 drive is never replaced by a
+            # different hull (user rule): that fallback built Medium
+            # Freighters on engine 7 under the name of the deferred
+            # freighter.  The deferred HullBuild emits no TRN command.
             return _deferred_build(
                 base,
                 planet,
@@ -4163,7 +4229,10 @@ def _scout_drive(
     (user rule).
     """
     effective = expansion_rules.dominant_engine_role(
-        role, cargo=int(getattr(hull, "cargo", 0) or 0)
+        role,
+        cargo=int(getattr(hull, "cargo", 0) or 0),
+        hull_class=classify_hull(hull.id),
+        firepower=int(getattr(hull, "firepower", 0) or 0),
     )
     engine = expansion_rules.choose_engine(
         ENGINES,
@@ -4174,6 +4243,8 @@ def _scout_drive(
         hull_id=hull.id,
         role=role,
         hull_cargo=int(getattr(hull, "cargo", 0) or 0),
+        hull_class=classify_hull(hull.id),
+        hull_firepower=int(getattr(hull, "firepower", 0) or 0),
         profile=profile,
     )
     if engine <= 0:
@@ -4201,6 +4272,40 @@ def _scout_drive(
     return engine, note
 
 
+def _hull_properties(hull: HullSpec) -> dict:
+    """The hull facts a decision needs to explain its choice."""
+    return {
+        "id": hull.id,
+        "name": hull.name,
+        "mass": hull.mass,
+        "cargo": hull.cargo,
+        "weapon": hull.weapon,
+        "torp": hull.torp,
+        "bays": hull.bays,
+        "engines": hull.engines,
+        "tech": hull.tech,
+        "cost": hull.cost,
+        "firepower": hull.firepower,
+    }
+
+
+def _component_properties(spec: ComponentSpec | None) -> dict | None:
+    if spec is None:
+        return None
+    data = {
+        "id": spec.id,
+        "name": spec.name,
+        "tech": spec.tech,
+        "cost": spec.cost,
+        "t": spec.t,
+        "d": spec.d,
+        "m": spec.m,
+    }
+    if spec.kill or spec.expl:
+        data.update({"kill": spec.kill, "expl": spec.expl})
+    return data
+
+
 def _first_wave_build(
     world: World,
     planet: WorldPlanet,
@@ -4215,41 +4320,128 @@ def _first_wave_build(
 
     Absolute first-wave limits are never relaxed by a ``hull_roles`` profile:
     the hull must be a small, cheap, non-specialized cargo ship that can
-    actually scout/colonize.  The drive is chosen for a scout: the profile's
-    recommended engine when the base's effective Etech allows it and the hull
-    can be paid; otherwise the cheapest legal drive is used and the reason
-    says why.
+    actually scout/colonize.  The drive is chosen for a scout: the best legal
+    drive of the scout/logistics role, and the beam is the strongest legal
+    one.  Every rejected candidate is kept with the reason computed from its
+    own properties (mass, cargo, kind, tech, price), so the decision can show
+    *why* the hull was chosen instead of a static phrase.
     """
     base = world.base_at(planet.id)
     if base is None or base.buildhull:
         return None
-    e_tech, h_tech, w_tech, _t_tech = _effective_techs(base, techs)
+    e_tech, h_tech, w_tech, t_tech = _effective_techs(base, techs)
     race = own_race(world)
+    available = {
+        CARGO_T: _available(planet, economy, CARGO_T, planet.mined("T")),
+        CARGO_D: _available(planet, economy, CARGO_D, planet.mined("D")),
+        CARGO_M: _available(planet, economy, CARGO_M, planet.mined("M")),
+        CARGO_CREDITS: _available(
+            planet, economy, CARGO_CREDITS, planet.credits
+        ),
+    }
+    alternatives: list[dict] = []
+    constraints: set[str] = set()
     candidates: list[tuple] = []
-    for hull_id in allowed:
+
+    def reject(
+        hull: HullSpec,
+        reasons: list[tuple[str, str]],
+        *,
+        slot: int | None = None,
+    ) -> None:
+        for constraint, text in reasons:
+            constraints.add(constraint)
+        alternatives.append(
+            {
+                "option": f"hull{hull.id} {hull.name}",
+                "why_not": "; ".join(text for _constraint, text in reasons),
+                "constraints": sorted({item[0] for item in reasons}),
+                "properties": _hull_properties(hull),
+                "slot": slot,
+            }
+        )
+
+    for hull_id in sorted(allowed):
         hull = HULLS.get(hull_id)
-        if hull is None or hull.cargo <= 0:
+        if hull is None:
             continue
-        # Absolute first-wave limits (profile cannot override these).
-        if hull.mass > expansion_rules.LIGHT_SCOUT_MASS:
-            continue
-        if hull.cargo > 200:
-            continue
-        if is_support_hull(hull_id, race) or is_terraformer(hull_id, race):
-            continue
-        if classify_hull(hull_id) == "transport":
-            continue
+        reasons: list[tuple[str, str]] = []
+        if hull.cargo <= 0:
+            reasons.append(
+                ("C_FIRST_WAVE_HULL", f"cargo {hull.cargo} is not a hold")
+            )
+        else:
+            if hull.mass > expansion_rules.LIGHT_SCOUT_MASS:
+                reasons.append(
+                    (
+                        "C_FIRST_WAVE_HULL",
+                        f"mass {hull.mass} > {expansion_rules.LIGHT_SCOUT_MASS}",
+                    )
+                )
+            if hull.cargo > 200:
+                reasons.append(
+                    ("C_FIRST_WAVE_HULL", f"cargo {hull.cargo} > 200")
+                )
+            if is_support_hull(hull_id, race) or is_terraformer(
+                hull_id, race
+            ):
+                kind = (
+                    "terraformer"
+                    if is_terraformer(hull_id, race)
+                    else "support"
+                )
+                reasons.append(
+                    (
+                        "C_FIRST_WAVE_HULL",
+                        f"is a {kind} hull (reserved for its own phase)",
+                    )
+                )
+            if classify_hull(hull_id) == "transport":
+                reasons.append(
+                    (
+                        "C_FIRST_WAVE_HULL",
+                        f"is a transport ({hull.cargo} kt hold): logistics, "
+                        "not a first-wave scout",
+                    )
+                )
+            if hull.weapon > 1 or hull.torp or hull.bays:
+                reasons.append(
+                    (
+                        "C_FIRST_WAVE_HULL",
+                        "is armed beyond a light scout "
+                        f"(weapons {hull.weapon}, torpedoes {hull.torp}, "
+                        f"bays {hull.bays})",
+                    )
+                )
         slot = hull_slot(race, hull_id)
-        if slot is None or hull.tech > h_tech:
+        if slot is None:
+            reasons.append(
+                (
+                    "C_FIRST_WAVE_HULL",
+                    f"is not in the truehull of race {race}",
+                )
+            )
+        elif hull.tech > h_tech:
+            reasons.append(
+                (
+                    "C_ATOMIC_BUILD",
+                    f"hull tech {hull.tech} > Htech {h_tech}",
+                )
+            )
+        if reasons:
+            reject(hull, reasons, slot=slot)
             continue
-        engine, _drive = _scout_drive(hull, e_tech, profile)
+        engine, drive = _scout_drive(hull, e_tech, profile)
+        beam = (
+            _pick_scout_beam(w_tech, base.Bstore, cheapest=True)
+            if hull.weapon
+            else 0
+        )
         engine_spec = ENGINES.get(engine)
+        beam_spec = BEAMS.get(beam)
         engine_cost = (
             engine_spec.cost * max(1, hull.engines) if engine_spec else 0
         )
-        # Scout beam: prefer X-Ray Laser (id 2) when legal/payable; fallback cheapest.
-        beam = _pick_scout_beam(w_tech, base.Bstore, cheapest=True) if hull.weapon else 0
-        beam_spec = BEAMS.get(beam)
         beam_cost = beam_spec.cost * hull.weapon if beam_spec else 0
         armed = 1 if hull.weapon else 0
         price = (
@@ -4260,22 +4452,96 @@ def _first_wave_build(
             + engine_cost
             + beam_cost
         )
-        # Minimal total cost; armed preferred over unarmed at equal price.
-        candidates.append((price, 0 if armed else 1, hull.mass, hull_id, hull, slot, engine, beam))
+        hull_checks = [
+            {
+                "constraint": "C_FIRST_WAVE_HULL",
+                "field": "mass",
+                "value": hull.mass,
+                "limit": expansion_rules.LIGHT_SCOUT_MASS,
+                "ok": hull.mass <= expansion_rules.LIGHT_SCOUT_MASS,
+            },
+            {
+                "constraint": "C_FIRST_WAVE_HULL",
+                "field": "cargo",
+                "value": hull.cargo,
+                "limit": 200,
+                "ok": 0 < hull.cargo <= 200,
+            },
+            {
+                "constraint": "C_FIRST_WAVE_HULL",
+                "field": "kind",
+                "value": classify_hull(hull_id),
+                "limit": "not support/terraformer/transport",
+                "ok": True,
+            },
+            {
+                "constraint": "C_ENGINE_ROLE",
+                "field": "engine",
+                "value": engine,
+                "limit": expansion_rules.ROLE_ENGINE_TECH.get(
+                    expansion_rules.dominant_engine_role(
+                        "scout",
+                        cargo=hull.cargo,
+                        hull_class=classify_hull(hull_id),
+                        firepower=hull.firepower,
+                    ),
+                    0,
+                ),
+                "ok": engine > 0,
+            },
+        ]
+        if engine <= 0:
+            constraints.add("C_ENGINE_ROLE")
+            alternatives.append(
+                {
+                    "option": f"hull{hull_id} {hull.name}",
+                    "why_not": drive,
+                    "constraints": ["C_ENGINE_ROLE"],
+                    "properties": _hull_properties(hull),
+                    "slot": slot,
+                }
+            )
+        candidates.append(
+            (
+                price,
+                0 if armed else 1,
+                hull.mass,
+                hull_id,
+                hull,
+                slot,
+                engine,
+                beam,
+                drive,
+                hull_checks,
+            )
+        )
     candidates.sort()
-    available = {
-        CARGO_T: _available(planet, economy, CARGO_T, planet.mined("T")),
-        CARGO_D: _available(planet, economy, CARGO_D, planet.mined("D")),
-        CARGO_M: _available(planet, economy, CARGO_M, planet.mined("M")),
-        CARGO_CREDITS: _available(
-            planet, economy, CARGO_CREDITS, planet.credits
-        ),
-    }
 
-    def described(build: HullBuild, hull: HullSpec, engine: int) -> HullBuild:
+    def described(
+        build: HullBuild,
+        hull: HullSpec,
+        engine: int,
+        beam: int,
+        hull_checks: list[dict],
+    ) -> HullBuild:
         _engine, drive = _scout_drive(hull, e_tech, profile)
         if engine != _engine:
             drive = f"engine {engine} (the chosen drive could not be paid)"
+        engine_spec = ENGINES.get(engine)
+        beam_spec = BEAMS.get(beam)
+        engine_cost = (
+            engine_spec.cost * max(1, hull.engines) if engine_spec else 0
+        )
+        beam_cost = beam_spec.cost * hull.weapon if beam_spec else 0
+        price = (
+            hull.cost
+            + hull.ele_t
+            + hull.ele_d
+            + hull.ele_m
+            + engine_cost
+            + beam_cost
+        )
+        own_alternatives = list(alternatives)
         return replace(
             build,
             role="scout",
@@ -4284,9 +4550,46 @@ def _first_wave_build(
                 f"{drive}"
             ),
             rule_refs=("expert:E7", "heuristic:first-wave", "mech:fuel"),
+            alternatives=own_alternatives,
+            constraints=sorted(constraints | {"C_FIRST_WAVE_HULL"}),
+            inputs={
+                "hull": _hull_properties(hull),
+                "engine": _component_properties(engine_spec),
+                "beam": _component_properties(beam_spec),
+                "price": {
+                    "credits": price,
+                    "hull": hull.cost,
+                    "engine": engine_cost,
+                    "beam": beam_cost,
+                    "minerals": {
+                        "tritanium": hull.ele_t,
+                        "duranium": hull.ele_d,
+                        "molybdenum": hull.ele_m,
+                    },
+                },
+                "base_tech": {
+                    "E": e_tech,
+                    "H": h_tech,
+                    "W": w_tech,
+                    "T": t_tech,
+                },
+                "available": dict(available),
+                "checks": hull_checks,
+            },
         )
 
-    for _price, _unarmed, _mass, _hull_id, hull, slot, engine, beam in candidates:
+    for (
+        _price,
+        _unarmed,
+        _mass,
+        _hull_id,
+        hull,
+        slot,
+        engine,
+        beam,
+        _drive,
+        _checks,
+    ) in candidates:
         if engine <= 0:
             continue
         build = _make_build(
@@ -4301,32 +4604,76 @@ def _first_wave_build(
             engine=engine,
             beam=beam if hull.weapon else None,
         )
-        if build is None and hull.weapon and beam != 1:
-            # X-Ray preferred but not payable: fallback to cheapest legal beam.
-            fallback_beam = _pick_component(BEAMS, w_tech, base.Bstore, cheapest=True)
-            if fallback_beam and fallback_beam != beam:
-                build = _make_build(
-                    base,
-                    planet,
-                    hull,
-                    slot,
-                    available,
-                    composition,
-                    cheapest=True,
-                    techs=techs,
-                    engine=engine,
-                    beam=fallback_beam,
-                )
-        if build is not None:
-            return described(build, hull, engine)
+        if build is None:
+            alternatives.append(
+                {
+                    "option": f"hull{hull.id} {hull.name}",
+                    "why_not": (
+                        f"not payable: price {_price} mc / "
+                        f"{hull.ele_t}T {hull.ele_d}D {hull.ele_m}M "
+                        f"exceeds the available "
+                        f"{available[CARGO_CREDITS]} mc / "
+                        f"{available[CARGO_T]}T {available[CARGO_D]}D "
+                        f"{available[CARGO_M]}M"
+                    ),
+                    "constraints": [],
+                    "properties": _hull_properties(hull),
+                    "slot": slot,
+                }
+            )
+            continue
+        for (
+            other_price,
+            _other_unarmed,
+            _other_mass,
+            _other_id,
+            other,
+            _other_slot,
+            _other_engine,
+            _other_beam,
+            _other_drive,
+            _other_checks,
+        ) in candidates:
+            if other.id == hull.id:
+                continue
+            if _other_engine <= 0:
+                continue
+            alternatives.append(
+                {
+                    "option": f"hull{other.id} {other.name}",
+                    "why_not": (
+                        f"more expensive: price {other_price} mc vs the "
+                        f"chosen {_price} mc"
+                        if other_price > _price
+                        else (
+                            f"same price {other_price} mc but the chosen "
+                            f"hull is armed first / lighter"
+                        )
+                    ),
+                    "constraints": [],
+                    "properties": _hull_properties(other),
+                    "slot": _other_slot,
+                }
+            )
+        return described(build, hull, engine, beam, _checks)
     # No scout drive (tech or money): defer the hull instead of filling the
     # slot with the starting drive (user rule).
-    for _price, _unarmed, _mass, _hull_id, hull, slot, engine, _beam in candidates:
+    for (
+        _price,
+        _unarmed,
+        _mass,
+        _hull_id,
+        hull,
+        slot,
+        engine,
+        _beam,
+        drive,
+        _checks,
+    ) in candidates:
         if engine > 0:
             # Had a valid engine but could not pay/build; try next.
             continue
-        drive = _scout_drive(hull, e_tech, profile)[1]
-        return _deferred_build(
+        deferred = _deferred_build(
             base,
             planet,
             hull,
@@ -4334,17 +4681,51 @@ def _first_wave_build(
             role="scout",
             reason=f"first wave deferred: {drive}",
         )
+        return replace(
+            deferred,
+            alternatives=list(alternatives),
+            constraints=sorted(constraints | {"C_FIRST_WAVE_HULL"}),
+            inputs={
+                "hull": _hull_properties(hull),
+                "engine": None,
+                "beam": None,
+                "base_tech": {
+                    "E": e_tech,
+                    "H": h_tech,
+                    "W": w_tech,
+                    "T": t_tech,
+                },
+                "available": dict(available),
+                "checks": _checks,
+            },
+        )
     # Engines existed but none payable as a full build: defer cheapest.
     if candidates:
-        _price, _unarmed, _mass, _hull_id, hull, slot, engine, _beam = candidates[0]
-        _engine, drive = _scout_drive(hull, e_tech, profile)
-        return _deferred_build(
+        (
+            _price,
+            _unarmed,
+            _mass,
+            _hull_id,
+            hull,
+            slot,
+            _engine,
+            _beam,
+            drive,
+            _checks,
+        ) = candidates[0]
+        deferred = _deferred_build(
             base,
             planet,
             hull,
             slot,
             role="scout",
             reason=f"first wave deferred: {drive}",
+        )
+        return replace(
+            deferred,
+            alternatives=list(alternatives),
+            constraints=sorted(constraints | {"C_FIRST_WAVE_HULL"}),
+            inputs={"hull": _hull_properties(hull)},
         )
     return None
 
@@ -5292,7 +5673,18 @@ def build_commands(
             "hull": build.hull,
             "role": build.role,
             "credits": build.cost.credits,
+            "engine": build.engine,
+            "beam": build.beam,
+            "beam_count": build.beam_count,
+            "torp": build.torp,
+            "torp_count": build.torp_count,
+            "hull_slot": build.hull_slot,
         }
+        if build.inputs:
+            inputs.update(build.inputs)
+        if build.constraints:
+            inputs["constraints"] = list(build.constraints)
+        alternatives = list(build.alternatives)
         parts = (
             (CMD_BASE_ENGINES, build.estore, "engines"),
             (CMD_BASE_HULLS, build.hstore, "hulls"),
@@ -5365,6 +5757,7 @@ def build_commands(
             reason=reason,
             rule_ref=_unique_refs(*build_refs),
             inputs=inputs,
+            alternatives=alternatives or None,
             confidence=0.6,
         )
         for code, value in sorted(build.cargo.items()):
@@ -7511,18 +7904,28 @@ def idle_tasks(
                     if refusal:
                         reason += f": {refusal}"
                 else:
-                    task_role = "scout"
-                    if _sensor_sweep_useful(
-                        world, position, threats
-                    ) and not _sweep_blocked(
-                        parking_book, ship.ID, position, world.turn
-                    ) and not _point_avoided(
-                        parking_book, ship.ID, position
+                    # Keep the ship's own role: a freighter is never
+                    # relabelled a scout by the idle pass (role contract,
+                    # ATTENTION.md 3.6).  Only a real scout sweeps; a dry
+                    # freighter holds in space until a tanker reaches it.
+                    task_role = role.role or "scout"
+                    if (
+                        task_role == "scout"
+                        and _sensor_sweep_useful(world, position, threats)
+                        and not _sweep_blocked(
+                            parking_book, ship.ID, position, world.turn
+                        )
+                        and not _point_avoided(
+                            parking_book, ship.ID, position
+                        )
                     ):
                         mission = MISSION_SENSOR_SWEEP
                         reason = "idle: dry scout sweeps in place"
                     else:
-                        reason = "idle: dry scout holds in space"
+                        mission = 0
+                        reason = (
+                            f"idle: dry {task_role or 'ship'} holds in space"
+                        )
                 if source is not None:
                     reason += (
                         f"; nearest fuel source #{source[1].id} at "
@@ -13321,6 +13724,7 @@ def diversify_fleet(
     *,
     min_ships: int = DIVERSIFY_MIN_SHIPS,
     threats=(),
+    contracts=None,
 ) -> list[ShipTask]:
     """Split a fleet that all flies one ``(warp, mission)`` vector into roles.
 
@@ -13396,6 +13800,22 @@ def diversify_fleet(
             reason = f"diversify: patrol own world #{planet_id}"
         else:
             continue
+        if contracts is not None:
+            contract = contracts.get(tasks[index].ship_id)
+            if contract is not None:
+                probe = replace(
+                    tasks[index],
+                    mission=new_mission,
+                    waypoint=destination,
+                    reason=reason,
+                    enemy=(
+                        enemy_owner if new_mission == MISSION_KILL else 0
+                    ),
+                )
+                if not ship_contracts.contract_allows_task(
+                    contract, probe, {}, world
+                ):
+                    continue
         tasks[index] = _task_to(
             world,
             tasks[index],
@@ -15077,10 +15497,22 @@ def _apply_atomic_tech(
     if target > current:
         cost = _tech_cost(current, target)
         if budget < cost:
+            base_plan.tech_blocked[code] = {
+                "target": target,
+                "native": native,
+                "current": current,
+                "cost": cost,
+                "budget": budget,
+                "reason": (
+                    f"tech {code:#04x} -> {target} costs {cost} mc but only "
+                    f"{budget} mc remain after the other orders"
+                ),
+            }
             return None
         plan.cargo[CARGO_CREDITS] = budget - cost
     elif target < current:
         plan.cargo[CARGO_CREDITS] = budget + _tech_cost(target, current)
+    base_plan.tech_blocked.pop(code, None)
     base_plan.reasons = [
         reason
         for reason in base_plan.reasons
@@ -15248,6 +15680,32 @@ def plan_military(
                 turn=world.turn,
                 reason="recon complete: scout keeps recon/colonisation cycle",
                 rule_ref="L1:recon-complete",
+                phase=contract_phase,
+            )
+        # A contract role must match the hull that carries it.  A freighter
+        # that served as a first-wave scout in recon cannot stay locked as a
+        # "scout" for the whole logistics game: once the phase is over, the
+        # scout stage is complete and the ship returns to the reserve role
+        # through the same explicit, logged transition.  Real scout hulls
+        # keep their contract (the persistent recon cycle).
+        for ship_id, contract in list(contract_book.ships.items()):
+            if contract.role != ship_contracts.ROLE_SCOUT:
+                continue
+            entry = world.ships.get(ship_id)
+            if entry is None:
+                continue
+            if classify_hull(entry.hull) == "scout":
+                continue
+            ship_contracts.transition_contract(
+                contract_book,
+                ship_id,
+                ship_contracts.ROLE_OTHER,
+                turn=world.turn,
+                reason=(
+                    f"scout stage complete: hull {entry.hull} is not a "
+                    "scout, the ship returns to the reserve role"
+                ),
+                rule_ref="L1:hull-not-scout",
                 phase=contract_phase,
             )
     # C0+A1: the per-ship intent ledger.  It is loaded next to the books and
@@ -15493,9 +15951,10 @@ def plan_military(
         campaigns,
         roles,
         max_tasks=settings.max_tasks,
-        reserved=hisss_ids,
+        reserved=set(hisss_ids) | set(first_wave_ids),
         assignments=assignments,
         fuel_queue=fuel_queue,
+        contracts=contract_book,
     )
     if economy is not None:
         # A freighter that reached a wave-2 colony must unload there even
@@ -15693,6 +16152,104 @@ def plan_military(
                 if not changed:
                     break
 
+    # Explain the atomic tech of every ordered build: which levels the hull/
+    # engine/beam really require (_build_tech_targets), which were bought this
+    # turn, their cost, that the base paid them, and why the other tech kinds
+    # were not bought.  Everything is computed from the final build, the base
+    # tech and the remaining budget -- never a constant phrase.
+    for build in builds:
+        base = world.base_at(build.base_id)
+        if base is None or not build.order_hull:
+            continue
+        base_plan = (
+            next(
+                (b for b in economy.bases if b.base_id == base.baseID),
+                None,
+            )
+            if economy is not None
+            else None
+        )
+        ordered = dict(
+            (base_plan.tech if base_plan is not None else {})
+            or (tech_upgrades.get(build.base_id, {}) if tech_upgrades else {})
+        )
+        required = _build_tech_targets(build, base)
+        details: dict = {
+            "required": {},
+            "ordered": {},
+            "why_not_bought": {},
+        }
+        tech_cost = 0
+        paid = True
+        for code, target in sorted(required.items()):
+            native = int(getattr(base, _ATOMIC_TECH_ATTR[code], 1) or 1)
+            level = ordered.get(code)
+            details["required"][f"{code:#04x}"] = target
+            if level:
+                details["ordered"][f"{code:#04x}"] = level
+                tech_cost += _tech_cost(native, level)
+            else:
+                blocked = (
+                    base_plan.tech_blocked.get(code)
+                    if base_plan is not None
+                    else None
+                ) or {}
+                paid = False
+                details["why_not_bought"][f"{code:#04x}"] = (
+                    blocked.get("reason")
+                    or f"required level {target} was not payable together "
+                    "with the build"
+                )
+        for code, attr in _ATOMIC_TECH_ATTR.items():
+            if code in required:
+                continue
+            native = int(getattr(base, attr, 1) or 1)
+            if code == 0x29:
+                part = ENGINES.get(build.engine)
+                what = f"engine {build.engine}"
+                kind = "engine"
+            elif code == 0x2A:
+                part = HULLS.get(build.hull)
+                what = f"hull {build.hull}"
+                kind = "hull"
+            elif code == 0x2B:
+                part = BEAMS.get(build.beam)
+                what = f"beam {build.beam}"
+                kind = "weapon"
+            else:
+                part = TORPS.get(build.torp)
+                what = f"torpedo {build.torp}"
+                kind = "torpedo"
+            if part is None:
+                why = f"the ordered build has no {kind} part"
+            elif part.tech <= native:
+                why = (
+                    f"{what} tech {part.tech} <= base {kind}tech {native}"
+                )
+            else:
+                blocked = (
+                    base_plan.tech_blocked.get(code)
+                    if base_plan is not None
+                    else None
+                ) or {}
+                why = blocked.get("reason") or (
+                    f"{what} needs tech {part.tech} but the order was not "
+                    "placed"
+                )
+            details["why_not_bought"][f"{code:#04x}"] = why
+        details["tech_cost"] = tech_cost
+        details["build_cost"] = {
+            "credits": build.cost.credits,
+            "tritanium": build.cost.tritanium,
+            "duranium": build.cost.duranium,
+            "molybdenum": build.cost.molybdenum,
+        }
+        details["total_cost"] = tech_cost + build.cost.credits
+        details["paid"] = bool(paid)
+        build.inputs["tech"] = details
+        if required:
+            build.constraints.append("C_ATOMIC_TECH")
+
     # Expansion cargo runs are planned last: the planet cargo values they
     # pair with the ship loads must reflect the final economy plan (upgrade
     # refunds) and the hull builds paid in this same turn.
@@ -15732,7 +16289,9 @@ def plan_military(
         ledger=ledger,
         intent_events=intent_events,
     )
-    tasks = diversify_fleet(world, tasks, threats=threats)
+    tasks = diversify_fleet(
+        world, tasks, threats=threats, contracts=contract_book
+    )
     tasks = cap_waypoint_groups(world, tasks, threats=threats)
     tasks = escalate_fuel_waits(
         world,

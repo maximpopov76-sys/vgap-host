@@ -1057,6 +1057,51 @@ def _terraform_target_id(record: Any) -> int:
     )
 
 
+def _terraform_task_target_id(world: Any, task: Any) -> int:
+    """Target planet of a terraformer task, falling back to its waypoint.
+
+    Late planning passes (stabilize/rotation/spread) can drop ``target_id``
+    from a task while the waypoint still points at the world.  The waypoint
+    is resolved against the real world, never guessed from the reason.
+    """
+    target = _terraform_target_id(task)
+    if target:
+        return target
+    if world is None:
+        return 0
+    point = _get(task, "waypoint", None)
+    if point is None:
+        return 0
+    try:
+        position = (int(point[0]), int(point[1]))
+    except (TypeError, ValueError, IndexError, KeyError):
+        return 0
+    if position == (0, 0):
+        # (0, 0) is the "clear the stale waypoint" sentinel, not a place.
+        return 0
+    lookup = getattr(world, "any_planet_at", None)
+    if callable(lookup):
+        try:
+            planet_id = lookup(position)
+        except Exception:  # noqa: BLE001 - partial world double
+            planet_id = None
+        if planet_id:
+            return _as_int(planet_id)
+    for planet in _owned_planets(world):
+        known = _get(planet, "position", None)
+        if not known:
+            game_map = _get(world, "map", None)
+            position_of = getattr(game_map, "planet_position", None)
+            if callable(position_of):
+                try:
+                    known = position_of(_planet_id(planet))
+                except Exception:  # noqa: BLE001 - partial map double
+                    known = None
+        if known is not None and tuple(known) == position:
+            return _planet_id(planet)
+    return 0
+
+
 def _terraform_directions(
     world: Any, builds: list, tasks: list
 ) -> set[str]:
@@ -1290,7 +1335,7 @@ def derive_obligations(
         for build in builds
     ) or any(
         _is_terraform_task(task)
-        and _terraform_target_id(task) in big_need_ids
+        and _terraform_task_target_id(world, task) in big_need_ids
         for task in all_tasks
     )
     obligations.append(

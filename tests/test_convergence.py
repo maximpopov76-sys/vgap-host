@@ -274,7 +274,13 @@ def add_big_need_pair(plan) -> None:
     )
 
 
-def add_terraformer(plan, target_id: int) -> None:
+def add_terraformer(
+    plan,
+    target_id: int,
+    *,
+    waypoint=(20, 0),
+    reason: str | None = None,
+) -> None:
     """Ship 3 is a terraformer flying to *target_id* (speed order only)."""
     add_ship(plan, make_ship(3, hull=3, eng=7, eleN=100))
     plan.military.tasks.append(
@@ -282,11 +288,11 @@ def add_terraformer(plan, target_id: int) -> None:
             ship_id=3,
             role="terraformer",
             mission=1,
-            waypoint=(20, 0),
+            waypoint=waypoint,
             target_id=target_id,
             enemy=0,
             speed=5,
-            reason=f"idle: terraformer: fly to planet #{target_id}",
+            reason=reason or f"idle: terraformer: fly to planet #{target_id}",
         )
     )
     add_command(
@@ -673,6 +679,65 @@ class AuditBadCaseTests(unittest.TestCase):
         self.assertEqual(proof.verdict, "fail")
         self.assertEqual(proof.meet_node, "P4.fleet_defense")
         self.assertGreaterEqual(convergence.orphan_commands, 1)
+
+    def test_terraformer_waypoint_resolves_big_need_target(self):
+        """A task whose target_id was dropped still serves via its waypoint."""
+        plan = make_turn_plan()
+        plan.world.planets[347] = replace(
+            make_planet(Id=347, owner=1, temp=96, natives=53873, nrace=1),
+            position=(2050, 1410),
+        )
+        add_terraformer(
+            plan,
+            0,
+            waypoint=(2050, 1410),
+            reason=(
+                "idle: support: terraformer hull (HULLFUNC): "
+                "planet #347 temp 96 -> 50 for fastest growth"
+            ),
+        )
+        p2 = obligations_by_id(plan)["P2.terraformer_big_need"]
+        self.assertTrue(p2["required"])
+        self.assertFalse(p2["deferred"])
+        # The waypoint proves the ship's work, not the direction coverage.
+        self.assertFalse(p2["fulfilled"])
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x02, actor_kind="ship", actor_id=3)
+        self.assertEqual(proof.verdict, "pass", proof.reason)
+        self.assertEqual(proof.meet_node, "P2.terraformer_big_need")
+
+    def test_terraformer_without_resolvable_target_stays_deferred(self):
+        for label, waypoint in (
+            ("waypoint elsewhere", (1000, 1000)),
+            ("no waypoint", None),
+        ):
+            with self.subTest(label=label):
+                plan = make_turn_plan()
+                plan.world.planets[347] = replace(
+                    make_planet(
+                        Id=347, owner=1, temp=96, natives=53873, nrace=1
+                    ),
+                    position=(2050, 1410),
+                )
+                add_terraformer(
+                    plan,
+                    0,
+                    waypoint=waypoint,
+                    reason=(
+                        "idle: support: terraformer hull (HULLFUNC): "
+                        "planet #347 temp 96 -> 50 for fastest growth"
+                    ),
+                )
+                p2 = obligations_by_id(plan)["P2.terraformer_big_need"]
+                self.assertTrue(p2["required"])
+                self.assertTrue(p2["deferred"])
+                convergence = audit_turn(plan, contracts={})
+                proof = proof_for(
+                    convergence, code=0x02, actor_kind="ship", actor_id=3
+                )
+                self.assertEqual(proof.verdict, "fail")
+                self.assertEqual(proof.meet_node, "P2.terraformer_big_need")
+                self.assertGreaterEqual(convergence.orphan_commands, 1)
 
     def test_empty_freighter_exploring_is_rejected(self):
         plan = make_turn_plan()

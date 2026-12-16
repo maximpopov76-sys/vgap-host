@@ -1120,6 +1120,24 @@ def classify_fleet(ships) -> list[ShipRole]:
     return [classify_ship(ship) for ship in ships]
 
 
+def _empty_logistics_ship(world: World, ship_id: int) -> bool:
+    """True for an empty freighter/transport hull.
+
+    Such a hull is a logistics ship, not a scout: it may haul a load or wait
+    at an own world, but it must never fly an explore/scout cycle
+    (C_NO_EMPTY_FREIGHTER_SCOUT).  The check is hull-based, not only
+    role-based, because an armed freighter can be classified ``scout`` while
+    its hull is still a cargo hull.  A hull carrying cargo or colonists is
+    not empty and may be tasked to move its load.
+    """
+    entry = world.ships.get(ship_id)
+    if entry is None:
+        return False
+    if classify_hull(entry.ship.hull) not in ("freighter", "transport"):
+        return False
+    return not entry.has_cargo
+
+
 # ---------------------------------------------------------------------------
 # Threats
 # ---------------------------------------------------------------------------
@@ -3941,6 +3959,11 @@ def _choose_build(
         hull = HULLS.get(hull_id)
         if hull is None:
             continue
+        if is_terraformer(hull_id, race):
+            # A terraformer hull is reserved for the big-need imperative in
+            # plan_builds: it is never a generic scout, transport or warship
+            # (C_TERRAFORMER_BIG_NEED).
+            continue
         # The hull must be in this race's truehull row; TRN orders address
         # it by its 1-based slot, not by the hull id.
         slot = hull_slot(race, hull_id)
@@ -4041,9 +4064,16 @@ def _choose_build(
     # Expansion asked for a freighter: build the smallest hull that carries
     # the requested load (small -> medium -> at most 1000 kt, expert E7).
     if freighter_need is not None:
+        # A terraformer hull is never a freighter either: the big-need
+        # imperative in plan_builds is its only build path.
+        freighter_hulls = [
+            hull_id
+            for hull_id in sorted(allowed)
+            if not is_terraformer(hull_id, race)
+        ]
         hull_id = expansion_rules.choose_freighter_hull(
             HULLS,
-            sorted(allowed),
+            freighter_hulls,
             freighter_need.cargo,
             max_cargo=1000,
             profile=profile,
@@ -4945,25 +4975,28 @@ def plan_builds(
                             base, planet, terra_hull, slot, available, composition,
                             cheapest=True, techs=techs,
                         )
-                        if terra_build is not None:
-                            target = terraform_big_need_target(
+                        target = (
+                            terraform_big_need_target(
                                 world,
                                 terra_hull.id,
                                 race,
-                                planet.position or world.map.planet_position(planet.id),
+                                planet.position
+                                or world.map.planet_position(planet.id),
                                 profile=profile,
                             )
-                            where = (
-                                f"planet #{target.id} temp {target.temperature} -> {TERRAFORM_TARGET_TEMP}"
-                                if target is not None
-                                else "extreme-temperature planet"
-                            )
+                            if terra_build is not None
+                            else None
+                        )
+                        if terra_build is not None and target is not None:
                             build = replace(
                                 terra_build,
                                 role="support",
-                                target_planet_id=target.id if target is not None else 0,
+                                target_planet_id=target.id,
                                 reason=(
-                                    f"Terraformer imperative/big need: {where}; build "
+                                    "Terraformer imperative/big need: "
+                                    f"planet #{target.id} temp "
+                                    f"{target.temperature} -> "
+                                    f"{TERRAFORM_TARGET_TEMP}; build "
                                     f"{terra_hull.name} (rich natives, growth 0)"
                                 ),
                                 rule_refs=["heuristic:terraformer-big-need", "mech:hullfunc"],
@@ -7689,7 +7722,10 @@ def idle_tasks(
                         destination, warp = fuel_point[2], candidate_warp
                         mission = MISSION_GATHER_FUEL
                         reason = f"idle: refuel: {assignment.reason}"
-            elif assignment.target_position is not None:
+            elif assignment.target_position is not None and not (
+                assignment.role == "scout"
+                and _empty_logistics_ship(world, ship.ID)
+            ):
                 candidate_warp = reachable(assignment.target_position)
                 if assignment.role == "interceptor":
                     # An intercept is urgent (FIX-11): the same high warp
@@ -7833,7 +7869,12 @@ def idle_tasks(
                 destination, warp = nearest[2], candidate_warp
                 reason = f"idle: logistics to {nearest[1].id}"
         # 2. Scouts explore before they defend: their whole job is coverage.
-        if destination is None and role.role == "scout" and scout is not None:
+        if (
+            destination is None
+            and role.role == "scout"
+            and scout is not None
+            and not _empty_logistics_ship(world, ship.ID)
+        ):
             candidate_warp = reachable(scout[2])
             if candidate_warp > 0:
                 destination, warp = scout[2], candidate_warp
@@ -7870,6 +7911,7 @@ def idle_tasks(
             destination is None
             and scout is not None
             and role.role not in ("transport", "freighter")
+            and not _empty_logistics_ship(world, ship.ID)
         ):
             candidate_warp = reachable(scout[2])
             if candidate_warp > 0:
@@ -7880,7 +7922,11 @@ def idle_tasks(
         #    moves (and scans) this turn and replans from a new position.
         #    The same freighter ban applies: a patrol is an explore cycle
         #    with another name.
-        if destination is None and role.role not in ("transport", "freighter"):
+        if (
+            destination is None
+            and role.role not in ("transport", "freighter")
+            and not _empty_logistics_ship(world, ship.ID)
+        ):
             point = _patrol_point(world, ship)
             candidate_warp = reachable(point)
             if candidate_warp > 0:
@@ -14219,6 +14265,70 @@ def diversify_fleet(
     role_names = ("defend", "escort", "scout")
     for position, index in enumerate(ordered[1:], 1):
         role = role_names[(position - 1) % len(role_names)]
+        if _empty_logistics_ship(world, tasks[index].ship_id):
+            # An empty freighter/transport is logistics, not a scout: split
+            # it off to an own world instead of an explore vector
+            # (C_NO_EMPTY_FREIGHTER_SCOUT).  A deliberate cargo/fuel leg is
+            # left untouched: retargeting would clear its paired orders.
+            if (
+                tasks[index].logistics
+                or tasks[index].load
+                or tasks[index].planet_load
+                or tasks[index].unload
+                or tasks[index].pair_id
+            ):
+                continue
+            if not owned:
+                continue
+            planet_id, destination = owned[position % len(owned)]
+            reason = (
+                "diversify: empty freighter/transport on a logistics run "
+                f"to own world #{planet_id}"
+            )
+            if contracts is not None:
+                contract = contracts.get(tasks[index].ship_id)
+                if contract is not None and not ship_contracts.contract_allows_task(
+                    contract,
+                    replace(
+                        tasks[index],
+                        mission=MISSION_EXPLORE,
+                        waypoint=destination,
+                        reason=reason,
+                    ),
+                    {},
+                    world,
+                ):
+                    continue
+            tasks[index] = replace(
+                _task_to(
+                    world,
+                    tasks[index],
+                    destination,
+                    MISSION_EXPLORE,
+                    reason=reason,
+                ),
+                role="logistics",
+            )
+            if (
+                tasks[index].waypoint is None
+                and "already at the target" not in tasks[index].reason
+            ):
+                # The leg is not payable: an explicit hold keeps the hull out
+                # of a scout cycle instead of a bare explore mission.
+                tasks[index] = replace(
+                    tasks[index],
+                    mission=MISSION_EXPLORE,
+                    waypoint=None,
+                    speed=0,
+                    waypoint_delta=None,
+                    target_id=0,
+                    enemy=0,
+                    reason=(
+                        "diversify: empty freighter/transport holds: no "
+                        "logistics leg to an own world is payable"
+                    ),
+                )
+            continue
         if role == "defend" and owned:
             planet_id, destination = owned[position % len(owned)]
             new_mission = MISSION_KILL if enemy_owner else MISSION_EXPLORE
@@ -14400,16 +14510,30 @@ def cap_waypoint_groups(
                     ),
                 )
                 continue
+            empty_logistics = _empty_logistics_ship(world, task.ship_id)
             role = roles.get(task.ship_id)
-            if role is not None and role.warship:
+            if empty_logistics:
+                # An empty freighter/transport is logistics, not a scout: it
+                # only ever heads for an own world, never for an unknown
+                # sector or a patrol point (C_NO_EMPTY_FREIGHTER_SCOUT).
+                candidates = [position for _pid, position in owned]
+                mission = MISSION_EXPLORE
+                move_reason = (
+                    "spread out: empty freighter/transport on a logistics "
+                    "run to an own world"
+                )
+            elif role is not None and role.warship:
                 candidates = [position for _pid, position in owned]
                 mission = MISSION_KILL if enemy_owner else MISSION_EXPLORE
+                move_reason = "spread out: waypoint already has enough ships"
             elif role is not None and role.role in ("freighter", "transport"):
                 candidates = [position for _pid, position in owned]
                 mission = MISSION_EXPLORE
+                move_reason = "spread out: waypoint already has enough ships"
             else:
                 candidates = unknown + [position for _pid, position in owned]
                 mission = MISSION_EXPLORE
+                move_reason = "spread out: waypoint already has enough ships"
             candidates = [
                 position for position in candidates if position != point
             ]
@@ -14420,8 +14544,11 @@ def cap_waypoint_groups(
                     position,
                 )
             )
+            destinations = list(candidates)
+            if not empty_logistics:
+                destinations.extend(patrol_points(task))
             moved: ShipTask | None = None
-            for destination in [*candidates, *patrol_points(task)]:
+            for destination in destinations:
                 if destination == point:
                     continue
                 candidate = _task_to(
@@ -14429,7 +14556,7 @@ def cap_waypoint_groups(
                     task,
                     destination,
                     mission,
-                    reason="waypoint already has enough ships",
+                    reason=move_reason,
                     enemy=enemy_owner if mission == MISSION_KILL else 0,
                 )
                 final = (
@@ -14450,12 +14577,17 @@ def cap_waypoint_groups(
                     # _task_to could not pay for the leg: never replace the
                     # old waypoint with an unpaid new one.
                     continue
+                if empty_logistics:
+                    # Name the hull for what it is: the convergence audit
+                    # reads the task role, and a cargo hull on a home leg is
+                    # logistics, not a scout.
+                    candidate = replace(candidate, role="logistics")
                 if final is not None:
                     candidate = replace(
                         candidate,
                         reason=(
-                            "spread out: waypoint already has enough "
-                            f"ships; heading for {final[0]},{final[1]}"
+                            f"{move_reason}; heading for "
+                            f"{final[0]},{final[1]}"
                         ),
                     )
                 moved = candidate
@@ -14467,6 +14599,7 @@ def cap_waypoint_groups(
                 # leave "no fuel to move" and wipe the old waypoint).
                 tasks[index] = replace(
                     task,
+                    role="logistics" if empty_logistics else task.role,
                     mission=MISSION_EXPLORE,
                     waypoint=None,
                     speed=0,
@@ -16647,6 +16780,14 @@ def plan_military(
             for role in scout_roles
             if role.ship_id not in blocked_scout_ids
         ]
+    # An empty freighter/transport is a logistics hull, not a scout: sector
+    # coverage must never hand it an explore route
+    # (C_NO_EMPTY_FREIGHTER_SCOUT).  A loaded hull stays eligible.
+    scout_roles = [
+        role
+        for role in scout_roles
+        if not _empty_logistics_ship(world, role.ship_id)
+    ]
     scout_roles.sort(
         key=lambda role: (
             -world.ships[role.ship_id].ship.eleN,

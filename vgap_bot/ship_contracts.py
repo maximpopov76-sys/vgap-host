@@ -41,6 +41,11 @@ _MISSION_INTERCEPT = 8
 #: fuel beam-up, never a cargo run.
 SHIP_CARGO_FUEL = 0x0B
 PLANET_CARGO_N = 0x19
+#: Ship colonist hold and planet colonist stock, mirrored the same way
+#: (``expansion.SHIP_CARGO_COLONISTS`` / ``military.PLANET_CARGO_COLONISTS``).
+#: They identify the first-wave colony cycle, never a general cargo run.
+SHIP_CARGO_COLONISTS = 0x10
+PLANET_CARGO_COLONISTS = 0x1D
 
 # ---------------------------------------------------------------------------
 # Contract vocabulary
@@ -146,6 +151,27 @@ _TERRAFORMER_FORBIDDEN_ROLES = frozenset(
         "interceptor",
         "scout",
     }
+)
+
+#: Labels a real first-wave colony cycle may carry.  The allocator calls the
+#: colonist-carrying wave scout ``colonizer`` (or ``logistics``); the cycle
+#: itself is a scout job, so only these labels are accepted and transport/
+#: freighter/tanker/combat labels stay banned.
+_FIRST_WAVE_COLONIST_ROLES = frozenset(
+    {"colonizer", "scout", "support", "logistics", "refuel", "garrison"}
+)
+
+#: Labels a dry alchemy hull may carry while it simply waits for fuel at
+#: warp 0 (no cargo transfer, no tow).  A moving mission 11 still needs the
+#: full fuel-op evidence.
+_ALCHEMY_HOLD_ROLES = frozenset(
+    {"refuel", "support", "garrison", "scout", "alchemy"}
+)
+
+#: Labels a dry freighter may carry while it waits for a tanker at warp 0.
+#: ``scout`` is deliberately absent: an empty freighter is never a scout.
+_FREIGHTER_DRY_HOLD_ROLES = frozenset(
+    {"refuel", "support", "garrison", "logistics", "freighter", "transport"}
 )
 
 
@@ -574,6 +600,7 @@ class _TaskView:
     role: str = ""
     assigned_role: str = ""
     mission: int = 0
+    speed: int | None = None
     reason: str = ""
     target_id: int = 0
     load: object = None
@@ -598,11 +625,13 @@ def _task_get(task, name, default=None):
 
 
 def _task_view(task) -> _TaskView:
+    speed = _task_get(task, "speed", None)
     return _TaskView(
         ship_id=_as_int(_task_get(task, "ship_id", 0), 0),
         role=_as_text(_task_get(task, "role", "")),
         assigned_role=_as_text(_task_get(task, "assigned_role", "")),
         mission=_as_int(_task_get(task, "mission", 0), 0),
+        speed=None if speed is None else _as_int(speed, 0),
         reason=_as_text(_task_get(task, "reason", "")).lower(),
         target_id=_as_int(_task_get(task, "target_id", 0), 0),
         load=_task_get(task, "load", None),
@@ -679,6 +708,57 @@ def _cargo_keys(value) -> set[int] | None:
         except (TypeError, ValueError):
             return None
     return keys
+
+
+_CARGO_SLOT_ALIASES = {
+    "COL": SHIP_CARGO_COLONISTS,
+    "COLONIST": SHIP_CARGO_COLONISTS,
+    "COLONISTS": SHIP_CARGO_COLONISTS,
+    "F": SHIP_CARGO_FUEL,
+    "FUEL": SHIP_CARGO_FUEL,
+    "N": PLANET_CARGO_N,
+}
+
+
+def _cargo_slot_keys(value) -> set[int] | None:
+    """Cargo slot ids of a mapping, resolving the short TRN aliases.
+
+    ``{"Col": 1}`` is the colonist unload a TRN order uses; the contract
+    check must see the same slot id as ``{0x10: 1}``.  An unknown key returns
+    ``None`` so a weird task is rejected rather than guessed.
+    """
+    if value is None:
+        return set()
+    if not isinstance(value, Mapping):
+        return None
+    keys: set[int] = set()
+    for key in value:
+        try:
+            keys.add(int(key))
+            continue
+        except (TypeError, ValueError):
+            pass
+        alias = _CARGO_SLOT_ALIASES.get(str(key).upper())
+        if alias is None:
+            return None
+        keys.add(alias)
+    return keys
+
+
+def _ship_colonists(world, ship_id: int) -> int | None:
+    """Colonists on board *ship_id*, or ``None`` when the world cannot say."""
+    if world is None:
+        return None
+    ships = getattr(world, "ships", None)
+    if not isinstance(ships, Mapping):
+        return None
+    entry = ships.get(ship_id)
+    if entry is None:
+        entry = ships.get(str(ship_id))
+    if entry is None:
+        return None
+    ship = getattr(entry, "ship", entry)
+    return _as_int(getattr(ship, "col", 0), 0)
 
 
 def _mission11_fuel_only(view: _TaskView) -> bool:
@@ -849,10 +929,73 @@ def _scout_hisss_allows(view: _TaskView, role: str) -> bool:
     return role in ("scout", "hisser")
 
 
-def _first_wave_allows(contract: ShipContract, view: _TaskView, role: str) -> bool:
+def _first_wave_colonist_cycle(
+    view: _TaskView, role: str, world
+) -> bool:
+    """True for the first-wave colony cycle, whatever label it carries.
+
+    :func:`vgap_bot.military.first_wave_tasks` loads a hold of colonists,
+    drops exactly one on a free planet and beams fuel (missions 1 and 11).
+    The allocator labels the hull ``colonizer`` (it is carrying colonists),
+    which used to hit :data:`_FIRST_WAVE_FORBIDDEN_ROLES` before the cargo
+    cycle was checked.  Only the real cycle passes: missions 1/11 (never a
+    sweep or a combat mission), no tow/tanker fields, colonist/fuel cargo
+    slots only, and for the field-less ``carry`` leg the ship record must
+    really hold colonists.
+    """
+    if role not in _FIRST_WAVE_COLONIST_ROLES:
+        return False
+    if view.mission not in (MISSION_EXPLORE, MISSION_GATHER_FUEL):
+        return False
+    if view.tow or view.fuel_give is not None or view.fuel_target is not None:
+        return False
+    reason = view.reason
+    if "first wave" not in reason and "first-wave" not in reason:
+        return False
+    if "colon" not in reason:
+        return False
+    load_keys = _cargo_slot_keys(view.load)
+    planet_keys = _cargo_slot_keys(view.planet_load)
+    unload_keys = _cargo_slot_keys(view.unload)
+    if load_keys is None or planet_keys is None or unload_keys is None:
+        return False
+    if not load_keys.issubset({SHIP_CARGO_COLONISTS, SHIP_CARGO_FUEL}):
+        return False
+    if not planet_keys.issubset({PLANET_CARGO_COLONISTS, PLANET_CARGO_N}):
+        return False
+    if not unload_keys.issubset({SHIP_CARGO_COLONISTS}):
+        return False
+    if view.mission == MISSION_GATHER_FUEL:
+        # The only colonist use of mission 11 is the one-colonist drop that
+        # turns into the fuel beam-up; a bare colonist load is a cargo run.
+        return (
+            unload_keys == {SHIP_CARGO_COLONISTS}
+            and "drop 1 colonist" in reason
+        )
+    colonist_fields = bool(
+        load_keys & {SHIP_CARGO_COLONISTS}
+        or planet_keys & {PLANET_CARGO_COLONISTS}
+    )
+    if colonist_fields:
+        return "load" in reason and "colonists at" in reason
+    # The carry leg has no cargo fields: the hold was loaded earlier.  The
+    # reason names the colonists, but the ship record must confirm them.
+    if not ("carry" in reason and view.target_id > 0):
+        return False
+    colonists = _ship_colonists(world, view.ship_id)
+    return colonists is not None and colonists > 0
+
+
+def _first_wave_allows(
+    contract: ShipContract, view: _TaskView, role: str, world=None
+) -> bool:
     if _scout_hisss_allows(view, role):
         return True
     if _first_wave_idle_refuel(view, role):
+        return True
+    # The real colony cycle is a scout job whatever label the allocator put
+    # on it (colonizer/logistics); it is checked before the forbidden table.
+    if _first_wave_colonist_cycle(view, role, world):
         return True
     if role in _FIRST_WAVE_FORBIDDEN_ROLES:
         return False
@@ -935,6 +1078,46 @@ def _terraformer_allows(
     return True
 
 
+def _freighter_dry_hold(view: _TaskView, role: str) -> bool:
+    """True for a dry freighter waiting at warp 0 for fuel.
+
+    ``idle_tasks``/the tanker pass leave a dry hull on a hold (``idle: dry
+    defender at ...``, ``dry: waiting for tanker ...``, ``write the wait
+    off ...``) with mission 1/0/11 and speed 0.  That is support holding,
+    not a cargo or scout job: the hull does not move, carries no cargo but
+    fuel, and never tows/unloads.  A moving explore leg under the same
+    reason, or a ``scout`` label, stays a violation.
+    """
+    if role not in _FREIGHTER_DRY_HOLD_ROLES:
+        return False
+    if view.mission not in (0, MISSION_EXPLORE, MISSION_GATHER_FUEL):
+        return False
+    if view.speed != 0:
+        return False
+    if view.tow or view.unload:
+        return False
+    if view.fuel_give is not None or view.fuel_target is not None:
+        return False
+    reason = view.reason
+    if "first wave" in reason or "first-wave" in reason:
+        return False
+    if not (
+        "dry" in reason
+        or "waiting for tanker" in reason
+        or "write the wait off" in reason
+    ):
+        return False
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    if not load_keys.issubset({SHIP_CARGO_FUEL}):
+        return False
+    if not planet_keys.issubset({PLANET_CARGO_N}):
+        return False
+    return True
+
+
 def _freighter_allows(contract: ShipContract, view: _TaskView, role: str) -> bool:
     if role in _COMBAT_TASK_ROLES:
         return False
@@ -972,6 +1155,10 @@ def _freighter_allows(contract: ShipContract, view: _TaskView, role: str) -> boo
     # when a rotation left a foreign label on the hull: the tanker pair or the
     # fuel-only cargo slots are the evidence, never the label alone.
     if _freighter_fuel_op(view):
+        return True
+    # A dry hold at warp 0 (waiting for a tanker / written-off wait) is
+    # support, not a scout or cargo run; a moving leg is not.
+    if _freighter_dry_hold(view, role):
         return True
     allowed = set(contract.allowed_task_roles) | {"tanker", "garrison"}
     if role and role not in allowed:
@@ -1036,6 +1223,44 @@ def _alchemy_fuel_op(view: _TaskView) -> bool:
     return _mission11_fuel_only(view)
 
 
+def _alchemy_fuel_hold(view: _TaskView, role: str) -> bool:
+    """True for a stationary mission-11 fuel wait of an alchemy hull.
+
+    The hull parks on its own world with an empty tank and no tanker pair
+    yet: the task is only ``mission 11, warp 0`` (no load/give/target), so
+    :func:`_mission11_fuel_only` has no evidence and used to reject it.
+    Waiting still is not a role change: it neither moves nor transfers
+    cargo.  A moving mission 11, a tow/unload, an explore/colonize/cargo
+    reason or a non-fuel cargo slot stays forbidden.
+    """
+    if view.mission != MISSION_GATHER_FUEL:
+        return False
+    if view.speed != 0:
+        return False
+    if view.tow or view.unload:
+        return False
+    if view.fuel_give is not None or view.fuel_target is not None:
+        return False
+    reason = view.reason
+    if "explore" in reason or "colonize" in reason or "cargo" in reason:
+        return False
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    fuel_only = load_keys.issubset({SHIP_CARGO_FUEL}) and planet_keys.issubset(
+        {PLANET_CARGO_N}
+    )
+    supplies_only = load_keys.issubset({0x0F}) and planet_keys.issubset(
+        {0x0F, 0x1E}
+    )
+    if not (fuel_only or supplies_only):
+        # A mixed hold (fuel and supplies in one mission-11 load) is a cargo
+        # transfer, not a wait.
+        return False
+    return role in _ALCHEMY_HOLD_ROLES
+
+
 def _alchemy_allows(contract: ShipContract, view: _TaskView, role: str) -> bool:
     if role in _COMBAT_TASK_ROLES:
         return False
@@ -1043,6 +1268,10 @@ def _alchemy_allows(contract: ShipContract, view: _TaskView, role: str) -> bool:
         return False
     if view.tow:
         return False
+    if _alchemy_fuel_hold(view, role):
+        # A warp-0 mission-11 wait uses no hold and moves nowhere: it is the
+        # hull's own refuel hold, not a cargo or combat task.
+        return True
     if _alchemy_fuel_op(view):
         # A proven mission-11 fuel op is logistics support for the hull's own
         # alchemy cycle. The label may be refuel/support/scout/garrison; the
@@ -1154,19 +1383,23 @@ def contract_allows_task(
         if contract.role in (ROLE_FIRST_WAVE_SCOUT, ROLE_SCOUT):
             # The allocator label never launders a foreign task: a scout
             # contract may not carry a transport/freighter/combat role.  The
-            # only exception is the real mission-11 fuel cycle, which
-            # military labels ``freighter`` on a scout.
+            # only exceptions are the real mission-11 fuel cycle, which
+            # military labels ``freighter`` on a scout, and the first-wave
+            # colony cycle, which it labels ``colonizer``.
             if view.role in _SCOUT_HARD_FORBIDDEN_ROLES:
                 fuel_cycle = view.mission == MISSION_GATHER_FUEL and (
                     _first_wave_idle_refuel(view, view.role)
                     or _first_wave_fuel_cycle(view)
                 )
-                if not fuel_cycle:
+                colonist_cycle = _first_wave_colonist_cycle(
+                    view, view.role, world
+                )
+                if not fuel_cycle and not colonist_cycle:
                     return False
         roles = _role_candidates(contract, view, assignments) or ("",)
         for role in roles:
             if contract.role in (ROLE_FIRST_WAVE_SCOUT, ROLE_SCOUT):
-                allowed = _first_wave_allows(contract, view, role)
+                allowed = _first_wave_allows(contract, view, role, world)
             elif contract.role == ROLE_TERRAFORMER:
                 allowed = _terraformer_allows(contract, view, role, world)
             elif contract.role == ROLE_FREIGHTER:

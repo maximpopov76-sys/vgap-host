@@ -1441,6 +1441,14 @@ class AlchemyContractTest(unittest.TestCase):
                 planet_load={0x1E: 200},
                 reason="alchemy: load supplies",
             ),
+            # A dry hull waiting at warp 0 is a support hold, not a role
+            # change: mission 11 with no cargo and no tanker evidence.
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                reason="alchemy idle hold",
+            ),
         ]
         for task in allowed:
             self.assertTrue(contract_allows_task(contract, task), task)
@@ -1550,10 +1558,21 @@ class AlchemyContractTest(unittest.TestCase):
                 load={0x0B: 120},
                 reason="explore sector cargo refuel",
             ),
+            # The same hold but moving: a mission-11 leg without fuel
+            # evidence is not a wait.
             make_task(
                 ship_id=224,
                 role="refuel",
                 mission=MISSION_GATHER_FUEL,
+                speed=7,
+                reason="alchemy idle hold",
+            ),
+            # A warp-0 hold never carries foreign cargo.
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                load={0x10: 10},
                 reason="alchemy idle hold",
             ),
             make_task(

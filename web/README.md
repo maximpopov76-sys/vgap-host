@@ -87,6 +87,7 @@ Production-режим: после `npm run build` FastAPI раздаёт
 |---|---|---|
 | GET | `/api/viewer/dirs?path=` | один уровень архива: каталоги и `*.db`; без `path` — корень клиентов |
 | GET | `/api/viewer/databases?path=&max_depth=` | плоский список всех `VPA*.DB` под корнем (вкладка «Тесты»): имя, каталог, размер, `mtime`, раса из имени, ближайший `REPORT.md`, `metrics` по базе |
+| GET | `/api/viewer/mini-stand?path=` | read-only прогресс мини-стенда (`arena/matches/mini-stand`): `progress.json`, компактная лестница `runs/latest-ladder.json` (19 ходов) и список markdown-отчётов; `path` может быть корнем мини-стенда или родителем (`arena/matches`) |
 | GET | `/api/viewer/report?path=&root=` | таблица «Scores by race» из `REPORT.md` рядом с базой или выше до `root` |
 | GET | `/api/viewer/logs?path=&race=` | кандидаты логов оркестратора/бота для игры и расы |
 | GET | `/api/viewer/log?path=` | прочитать выбранный лог (текст, до 512 КиБ) |

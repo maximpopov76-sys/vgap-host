@@ -2225,6 +2225,191 @@ def viewer_log(path: str = Query(...)) -> dict[str, Any]:
     }
 
 
+def _read_json_file(path: Path) -> tuple[Any, str | None]:
+    """Read a JSON file; return (data, error_message)."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), None
+    except OSError as exc:
+        return None, f"Не удалось прочитать {path.name}: {exc}"
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        return None, f"Битый JSON {path.name}: {exc}"
+
+
+def _mini_stand_reports(root: Path) -> list[dict[str, Any]]:
+    """Markdown reports available inside a mini-stand root (inside root only)."""
+    candidates: list[tuple[str, str, Path]] = []
+    ladder_md = root / "runs" / "latest-ladder.md"
+    if ladder_md.is_file():
+        candidates.append(("runs/latest-ladder.md", "Сводка лестницы", ladder_md))
+    latest_md = root / "runs" / "latest.md"
+    if latest_md.is_file():
+        candidates.append(("runs/latest.md", "Последний отчёт", latest_md))
+    turns_dir = root / "turns"
+    if turns_dir.is_dir():
+        turn_reports: list[tuple[int, Path]] = []
+        try:
+            for entry in turns_dir.iterdir():
+                match = re.fullmatch(r"turn-(\d+)", entry.name)
+                if not match:
+                    continue
+                try:
+                    if not entry.is_dir():
+                        continue
+                except OSError:
+                    continue
+                report = entry / "report.md"
+                if report.is_file():
+                    turn_reports.append((int(match.group(1)), report))
+        except OSError:
+            turn_reports = []
+        for turn, report in sorted(turn_reports, key=lambda item: item[0]):
+            candidates.append(
+                (f"turns/turn-{turn:02d}/report.md", f"Ход {turn}", report)
+            )
+    reports: list[dict[str, Any]] = []
+    for name, label, file_path in candidates:
+        try:
+            resolved = file_path.resolve()
+        except OSError:
+            continue
+        if not _within(resolved, root):
+            continue
+        try:
+            stat = resolved.stat()
+        except OSError:
+            continue
+        reports.append(
+            {
+                "name": name,
+                "label": label,
+                "path": str(resolved),
+                "mtime": int(stat.st_mtime),
+                "size": stat.st_size,
+            }
+        )
+    return reports
+
+
+@app.get("/api/viewer/mini-stand")
+def viewer_mini_stand(path: str | None = Query(None)) -> dict[str, Any]:
+    """Read-only mini-stand (decision bench) progress for the Tests tab.
+
+    ``path`` may point to the mini-stand directory itself or to a parent
+    directory that contains ``mini-stand/`` (e.g. ``arena/matches``).
+    Returns ``exists=false`` (no 500) when no mini-stand is found.
+    """
+    candidate = _viewer_path(path) if path else _viewer_default_root()
+    project_root = PROJECT_ROOT.resolve()
+
+    def looks_like(root: Path) -> bool:
+        return (root / "progress.json").is_file() or (
+            root / "runs" / "latest-ladder.json"
+        ).is_file()
+
+    mini: Path | None = None
+    tried: list[Path] = []
+    for probe in (candidate, candidate / "mini-stand"):
+        tried.append(probe)
+        try:
+            resolved = probe.resolve()
+        except OSError:
+            continue
+        if not _within(resolved, project_root):
+            continue
+        if looks_like(resolved):
+            mini = resolved
+            break
+    if mini is None:
+        shown = tried[-1] if tried else candidate
+        try:
+            shown = shown.resolve()
+        except OSError:
+            pass
+        return {
+            "path": str(shown),
+            "exists": False,
+            "progress": None,
+            "ladder": None,
+            "reports": [],
+            "message": f"Мини-стенд не найден: {shown}",
+        }
+
+    messages: list[str] = []
+    progress = None
+    progress_path = mini / "progress.json"
+    if progress_path.is_file():
+        try:
+            resolved_progress = progress_path.resolve()
+        except OSError:
+            resolved_progress = None
+        if resolved_progress is not None and _within(resolved_progress, mini):
+            progress, err = _read_json_file(resolved_progress)
+            if err:
+                messages.append(err)
+
+    ladder = None
+    ladder_path = mini / "runs" / "latest-ladder.json"
+    if ladder_path.is_file():
+        try:
+            resolved_ladder = ladder_path.resolve()
+        except OSError:
+            resolved_ladder = None
+        if resolved_ladder is not None and _within(resolved_ladder, mini):
+            raw, err = _read_json_file(resolved_ladder)
+            if err:
+                messages.append(err)
+            elif isinstance(raw, dict):
+                turns: list[dict[str, Any]] = []
+                for item in raw.get("turns") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    conv = item.get("convergence")
+                    if not isinstance(conv, dict):
+                        conv = {}
+                    turns.append(
+                        {
+                            "turn": item.get("turn"),
+                            "status": item.get("status"),
+                            "commands": item.get("commands"),
+                            "rejected": item.get("rejected"),
+                            "races_total": item.get("races_total"),
+                            "passed_races": item.get("passed_races"),
+                            "convergence": {
+                                "command_convergence_pct": conv.get(
+                                    "command_convergence_pct"
+                                ),
+                                "obligation_coverage_pct": conv.get(
+                                    "obligation_coverage_pct"
+                                ),
+                                "orphan_commands": conv.get("orphan_commands"),
+                                "unmet_obligations": conv.get("unmet_obligations"),
+                            },
+                            "failures": (
+                                item.get("failures")
+                                if isinstance(item.get("failures"), list)
+                                else []
+                            ),
+                        }
+                    )
+                ladder = {
+                    "seed": raw.get("seed"),
+                    "races": raw.get("races"),
+                    "max_turns": raw.get("max_turns"),
+                    "passed_turns": raw.get("passed_turns"),
+                    "stopped_at": raw.get("stopped_at"),
+                    "gate": raw.get("gate"),
+                    "turns": turns,
+                }
+    return {
+        "path": str(mini),
+        "exists": True,
+        "progress": progress,
+        "ladder": ladder,
+        "reports": _mini_stand_reports(mini),
+        "message": "; ".join(messages) if messages else None,
+    }
+
+
 def _is_vpa_viewer_dir(directory: Path) -> bool:
     """Whether *directory* is a runnable VPA game dir (DB + PLANET.NM)."""
     try:

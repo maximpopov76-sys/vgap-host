@@ -463,5 +463,243 @@ class ViewerApiTests(unittest.TestCase):
         self.assertEqual(command[2], "2")
 
 
+
+@unittest.skipIf(TestClient is None, "web dependencies are not installed")
+class MiniStandApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory(prefix="vgap_ministand_")
+        base = Path(cls._tmp.name)
+        cls.base = base
+        cls.project = base / "project"
+        cls.project.mkdir()
+        cls.matches = cls.project / "arena" / "matches"
+        cls.matches.mkdir(parents=True)
+        cls.stand = cls.matches / "mini-stand"
+        (cls.stand / "runs").mkdir(parents=True)
+        (cls.stand / "turns" / "turn-01").mkdir(parents=True)
+        (cls.stand / "turns" / "turn-19").mkdir(parents=True)
+
+        cls.progress = {
+            "gate": "blocked_at_turn_19",
+            "current_turn": 19,
+            "passed_turns": 18,
+            "races_total": 11,
+            "passed_races_current_turn": 10,
+            "last_turn": {
+                "turn": 19,
+                "status": "FAIL",
+                "races_total": 11,
+                "passed_races": 10,
+                "races": [
+                    {"race": 1, "status": "FAIL", "failures": ["bad terraformer"]},
+                    {"race": 2, "status": "PASS", "failures": []},
+                ],
+            },
+        }
+        (cls.stand / "progress.json").write_text(
+            __import__("json").dumps(cls.progress), encoding="utf-8"
+        )
+        turns = []
+        for n in range(1, 19):
+            turns.append(
+                {
+                    "turn": n,
+                    "status": "PASS",
+                    "convergence": {
+                        "command_convergence_pct": 100.0,
+                        "obligation_coverage_pct": 100.0,
+                        "orphan_commands": 0,
+                        "unmet_obligations": 0,
+                    },
+                    "failures": [],
+                    "commands": 100 + n,
+                    "rejected": 0,
+                    "races_total": 11,
+                    "passed_races": 11,
+                    "metrics": {"bloated": True},
+                    "races": [{"race": 1, "status": "PASS"}],
+                }
+            )
+        turns.append(
+            {
+                "turn": 19,
+                "status": "FAIL",
+                "convergence": {
+                    "command_convergence_pct": 100.0,
+                    "obligation_coverage_pct": 100.0,
+                    "orphan_commands": 0,
+                    "unmet_obligations": 0,
+                },
+                "failures": ["race 1: contract terraformer forbids role 'refuel'"],
+                "commands": 1896,
+                "rejected": 0,
+                "races_total": 11,
+                "passed_races": 10,
+            }
+        )
+        cls.ladder = {
+            "seed": 123,
+            "races": list(range(1, 12)),
+            "max_turns": 20,
+            "passed_turns": 18,
+            "stopped_at": 19,
+            "gate": "blocked_at_turn_19",
+            "turns": turns,
+        }
+        (cls.stand / "runs" / "latest-ladder.json").write_text(
+            __import__("json").dumps(cls.ladder), encoding="utf-8"
+        )
+        (cls.stand / "runs" / "latest-ladder.md").write_text(
+            "# Сводка\n\n| Turn | Status |\n| --- | --- |\n| 1 | PASS |\n",
+            encoding="utf-8",
+        )
+        (cls.stand / "runs" / "latest.md").write_text("# Latest\n", encoding="utf-8")
+        (cls.stand / "turns" / "turn-01" / "report.md").write_text(
+            "# Turn 01\n", encoding="utf-8"
+        )
+        (cls.stand / "turns" / "turn-19" / "report.md").write_text(
+            "# Turn 19\n", encoding="utf-8"
+        )
+
+        os.environ["VGAP_GAMES_DIR"] = str(base / "games")
+        os.environ["VGAP_CLIENTS_DIR"] = str(base / "clients")
+        os.environ["VGAP_VIEWER_ROOT"] = str(cls.matches)
+        os.environ["VGAP_LOG_FILE"] = str(base / "test.log")
+        cls.module = importlib.reload(web_app)
+        cls.client = TestClient(cls.module.app)
+        cls._saved_project_root = cls.module.PROJECT_ROOT
+        cls.module.PROJECT_ROOT = cls.project
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.module.PROJECT_ROOT = cls._saved_project_root
+        cls._tmp.cleanup()
+
+    def test_1_mini_stand_reports_progress_and_ladder(self) -> None:
+        response = self.client.get(
+            "/api/viewer/mini-stand", params={"path": str(self.stand)}
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertTrue(body["exists"])
+        self.assertEqual(body["path"], str(self.stand.resolve()))
+        self.assertEqual(body["progress"]["passed_turns"], 18)
+        self.assertEqual(body["progress"]["current_turn"], 19)
+        self.assertEqual(body["progress"]["gate"], "blocked_at_turn_19")
+        self.assertEqual(body["progress"]["last_turn"]["races"][0]["race"], 1)
+
+        ladder = body["ladder"]
+        self.assertEqual(ladder["seed"], 123)
+        self.assertEqual(ladder["max_turns"], 20)
+        self.assertEqual(ladder["passed_turns"], 18)
+        self.assertEqual(ladder["stopped_at"], 19)
+        self.assertEqual(ladder["gate"], "blocked_at_turn_19")
+        self.assertEqual(len(ladder["turns"]), 19)
+        t1 = ladder["turns"][0]
+        self.assertEqual((t1["turn"], t1["status"], t1["passed_races"], t1["races_total"]), (1, "PASS", 11, 11))
+        self.assertEqual(t1["commands"], 101)
+        self.assertNotIn("metrics", t1)
+        self.assertNotIn("races", t1)
+        t19 = ladder["turns"][-1]
+        self.assertEqual(t19["status"], "FAIL")
+        self.assertEqual(t19["passed_races"], 10)
+        self.assertIn("refuel", t19["failures"][0])
+
+        names = [item["name"] for item in body["reports"]]
+        self.assertIn("runs/latest-ladder.md", names)
+        self.assertIn("runs/latest.md", names)
+        self.assertIn("turns/turn-01/report.md", names)
+        self.assertIn("turns/turn-19/report.md", names)
+        labels = {item["name"]: item["label"] for item in body["reports"]}
+        self.assertEqual(labels["runs/latest-ladder.md"], "Сводка лестницы")
+        self.assertEqual(labels["turns/turn-01/report.md"], "Ход 1")
+        # ladder summary first, then latest, then turns in numeric order
+        self.assertLess(names.index("runs/latest-ladder.md"), names.index("runs/latest.md"))
+        self.assertLess(names.index("runs/latest.md"), names.index("turns/turn-01/report.md"))
+        self.assertLess(names.index("turns/turn-01/report.md"), names.index("turns/turn-19/report.md"))
+
+        # report is readable via existing viewer log endpoint (inside project)
+        report_path = next(item["path"] for item in body["reports"] if item["name"] == "runs/latest-ladder.md")
+        log = self.client.get("/api/viewer/log", params={"path": report_path})
+        self.assertEqual(log.status_code, 200, log.text)
+        self.assertIn("Сводка", log.json()["content"])
+
+    def test_2_parent_path_finds_mini_stand(self) -> None:
+        response = self.client.get(
+            "/api/viewer/mini-stand", params={"path": str(self.matches)}
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertTrue(body["exists"])
+        self.assertEqual(body["path"], str(self.stand.resolve()))
+        self.assertEqual(body["progress"]["passed_turns"], 18)
+
+    def test_3_missing_mini_stand_returns_exists_false(self) -> None:
+        missing = self.base / "nope"
+        missing.mkdir()
+        response = self.client.get("/api/viewer/mini-stand", params={"path": str(missing)})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertFalse(body["exists"])
+        self.assertIsNone(body["progress"])
+        self.assertIsNone(body["ladder"])
+        self.assertEqual(body["reports"], [])
+        self.assertIn("не найден", body["message"].lower())
+
+    def test_4_broken_json_does_not_crash(self) -> None:
+        bad = self.project / "arena" / "matches-bad" / "mini-stand"
+        (bad / "runs").mkdir(parents=True)
+        (bad / "progress.json").write_text("{broken", encoding="utf-8")
+        (bad / "runs" / "latest-ladder.json").write_text("{also", encoding="utf-8")
+        response = self.client.get("/api/viewer/mini-stand", params={"path": str(bad)})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertTrue(body["exists"])
+        self.assertIsNone(body["progress"])
+        self.assertIsNone(body["ladder"])
+        self.assertIn("Битый JSON", body["message"])
+
+    def test_5_path_outside_project_is_not_read(self) -> None:
+        outside = self.base / "outside" / "mini-stand"
+        (outside / "runs").mkdir(parents=True)
+        (outside / "progress.json").write_text('{"passed_turns": 999}', encoding="utf-8")
+        response = self.client.get("/api/viewer/mini-stand", params={"path": str(outside)})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        # Must not leak outside-project data.
+        self.assertFalse(body["exists"])
+        self.assertIsNone(body["progress"])
+
+    def test_6_symlink_report_outside_root_is_ignored(self) -> None:
+        outside_file = self.base / "secret.md"
+        outside_file.write_text("SECRET", encoding="utf-8")
+        link = self.stand / "runs" / "leak.md"
+        try:
+            link.symlink_to(outside_file)
+        except OSError:
+            self.skipTest("symlinks not supported")
+        try:
+            response = self.client.get(
+                "/api/viewer/mini-stand", params={"path": str(self.stand)}
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            names = [item["name"] for item in response.json()["reports"]]
+            self.assertNotIn("runs/leak.md", names)
+            # only known report locations are exposed
+            self.assertTrue(all(name.startswith("runs/") or name.startswith("turns/") for name in names))
+        finally:
+            if link.exists() or link.is_symlink():
+                link.unlink()
+
+    def test_7_default_path_uses_viewer_root_parent(self) -> None:
+        # No path: default root is VIEWER_ROOT (matches dir) which contains mini-stand.
+        response = self.client.get("/api/viewer/mini-stand")
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertTrue(body["exists"])
+        self.assertEqual(body["path"], str(self.stand.resolve()))
+
+
 if __name__ == "__main__":
     unittest.main()

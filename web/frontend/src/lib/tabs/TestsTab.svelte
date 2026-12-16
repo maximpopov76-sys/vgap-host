@@ -19,6 +19,12 @@
   let message = '';
   let messageKind = 'info';
 
+  let miniStand = null;
+  let miniStandError = '';
+  let miniStandReport = '';
+  let miniStandReportPath = '';
+  let miniStandReportLoading = false;
+
   function notify(text, kind = 'info') {
     message = text;
     messageKind = kind;
@@ -29,23 +35,61 @@
     }
   }
 
+  async function loadMiniStandReport(path) {
+    if (!path) return;
+    miniStandReportLoading = true;
+    miniStandReportPath = path;
+    try {
+      const result = await api.viewerLog(path);
+      miniStandReport = result.content || '';
+    } catch (error) {
+      miniStandReport = `Не удалось загрузить отчёт: ${error.message}`;
+    } finally {
+      miniStandReportLoading = false;
+    }
+  }
+
   async function scan(path) {
     loading = true;
+    miniStandError = '';
     try {
-      const result = await api.viewerDatabases(
-        path && path.trim() ? path.trim() : null
-      );
-      rootPath = result.path;
-      rootInfo = result;
-      databases = result.databases || [];
-      selected = null;
-      report = null;
-      launchText = '';
-      if (!result.exists) {
-        notify(`Каталог не найден: ${result.path}`, 'info');
+      const target = path && path.trim() ? path.trim() : null;
+      const [dbResult, standResult] = await Promise.allSettled([
+        api.viewerDatabases(target),
+        api.viewerMiniStand(target),
+      ]);
+
+      if (dbResult.status === 'fulfilled') {
+        const result = dbResult.value;
+        rootPath = result.path;
+        rootInfo = result;
+        databases = result.databases || [];
+        selected = null;
+        report = null;
+        launchText = '';
+        if (!result.exists) {
+          notify(`Каталог не найден: ${result.path}`, 'info');
+        }
+      } else {
+        notify(dbResult.reason?.message || String(dbResult.reason), 'error');
       }
-    } catch (error) {
-      notify(error.message, 'error');
+
+      if (standResult.status === 'fulfilled') {
+        miniStand = standResult.value;
+        miniStandReport = '';
+        miniStandReportPath = '';
+        if (miniStand?.exists && miniStand.reports?.length) {
+          const preferred =
+            miniStand.reports.find((r) => r.name === 'runs/latest-ladder.md') ||
+            miniStand.reports[0];
+          await loadMiniStandReport(preferred.path);
+        }
+      } else {
+        miniStand = null;
+        miniStandReport = '';
+        miniStandReportPath = '';
+        miniStandError = standResult.reason?.message || String(standResult.reason);
+      }
     } finally {
       loading = false;
     }
@@ -188,6 +232,139 @@
     </p>
   {/if}
 </section>
+
+{#if miniStandError}
+  <section class="panel">
+    <p class="muted">Мини-стенд: {miniStandError}</p>
+  </section>
+{/if}
+
+{#if miniStand?.exists}
+  {@const progress = miniStand.progress || {}}
+  {@const ladder = miniStand.ladder || {}}
+  {@const turns = ladder.turns || []}
+  {@const lastTurn = progress.last_turn || turns[turns.length - 1] || null}
+  {@const lastRaces = (progress.last_turn && progress.last_turn.races) || []}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Мини-стенд (decision bench)</h2>
+      <span class="muted small detail-path" title={miniStand.path}>{miniStand.path}</span>
+    </div>
+
+    <div class="metrics-summary">
+      <span>Чистых ходов: <b>{progress.passed_turns ?? ladder.passed_turns ?? '—'} / {ladder.max_turns ?? '—'}</b></span>
+      <span>Остановка: ход <b>{ladder.stopped_at ?? progress.current_turn ?? '—'}</b></span>
+      <span>Gate: <b>{progress.gate ?? ladder.gate ?? '—'}</b></span>
+      <span>Рас: <b>{progress.races_total ?? (ladder.races ? ladder.races.length : '—')}</b></span>
+      {#if lastTurn}
+        <span>
+          Последний ход: <b>{lastTurn.turn}</b>
+          <span class:status-pass={lastTurn.status === 'PASS'} class:status-fail={lastTurn.status === 'FAIL'}>
+            {lastTurn.status || '—'}
+          </span>
+          ({lastTurn.passed_races ?? '—'}/{lastTurn.races_total ?? '—'} рас)
+        </span>
+      {/if}
+    </div>
+    {#if miniStand.message}
+      <p class="muted small">{miniStand.message}</p>
+    {/if}
+
+    {#if lastRaces.length}
+      <div class="race-breakdown">
+        <span class="muted small">Последний ход по расам:</span>
+        {#each lastRaces as item (item.race)}
+          <span
+            class="race-chip"
+            class:race-pass={item.status === 'PASS'}
+            class:race-fail={item.status === 'FAIL'}
+            title={(item.failures && item.failures.length) ? item.failures.join('; ') : item.status}
+          >
+            {item.race} {item.status === 'PASS' ? 'PASS' : 'FAIL'}
+          </span>
+        {/each}
+      </div>
+      {#if lastRaces.some((item) => item.status !== 'PASS' && item.failures?.length)}
+        <ul class="failure-list">
+          {#each lastRaces.filter((item) => item.status !== 'PASS') as item (item.race)}
+            <li>
+              <span class="status-fail">Раса {item.race}</span>: {item.failures?.[0] || 'FAIL'}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+
+    {#if turns.length}
+      <div class="db-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Ход</th>
+              <th>Статус</th>
+              <th>Рас прошло</th>
+              <th>Команд</th>
+              <th>Отклонено</th>
+              <th>Convergence</th>
+              <th>Orphan</th>
+              <th>Unmet</th>
+              <th>Причины / ошибки</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each turns as turn (turn.turn)}
+              <tr class:row-fail={turn.status === 'FAIL'} class:row-pass={turn.status === 'PASS'}>
+                <td>{turn.turn}</td>
+                <td class:status-pass={turn.status === 'PASS'} class:status-fail={turn.status === 'FAIL'}>
+                  {turn.status || '—'}
+                </td>
+                <td>{turn.passed_races ?? '—'}/{turn.races_total ?? '—'}</td>
+                <td>{turn.commands ?? '—'}</td>
+                <td>{turn.rejected ?? '—'}</td>
+                <td>
+                  {turn.convergence?.command_convergence_pct ?? '—'}% /
+                  {turn.convergence?.obligation_coverage_pct ?? '—'}%
+                </td>
+                <td>{turn.convergence?.orphan_commands ?? '—'}</td>
+                <td>{turn.convergence?.unmet_obligations ?? '—'}</td>
+                <td class="failure-cell" title={(turn.failures || []).join('\n')}>
+                  {(turn.failures && turn.failures.length) ? turn.failures[0] : '—'}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}
+      <p class="muted">Данные лестницы не найдены.</p>
+    {/if}
+
+    {#if miniStand.reports?.length}
+      <div class="report-picker">
+        <span class="muted small">Отчёты:</span>
+        <div class="report-buttons">
+          {#each miniStand.reports as item (item.path)}
+            <button
+              class:primary={miniStandReportPath === item.path}
+              class:ghost={miniStandReportPath !== item.path}
+              class="small-button"
+              on:click={() => loadMiniStandReport(item.path)}
+              disabled={miniStandReportLoading}
+              title={item.name}
+            >
+              {item.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+      {#if miniStandReportLoading}
+        <p class="muted small">Загрузка отчёта…</p>
+      {:else if miniStandReport}
+        <pre class="log-content">{miniStandReport}</pre>
+      {/if}
+    {/if}
+  </section>
+{/if}
 
 <section class="panel">
   <div class="panel-head">
@@ -444,5 +621,60 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 60vw;
+  }
+  .status-pass {
+    color: #7dca8a;
+    font-weight: 600;
+  }
+  .status-fail {
+    color: #ff9b8e;
+    font-weight: 600;
+  }
+  .row-fail td {
+    background: rgba(180, 60, 50, 0.08);
+  }
+  .failure-cell {
+    max-width: 28rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .race-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.5rem;
+    align-items: center;
+    margin: 0.25rem 0 0.75rem;
+  }
+  .race-chip {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .race-pass {
+    color: #7dca8a;
+  }
+  .race-fail {
+    color: #ff9b8e;
+    border-color: rgba(255, 155, 142, 0.35);
+  }
+  .failure-list {
+    margin: 0 0 0.75rem;
+    padding-left: 1.2rem;
+    font-size: 0.9rem;
+  }
+  .report-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    margin: 0.75rem 0;
+  }
+  .report-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 </style>

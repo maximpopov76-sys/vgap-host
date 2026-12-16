@@ -115,6 +115,11 @@ export const api = {
     ),
   viewerLog: (path) =>
     request(`/api/viewer/log?path=${encodeURIComponent(path)}`),
+  viewerMiniStand: (path) =>
+    request(
+      '/api/viewer/mini-stand' +
+        (path ? `?path=${encodeURIComponent(path)}` : '')
+    ),
   viewerOrchestrator: (path, race) =>
     request(
       `/api/viewer/orchestrator?path=${encodeURIComponent(path)}` +

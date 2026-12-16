@@ -679,22 +679,20 @@ def _cargo_keys(value) -> set[int] | None:
     return keys
 
 
-def _freighter_fuel_op(view: _TaskView) -> bool:
-    """True for a legitimate mission-11 fuel operation of a freighter.
+def _mission11_fuel_only(view: _TaskView) -> bool:
+    """True for a narrow mission-11 fuel operation (no cargo/tow/colonize).
 
-    Receiving or handing over fuel is logistics, not a foreign role: the
-    tanker planner pairs a dry hull with a fuelled one (``pair_role``
-    ``receiver``/``giver``) and a ship at a source loads fuel into the ship
-    tank (0x0B) from the planet stock (0x19).  Only that exact hold use is
-    accepted: mission 11, no tow, no unload, no explore/colonize cycle and no
-    non-fuel cargo slots.  An empty mission-11 hold with a scout label stays
-    a violation (the narrow check is not a general scout pass).
+    The ship tank (0x0B) and the planet fuel stock (N) are the only cargo
+    slots allowed.  Evidence of a real fuel op is a tanker pair role, a fuel
+    give/target field, or an explicit fuel load order.  An empty mission-11
+    hold with no fuel evidence is not accepted (it would be a general pass).
     """
     if view.mission != MISSION_GATHER_FUEL:
         return False
     if view.tow or view.unload:
         return False
-    if "explore" in view.reason or "colonize" in view.reason:
+    reason = view.reason
+    if "explore" in reason or "colonize" in reason or "cargo" in reason:
         return False
     load_keys = _cargo_keys(view.load)
     planet_keys = _cargo_keys(view.planet_load)
@@ -710,6 +708,32 @@ def _freighter_fuel_op(view: _TaskView) -> bool:
         or view.fuel_target is not None
         or bool(load_keys)
     )
+
+
+def _freighter_fuel_op(view: _TaskView) -> bool:
+    """True for a legitimate mission-11 fuel operation of a freighter.
+
+    Receiving or handing over fuel is logistics, not a foreign role: the
+    tanker planner pairs a dry hull with a fuelled one (``pair_role``
+    ``receiver``/``giver``) and a ship at a source loads fuel into the ship
+    tank (0x0B) from the planet stock (0x19).  Only that exact hold use is
+    accepted: mission 11, no tow, no unload, no explore/colonize cycle and no
+    non-fuel cargo slots.  An empty mission-11 hold with a scout label stays
+    a violation (the narrow check is not a general scout pass).
+    """
+    return _mission11_fuel_only(view)
+
+
+def _terraformer_fuel_op(view: _TaskView) -> bool:
+    """True for a legitimate mission-11 fuel operation of a terraformer.
+
+    A dry terraformer may load/wait/receive fuel so it can resume its
+    big-need terraform cycle; that is logistics support, not a role change.
+    The same narrow evidence as a freighter fuel op is required: mission 11,
+    no tow/unload, no explore/colonize/cargo, fuel-slot cargo only (0x0B /
+    planet N), and proof via pair/fuel_target/fuel_give/load.
+    """
+    return _mission11_fuel_only(view)
 
 
 def _first_wave_fuel_cycle(view: _TaskView) -> bool:
@@ -854,8 +878,29 @@ def _first_wave_allows(contract: ShipContract, view: _TaskView, role: str) -> bo
 def _terraformer_allows(
     contract: ShipContract, view: _TaskView, role: str, world
 ) -> bool:
-    if role in _TERRAFORMER_FORBIDDEN_ROLES:
+    if role in _TERRAFORMER_FORBIDDEN_ROLES and not _terraformer_fuel_op(view):
         return False
+    if _terraformer_fuel_op(view):
+        # A proven mission-11 fuel op is support logistics, not a role change.
+        # The planner may label it refuel/scout while loading/waiting/receiving
+        # fuel; the evidence (fuel-only slots, no tow/unload/explore/colonize,
+        # pair/fuel_target/fuel_give/load) is the gate, not the label.
+        if role in _COMBAT_TASK_ROLES or role in {
+            "freighter",
+            "transport",
+            "colonizer",
+            "logistics",
+            "tanker",
+            "attacker",
+            "interceptor",
+            "defender",
+            "escort",
+        }:
+            return False
+        allowed = set(contract.allowed_task_roles) | {"support", "refuel", "garrison", "scout"}
+        if role and role not in allowed:
+            return False
+        return view.mission == MISSION_GATHER_FUEL
     allowed = set(contract.allowed_task_roles)
     if view.mission == 0:
         allowed.add("garrison")

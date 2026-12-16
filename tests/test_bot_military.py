@@ -1729,6 +1729,52 @@ class FuelWaitTests(unittest.TestCase):
         self.assertTrue(contract_allows_task(contract, result))
         self.assertEqual(book.written[1][0], result.role)
 
+    def test_dry_terraformer_fuel_wait_keeps_contract_support_role(self):
+        """A dry terraformer waits/loads fuel as support, not refuel/scout."""
+        planet = make_planet(Id=5, Nmined=0)
+        planet.position = (100, 100)
+        ship = make_ship(1, hull=3, eleN=0, xShip=100, yShip=100)
+        world = make_world([planet], [ship], target_positions={5: (100, 100)})
+        book = FuelWaitBook(waits={1: FUEL_WAIT_LIMIT - 1}, written={1: ("scout", 1)})
+        contract = ShipContract(
+            ship_id=1,
+            role=ROLE_TERRAFORMER,
+            phase="support",
+            owner="terraform",
+            created_turn=0,
+            allowed_task_roles=("support",),
+            allowed_missions=(1, 11),
+        )
+        result = escalate_fuel_waits(
+            world, [self._waiting_task()], book, contracts={1: contract}
+        )[0]
+        self.assertEqual(result.role, "support")
+        self.assertTrue(contract_allows_task(contract, result))
+
+    def test_resolve_stall_terraformer_loads_fuel_as_support(self):
+        """_resolve_stall emits a contract-legal fuel load for a terraformer."""
+        planet = make_planet(Id=5, Nmined=5000)
+        planet.position = (100, 100)
+        ship = make_ship(1, hull=3, eleN=0, xShip=100, yShip=100)
+        world = make_world([planet], [ship], target_positions={5: (100, 100)})
+        contract = ShipContract(
+            ship_id=1,
+            role=ROLE_TERRAFORMER,
+            phase="support",
+            owner="terraform",
+            created_turn=0,
+            allowed_task_roles=("support",),
+            allowed_missions=(1, 11),
+        )
+        task = self._waiting_task()
+        resolved = _resolve_stall(world, task, contract=contract)
+        self.assertIsNotNone(resolved)
+        self.assertEqual(resolved.role, "support")
+        self.assertEqual(resolved.mission, MISSION_GATHER_FUEL)
+        self.assertGreater(resolved.load.get(11, 0), 0)
+        self.assertIn(25, resolved.planet_load)
+        self.assertTrue(contract_allows_task(contract, resolved, world=world))
+
     def test_wait_counter_escalates_after_limit(self):
         planet = make_planet(Id=5, Nmined=0)
         ship = make_ship(1, hull=15, eleN=0, xShip=100, yShip=100)

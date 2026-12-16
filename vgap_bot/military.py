@@ -7415,10 +7415,11 @@ def idle_tasks(
                 waive_reserve=True,
             )
         ):
+            task_role = "support" if role.terraforms else role.role
             result.append(
                 ShipTask(
                     ship_id=ship.ID,
-                    role=role.role,
+                    role=task_role,
                     mission=MISSION_GATHER_FUEL,
                     waypoint=None,
                     target_id=0,
@@ -7449,10 +7450,11 @@ def idle_tasks(
 
                         planet_here = _P()
             if planet_here is not None:
+                task_role = "support" if role.terraforms else role.role
                 result.append(
                     ShipTask(
                         ship_id=ship.ID,
-                        role=role.role,
+                        role=task_role,
                         mission=MISSION_GATHER_FUEL,
                         waypoint=None,
                         target_id=getattr(planet_here, "id", 0),
@@ -7665,10 +7667,11 @@ def idle_tasks(
                     )
                     and fuel < tank
                 ):
+                    task_role = "support" if role.terraforms else role.role
                     result.append(
                         ShipTask(
                             ship_id=ship.ID,
-                            role=role.role,
+                            role=task_role,
                             mission=MISSION_GATHER_FUEL,
                             waypoint=None,
                             target_id=0,
@@ -7991,7 +7994,7 @@ def idle_tasks(
                     waive_reserve=True,
                 )
                 if here is not None:
-                    task_role = "defender"
+                    task_role = "support" if role.terraforms else "defender"
                     task_target_id = here.id
                     refusal = planet_refuel_refusal(
                         world,
@@ -8001,15 +8004,18 @@ def idle_tasks(
                         queue=fuel_queue,
                         waive_reserve=True,
                     )
-                    reason = f"idle: dry defender at #{here.id}"
+                    role_name = "support" if role.terraforms else "defender"
+                    reason = f"idle: dry {role_name} at #{here.id}"
                     if refusal:
                         reason += f": {refusal}"
                 else:
                     # Keep the ship's own role: a freighter is never
                     # relabelled a scout by the idle pass (role contract,
                     # ATTENTION.md 3.6).  Only a real scout sweeps; a dry
-                    # freighter holds in space until a tanker reaches it.
+                    # freighter/terraformer holds in space until refuelled.
                     task_role = role.role or "scout"
+                    if role.terraforms:
+                        task_role = "support"
                     if (
                         task_role == "scout"
                         and _sensor_sweep_useful(world, position, threats)
@@ -8164,7 +8170,7 @@ def idle_tasks(
         result.append(
             ShipTask(
                 ship_id=ship.ID,
-                role=task_role or role.role,
+                role=task_role or ("support" if role.terraforms else role.role),
                 mission=mission,
                 waypoint=destination,
                 target_id=task_target_id,
@@ -13203,7 +13209,7 @@ def _rotation_hold_role(
 
 
 def _resolve_stall(
-    world: World, task: ShipTask, intent=None
+    world: World, task: ShipTask, intent=None, contract=None
 ) -> ShipTask | None:
     """A fuel load at an own source, or nothing (spec 3.4, I3/I6).
 
@@ -13247,9 +13253,14 @@ def _resolve_stall(
         surface = max(0, here.mined("N"))
         granted = min(max(0, tank - fuel), surface)
         if granted > 0:
+            task_role = "refuel"
+            if contract is not None and contract.role == ship_contracts.ROLE_TERRAFORMER:
+                task_role = "support"
+            elif contract is not None and contract.role == ship_contracts.ROLE_FREIGHTER:
+                task_role = "support"
             return replace(
                 task,
-                role="refuel",
+                role=task_role,
                 mission=MISSION_GATHER_FUEL,
                 waypoint=None,
                 waypoint_delta=None,
@@ -13297,6 +13308,7 @@ def _rotation_task(
     *,
     threats=(),
     one_way: bool = False,
+    contract=None,
 ) -> ShipTask:
     """A new job for a ship that repeated its fallback task too long.
 
@@ -13306,6 +13318,9 @@ def _rotation_task(
     reachable the role itself is rotated to a useful non-combat one
     (defender, scout, escort): a timeout that only refreshes the counter --
     or re-parks the ship on refuel -- is what parked ships for a match.
+
+    *contract* (optional) keeps a contract ship in a contract-legal role
+    (a terraformer must not be rotated into scout/defender/escort).
     """
     position = (ship.xShip, ship.yShip)
     fuel = max(0, ship.eleN)
@@ -13363,7 +13378,10 @@ def _rotation_task(
         fleet) and the task follows the role.
         """
         new_role = _rotation_hold_role(
-            task.role, record.rotations, at_planet=here is not None
+            task.role,
+            record.rotations,
+            at_planet=here is not None,
+            contract=contract,
         )
         target = 0
         if new_role == "scout":
@@ -13385,6 +13403,13 @@ def _rotation_task(
             mission = MISSION_EXPLORE
             duty = f"defending #{here.id} in place"
             target = here.id
+        elif new_role == "support":
+            mission = MISSION_EXPLORE
+            if here is not None:
+                duty = f"supporting #{here.id} in place"
+                target = here.id
+            else:
+                duty = "holding for support duty"
         else:
             mission = MISSION_EXPLORE
             duty = "holding as escort"
@@ -13424,9 +13449,12 @@ def _rotation_task(
                 if granted > 0
                 else {}
             )
+            fuel_role = "refuel"
+            if contract is not None and contract.role == ship_contracts.ROLE_TERRAFORMER:
+                fuel_role = "support"
             return replace(
                 task,
-                role="refuel",
+                role=fuel_role,
                 mission=MISSION_GATHER_FUEL,
                 waypoint=None,
                 speed=0,
@@ -13453,9 +13481,12 @@ def _rotation_task(
             if distance > 1 and warp > 0:
                 # A dry hull can still reach the source one-way: flying
                 # there beats another identical mission-11 hold.
+                fuel_role = "refuel"
+                if contract is not None and contract.role == ship_contracts.ROLE_TERRAFORMER:
+                    fuel_role = "support"
                 return replace(
                     task,
-                    role="refuel",
+                    role=fuel_role,
                     mission=MISSION_GATHER_FUEL,
                     waypoint=source[2],
                     waypoint_delta=None,
@@ -13470,52 +13501,57 @@ def _rotation_task(
                 )
         return useful_hold(source, prefix=f"parked {turns} turns dry")
 
-    scout = _scout_destination(world, position)
-    if scout is not None and reachable(scout[0]):
-        return move(
-            scout[2],
-            MISSION_EXPLORE,
-            f"parked {turns} turns: rotate to scout planet #{scout[1]}",
-            role="scout",
-        )
-    # Join a friendly group that is actually moving this turn.
-    rally: tuple[int, int] | None = None
-    rally_distance: float | None = None
-    for other in tasks:
-        if (
-            other.ship_id == ship.ID
-            or other.waypoint is None
-            or other.speed <= 0
-        ):
-            continue
-        distance = world.map.distance(position, other.waypoint)
-        if rally_distance is None or distance < rally_distance:
-            rally, rally_distance = other.waypoint, distance
-    if (
-        rally is not None
-        and rally_distance is not None
-        and reachable(rally_distance)
-    ):
-        return move(
-            rally,
-            MISSION_EXPLORE,
-            f"parked {turns} turns: rotate to join the fleet at {rally}",
-            role="escort",
-        )
-    # Another own world: round-robin, never the one under the ship.
-    points = _owned_points(world)
-    for offset in range(len(points)):
-        planet_id, point = points[(record.rotations + offset) % len(points)]
-        if here is not None and planet_id == here.id:
-            continue
-        distance = world.map.distance(position, point)
-        if distance > 1 and reachable(distance):
+    terraformer_contract = (
+        contract is not None
+        and contract.role == ship_contracts.ROLE_TERRAFORMER
+    )
+    if not terraformer_contract:
+        scout = _scout_destination(world, position)
+        if scout is not None and reachable(scout[0]):
             return move(
-                point,
+                scout[2],
                 MISSION_EXPLORE,
-                f"parked {turns} turns: rotate to defend planet #{planet_id}",
-                role="defender",
+                f"parked {turns} turns: rotate to scout planet #{scout[1]}",
+                role="scout",
             )
+        # Join a friendly group that is actually moving this turn.
+        rally: tuple[int, int] | None = None
+        rally_distance: float | None = None
+        for other in tasks:
+            if (
+                other.ship_id == ship.ID
+                or other.waypoint is None
+                or other.speed <= 0
+            ):
+                continue
+            distance = world.map.distance(position, other.waypoint)
+            if rally_distance is None or distance < rally_distance:
+                rally, rally_distance = other.waypoint, distance
+        if (
+            rally is not None
+            and rally_distance is not None
+            and reachable(rally_distance)
+        ):
+            return move(
+                rally,
+                MISSION_EXPLORE,
+                f"parked {turns} turns: rotate to join the fleet at {rally}",
+                role="escort",
+            )
+        # Another own world: round-robin, never the one under the ship.
+        points = _owned_points(world)
+        for offset in range(len(points)):
+            planet_id, point = points[(record.rotations + offset) % len(points)]
+            if here is not None and planet_id == here.id:
+                continue
+            distance = world.map.distance(position, point)
+            if distance > 1 and reachable(distance):
+                return move(
+                    point,
+                    MISSION_EXPLORE,
+                    f"parked {turns} turns: rotate to defend planet #{planet_id}",
+                    role="defender",
+                )
     if fuel < tank:
         source = _nearest_fuel_planet(world, position, ship=ship)
         if source is not None:
@@ -13526,9 +13562,12 @@ def _rotation_task(
                 # world that can refuel it.
                 hop = _one_way_reach_warp(ship, source[0])
             if hop > 0:
+                fuel_role = "refuel"
+                if contract is not None and contract.role == ship_contracts.ROLE_TERRAFORMER:
+                    fuel_role = "support"
                 return replace(
                     task,
-                    role="refuel",
+                    role=fuel_role,
                     mission=MISSION_GATHER_FUEL,
                     waypoint=source[2],
                     waypoint_delta=None,
@@ -13541,21 +13580,47 @@ def _rotation_task(
                         f"#{source[1].id} one-way at warp {hop}"
                     ),
                 )
-    point = _patrol_point(world, ship)
-    distance = world.map.distance(position, point)
-    if distance > 1 and reachable(distance):
-        return move(
-            point,
-            MISSION_EXPLORE,
-            f"parked {turns} turns: rotate to patrol {point}",
-            role="scout",
-        )
+    if not terraformer_contract:
+        point = _patrol_point(world, ship)
+        distance = world.map.distance(position, point)
+        if distance > 1 and reachable(distance):
+            return move(
+                point,
+                MISSION_EXPLORE,
+                f"parked {turns} turns: rotate to patrol {point}",
+                role="scout",
+            )
     # Nothing can move it, but a timeout must still change the *role*: a
     # fresh counter over the same hold is what parked ships for a match.
     source = _nearest_fuel_planet(world, position, ship=ship)
     if fuel < tank and source is not None:
         return useful_hold(
             source, prefix=f"parked {turns} turns on fuel {fuel}"
+        )
+    if contract is not None and contract.role != ship_contracts.ROLE_OTHER:
+        new_role = _rotation_hold_role(
+            task.role,
+            record.rotations,
+            at_planet=here is not None,
+            contract=contract,
+        )
+        return replace(
+            task,
+            role=new_role,
+            mission=MISSION_EXPLORE,
+            waypoint=None,
+            speed=0,
+            target_id=(
+                here.id
+                if here is not None and new_role in ("support", "defender")
+                else 0
+            ),
+            enemy=0,
+            target_owner=0,
+            reason=(
+                f"parked {turns} turns: no reachable move on fuel {fuel}; "
+                f"role {task.role} -> {new_role}; conserving in place"
+            ),
         )
     fallback_roles = ("reserve", "scout", "escort", "defender")
     new_role = fallback_roles[record.rotations % len(fallback_roles)]
@@ -13596,6 +13661,7 @@ def rotate_parked_tasks(
     role_book: RoleHistoryBook | None = None,
     ledger: TaskLedger | None = None,
     intent_events: dict[int, str] | None = None,
+    contracts=None,
 ) -> list[ShipTask]:
     """Rotate a ship off a repeated fallback task after *limit* turns.
 
@@ -13677,6 +13743,9 @@ def rotate_parked_tasks(
                 result.append(task)
                 continue
             previous = task
+            contract = (
+                contracts.get(entry.ship.ID) if contracts is not None else None
+            )
             rotated = _rotation_task(
                 world,
                 tasks,
@@ -13688,6 +13757,7 @@ def rotate_parked_tasks(
                     ledger is not None
                     and getattr(ledger, "mode", "off") == "enforce"
                 ),
+                contract=contract,
             )
             changed = (
                 rotated.waypoint != task.waypoint
@@ -16847,6 +16917,7 @@ def plan_military(
         role_book=role_book,
         ledger=ledger,
         intent_events=intent_events,
+        contracts=contract_book,
     )
     tasks = diversify_fleet(
         world, tasks, threats=threats, contracts=contract_book
@@ -16932,7 +17003,16 @@ def plan_military(
             world,
             tasks,
             facts_of=lambda task: _ledger_facts(world, task, ledger),
-            resolve=lambda task, intent: _resolve_stall(world, task, intent),
+            resolve=lambda task, intent: _resolve_stall(
+                world,
+                task,
+                intent,
+                contract=(
+                    contract_book.get(task.ship_id)
+                    if contract_book is not None
+                    else None
+                ),
+            ),
             turn=world.turn,
             hold_is_justified=lambda task, intent: _hold_is_justified(
                 world, task, intent

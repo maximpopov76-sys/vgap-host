@@ -269,6 +269,131 @@ class EnsureContractsTest(unittest.TestCase):
         for task in accepted:
             self.assertTrue(contract_allows_task(contract, task, world=world))
 
+    def test_terraformer_contract_allows_mission11_fuel_only_op(self):
+        world = make_world(
+            planets=[make_planet(1, owner=1), make_planet(5, owner=0)],
+            ships=[make_ship(3, 1, hull=3, eleN=0)],
+            turn=5,
+        )
+        book = ContractBook()
+        ensure_contracts(world, book, PHASE_COLONIZATION)
+        contract = book.get(3)
+        self.assertEqual(contract.role, ROLE_TERRAFORMER)
+
+        # Legitimate mission-11 fuel load at own planet (fuel-slot only).
+        load_fuel = make_task(
+            role="support",
+            mission=MISSION_GATHER_FUEL,
+            target_id=1,
+            load={SHIP_CARGO_FUEL: 120},
+            planet_load={PLANET_CARGO_N: 80},
+            reason="idle: load fuel at #1",
+        )
+        self.assertTrue(contract_allows_task(contract, load_fuel, world=world))
+
+        # Planner may mislabel as refuel/scout, but evidence is fuel-only.
+        for bad_label in ("refuel", "scout"):
+            self.assertTrue(
+                contract_allows_task(
+                    contract,
+                    make_task(
+                        role=bad_label,
+                        mission=MISSION_GATHER_FUEL,
+                        target_id=1,
+                        load={SHIP_CARGO_FUEL: 120},
+                        planet_load={PLANET_CARGO_N: 80},
+                        reason="idle: load fuel at #1",
+                    ),
+                    world=world,
+                ),
+                bad_label,
+            )
+
+        # Receiver side of tanker pair (empty hold, proof by pair/fuel_target).
+        receiver = make_task(
+            role="support",
+            mission=MISSION_GATHER_FUEL,
+            pair_id="pair-1",
+            pair_role="receiver",
+            fuel_target=120,
+            reason="dry: waiting for tanker #9",
+        )
+        self.assertTrue(contract_allows_task(contract, receiver, world=world))
+
+        # Assignment label refuel but task role support passes (candidate check).
+        self.assertTrue(
+            contract_allows_task(
+                contract,
+                make_task(
+                    role="support",
+                    mission=MISSION_GATHER_FUEL,
+                    target_id=1,
+                    load={SHIP_CARGO_FUEL: 120},
+                    planet_load={PLANET_CARGO_N: 80},
+                    reason="idle: load fuel at #1",
+                ),
+                assignments={3: {"role": "refuel"}},
+                world=world,
+            )
+        )
+
+        # Non-fuel / abusive mission-11 or cargo cases remain violations.
+        bad = [
+            make_task(
+                role="support",
+                mission=MISSION_GATHER_FUEL,
+                load={1: 10},
+                reason="load colonists",
+            ),
+            make_task(
+                role="support",
+                mission=MISSION_GATHER_FUEL,
+                load={SHIP_CARGO_FUEL: 120},
+                planet_load={PLANET_CARGO_N: 80, 1: 5},
+                reason="idle: load fuel at #1",
+            ),
+            make_task(
+                role="support",
+                mission=MISSION_GATHER_FUEL,
+                load={SHIP_CARGO_FUEL: 120},
+                planet_load={PLANET_CARGO_N: 80},
+                reason="cargo run load fuel",
+            ),
+            make_task(
+                role="support",
+                mission=MISSION_GATHER_FUEL,
+                load={SHIP_CARGO_FUEL: 120},
+                planet_load={PLANET_CARGO_N: 80},
+                tow=99,
+                reason="idle: load fuel at #1",
+            ),
+            make_task(
+                role="colonizer",
+                mission=military.MISSION_COLONIZE,
+                target_id=5,
+                load={"Col": 10},
+                reason="colonize planet 5",
+            ),
+            make_task(role="freighter", load={"T": 5}, reason="cargo run"),
+            make_task(
+                role="support",
+                mission=MISSION_EXPLORE,
+                target_id=5,
+                reason="explore sector to unowned",
+            ),
+            make_task(
+                role="attacker",
+                mission=military.MISSION_KILL,
+                target_id=5,
+                reason="attack",
+            ),
+        ]
+        for task in bad:
+            self.assertFalse(
+                contract_allows_task(contract, task, world=world),
+                task.reason,
+            )
+
     def test_freighter_contract_blocks_empty_scout_cycle(self):
         world = make_world(ships=[make_ship(4, 1, hull=16)], turn=4)
         book = ContractBook()

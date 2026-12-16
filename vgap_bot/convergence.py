@@ -1438,6 +1438,32 @@ def _is_warship_build(build: Any, world: Any = None) -> bool:
     return firepower >= 4 and _as_int(_get(spec, "mass", 0)) <= 400
 
 
+def _is_idle_station(task: Any) -> bool:
+    """A parked ship holding at a planet: no flight, no target, idle reason.
+
+    The garrison/idle fallback of the planner sets ``mission=1`` (explore)
+    with ``speed=0``, no waypoint and no target: the ship neither moves nor
+    scouts.  The structural signs decide first (speed, waypoint, target); the
+    reason is only an extra guard -- an explore-labelled task is never
+    excused, and a bare task without an idle/hold/garrison reason stays
+    suspicious.
+    """
+    if _as_int(_get(task, "speed", 0)) != 0:
+        return False
+    waypoint = _get(task, "waypoint", None)
+    if waypoint is not None and tuple(waypoint) != (0, 0):
+        return False
+    delta = _get(task, "waypoint_delta", None)
+    if delta is not None and tuple(delta) != (0, 0):
+        return False
+    if _as_int(_get(task, "target_id", 0)) != 0:
+        return False
+    reason = _task_reason(task)
+    if "explore" in reason:
+        return False
+    return any(word in reason for word in ("idle", "garrison", "hold", "park"))
+
+
 def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
     """True for an empty freighter running an explore cycle.
 
@@ -1450,6 +1476,10 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
     A colony run is never a scout cycle: the colonizer flies to its target
     planet with an empty hold and transfers cargo on arrival, even when its
     generic ``role`` is ``transport`` and its ``mission`` is 1.
+
+    An idle/garrison hold is not a scout cycle either, even though the
+    fallback orders ``mission=1`` to keep the ship's mission slot valid: with
+    warp 0, no waypoint and no target the ship stays at its planet.
     """
     role = _task_role(task)
     mission = _task_mission(task)
@@ -1466,7 +1496,7 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
     if _is_colonise_task(task):
         return False
     if mission == 1 and role in ("freighter", "transport", "logistics"):
-        return True
+        return not _is_idle_station(task)
     if "explore" not in reason:
         return False
     if role in FREIGHTER_ROLES:

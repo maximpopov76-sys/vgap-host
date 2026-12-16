@@ -534,6 +534,157 @@ class AuditBadCaseTests(unittest.TestCase):
         self.assertIn(C_NO_EMPTY_FREIGHTER_SCOUT, proof.violated)
         self.assertIsNone(proof.meet_node)
 
+    def _add_garrison_freighter(self, plan, **overrides):
+        fields = dict(
+            ship_id=3,
+            role="freighter",
+            assigned_role="colonizer",
+            mission=1,
+            waypoint=None,
+            target_id=0,
+            enemy=0,
+            speed=0,
+            reason=(
+                "idle: garrison planet #1: no reachable "
+                "scout/logistics/patrol target on fuel 4; no contact at the "
+                "planet: no primary enemy"
+            ),
+        )
+        fields.update(overrides)
+        add_ship(plan, make_ship(3, hull=17, eng=9, eleN=100))
+        plan.military.tasks.append(ShipTask(**fields))
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 3, fields["speed"]),
+            decision("ship", 3, 0x02, fields["speed"], reason=fields["reason"]),
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x04, 3, fields["mission"]),
+            decision(
+                "ship", 3, 0x04, fields["mission"], reason=fields["reason"]
+            ),
+        )
+
+    def test_idle_garrison_freighter_is_not_an_empty_scout(self):
+        """A parked garrison hold (mission 1, warp 0, no waypoint) converges.
+
+        The fallback re-issues ``mission=1`` to keep the mission slot valid,
+        but the ship does not fly and does not scout: the empty-freighter ban
+        is about a real explore cycle, not an idle station.
+        """
+        plan = make_turn_plan()
+        self._add_garrison_freighter(plan)
+        convergence = audit_turn(plan, contracts={})
+        for code, value in ((0x02, 0), (0x04, 1)):
+            with self.subTest(code=code):
+                proof = proof_for(
+                    convergence, code=code, actor_kind="ship", actor_id=3
+                )
+                self.assertEqual(proof.verdict, "pass", proof.reason)
+                self.assertEqual(proof.violated, [])
+                self.assertIsNotNone(proof.meet_node)
+                self.assertTrue(proof.top_path)
+                self.assertTrue(proof.bottom_path)
+        obligations = {
+            item["id"]: item
+            for item in derive_obligations(
+                plan.world,
+                plan.economy,
+                plan.military,
+                plan.expansion,
+                active_phase(plan.world, plan.economy, plan.military),
+                {},
+            )
+        }
+        self.assertTrue(obligations["P3.logistics_routes"]["fulfilled"])
+
+    def test_idle_reason_does_not_excuse_a_real_flight(self):
+        """Structural signs win: waypoint/speed still make it a scout cycle."""
+        plan = make_turn_plan()
+        self._add_garrison_freighter(
+            plan,
+            waypoint=(20, 0),
+            target_id=11,
+            speed=5,
+            assigned_role="",
+        )
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(
+            convergence, code=0x02, actor_kind="ship", actor_id=3
+        )
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_NO_EMPTY_FREIGHTER_SCOUT, proof.violated)
+
+    def test_explore_reason_without_movement_is_still_rejected(self):
+        """Warp 0 alone is not an excuse when the reason names explore."""
+        plan = make_turn_plan()
+        self._add_garrison_freighter(
+            plan, reason="explore the frontier from the garrison"
+        )
+        convergence = audit_turn(plan, contracts={})
+        for code in (0x02, 0x04):
+            with self.subTest(code=code):
+                proof = proof_for(
+                    convergence, code=code, actor_kind="ship", actor_id=3
+                )
+                self.assertEqual(proof.verdict, "fail")
+                self.assertIn(C_NO_EMPTY_FREIGHTER_SCOUT, proof.violated)
+
+    def test_colonizer_tanker_evac_and_cargo_runs_are_not_empty_scouts(self):
+        """The narrowed check leaves the other freighter duties alone."""
+        from vgap_bot.convergence import _empty_freighter_scout
+
+        cases = {
+            "colonizer": ShipTask(
+                ship_id=3,
+                role="transport",
+                assigned_role="colonizer",
+                mission=1,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="colonise planet #11",
+            ),
+            "tanker": ShipTask(
+                ship_id=3,
+                role="tanker",
+                mission=1,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="tanker leg",
+                logistics=True,
+            ),
+            "evac": ShipTask(
+                ship_id=3,
+                role="freighter",
+                mission=1,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="evacuate colony",
+                owner="emergency",
+            ),
+            "cargo": ShipTask(
+                ship_id=3,
+                role="freighter",
+                mission=1,
+                waypoint=(20, 0),
+                target_id=11,
+                enemy=0,
+                speed=5,
+                reason="haul supplies",
+                load={0x0B: 50},
+            ),
+        }
+        for name, task in cases.items():
+            with self.subTest(name=name):
+                self.assertFalse(_empty_freighter_scout(task))
+
     def test_contract_role_violation_is_rejected(self):
         plan = make_turn_plan()
         plan.military.tasks.append(

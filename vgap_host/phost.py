@@ -89,6 +89,10 @@ class PhostEngine:
             cmd.append("-k")
         if quiet:
             cmd.append("-Q")
+        # The host RNG is otherwise seeded from the clock: two identical
+        # ladders would assign different ship ids and drift apart.  The turn
+        # number is a stable seed for a reproducible host run.
+        cmd.append("-S")
         cmd += [".", "."]
         started = time.monotonic()
         proc = subprocess.run(

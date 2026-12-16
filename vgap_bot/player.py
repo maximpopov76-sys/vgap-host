@@ -36,6 +36,7 @@ from .economy import (
     AlchemyGoal,
     EconomyPlan,
     EconomySettings,
+    _tech_cost,
     fleet_fuel_state,
     planet_tax_income,
     plan_economy,
@@ -657,7 +658,26 @@ def planet_commands(
                 rule_ref=base_refs,
                 inputs={"base": base.base_id, "planet": base.planet_id},
             )
+        world_base = (
+            world.base_at(base.planet_id) if world is not None else None
+        )
         for code, level in sorted(base.tech.items()):
+            if world_base is not None:
+                requires = False
+                for item in (military.builds if military is not None else []):
+                    if item.base_id != base.base_id or not getattr(
+                        item, "order_hull", True
+                    ):
+                        continue
+                    need = _build_tech_targets(item, world_base).get(code, 0)
+                    if need >= level:
+                        requires = True
+                        break
+                if not requires:
+                    # No real ordered build needs this level: emitting it would
+                    # produce a tech-without-build (C_ATOMIC_TECH) and keep
+                    # credits deducted for nothing.
+                    continue
             build = next(
                 (
                     item
@@ -1847,6 +1867,9 @@ def turn_summary(plan: TurnPlan) -> Decision:
     tech_total = sum(
         level for base in tech_levels.values() for level in base.values()
     )
+    contract_violations = (
+        getattr(getattr(plan, "military", None), "contract_violations", []) or []
+    )
     inputs = {
         "factories_built": factories_built,
         "mines_built": mines_built,
@@ -1862,10 +1885,18 @@ def turn_summary(plan: TurnPlan) -> Decision:
         "supplies": supplies,
         "fuel_on_ships": fuel_on_ships,
         "tech_levels": tech_levels,
-        "contract_violations": len(
-            getattr(getattr(plan, "military", None), "contract_violations", [])
-            or []
-        ),
+        "contract_violations": len(contract_violations),
+        "contract_violation_details": [
+            {
+                "ship_id": int(item.get("ship_id", 0) or 0),
+                "contract_role": str(item.get("contract_role", "") or ""),
+                "task_role": str(item.get("task_role", "") or ""),
+                "mission": int(item.get("mission", 0) or 0),
+                "reason": str(item.get("reason", "") or ""),
+            }
+            for item in contract_violations
+            if isinstance(item, dict)
+        ],
     }
     # Convergence keys appear only when the audit ran (not in ``off`` mode),
     # so old and off-mode archives never show misleading zeroes.
@@ -2690,6 +2721,83 @@ def _xyplan_near_rst(rst_path: Path) -> Path | None:
 # ---------------------------------------------------------------------------
 # Build-order policy: never idle the alchemy hub, cheap scout drives
 # ---------------------------------------------------------------------------
+_ATOMIC_TECH_ATTR = {0x29: "Etech", 0x2A: "Htech", 0x2B: "Wtech", 0x36: "Ttech"}
+_ATOMIC_FULL_TECH = 10
+
+
+def _build_tech_targets(build, base) -> dict[int, int]:
+    """Tech levels this build requires by order code (above the base).
+
+    Mirrors ``military._build_tech_targets`` so player-side reconciliation can
+    decide whether a planned tech order is still justified by a real build.
+    """
+    required: dict[int, int] = {}
+    if not getattr(build, "order_hull", True) or base is None:
+        return required
+    for code, part_id, specs, native in (
+        (0x29, build.engine, ENGINES, base.Etech),
+        (0x2A, build.hull, HULLS, base.Htech),
+        (0x2B, build.beam, BEAMS, base.Wtech),
+        (0x36, build.torp, TORPS, base.Ttech),
+    ):
+        spec = specs.get(part_id) if part_id else None
+        if spec is not None and spec.tech > native:
+            required[code] = spec.tech
+    return required
+
+
+def _reconcile_orphan_tech(world: World, economy: EconomyPlan, military) -> None:
+    """Drop/refund tech orders that no remaining ordered build needs.
+
+    ``plan_military`` applies atomic tech (and deducts credits) before
+    ``player`` may drop a build (e.g. ``_prefer_scout_engine`` defers a hull
+    that cannot get a non-starting drive).  Without reconciliation the stale
+    tech command would be emitted with no matching build (C_ATOMIC_TECH) and
+    the credits would stay deducted.  Recompute required levels from the
+    builds that still exist and refund/adjust the difference.
+    """
+    builds_by_base: dict[int, list] = {}
+    for build in getattr(military, "builds", ()) or ():
+        if getattr(build, "order_hull", True):
+            builds_by_base.setdefault(build.base_id, []).append(build)
+    for base_plan in economy.bases:
+        base = world.base_at(base_plan.planet_id)
+        if base is None:
+            continue
+        wanted: dict[int, int] = {}
+        for build in builds_by_base.get(base_plan.base_id, ()):
+            for code, target in _build_tech_targets(build, base).items():
+                if target > wanted.get(code, 0):
+                    wanted[code] = target
+        planet_plan = economy.planet(base_plan.planet_id)
+        planet = world.planet(base_plan.planet_id)
+        for code, current in list(base_plan.tech.items()):
+            attr = _ATOMIC_TECH_ATTR.get(code)
+            if attr is None:
+                continue
+            native = int(getattr(base, attr, 1) or 1)
+            need = max(native, min(int(wanted.get(code, native)), _ATOMIC_FULL_TECH))
+            current = int(current)
+            if need >= current:
+                continue
+            refund = _tech_cost(need, current)
+            if planet_plan is not None and planet is not None and refund:
+                budget = planet_plan.cargo.get(CARGO_CREDITS, planet.credits)
+                planet_plan.cargo[CARGO_CREDITS] = budget + refund
+            base_plan.tech_blocked.pop(code, None)
+            base_plan.reasons = [
+                reason
+                for reason in base_plan.reasons
+                if not reason.startswith(f"atomic tech {code:#04x}")
+            ]
+            if need <= native:
+                base_plan.tech.pop(code, None)
+            else:
+                base_plan.tech[code] = need
+                base_plan.reasons.append(
+                    f"atomic tech {code:#04x} -> {need} paid with the build on "
+                    f"base #{base.baseID}"
+                )
 def _planet_available(
     planet, economy: EconomyPlan | None, code: int, default: int
 ) -> int:
@@ -3103,6 +3211,7 @@ class PlayerBot:
             )
             is not None
         ]
+        _reconcile_orphan_tech(world, economy, military)
         turn = TurnPlan(
             world=world,
             economy=economy,

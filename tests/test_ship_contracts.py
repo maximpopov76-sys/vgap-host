@@ -11,6 +11,8 @@ from vgap_bot import military, ship_contracts
 from vgap_bot.ship_contracts import (
     MISSION_EXPLORE,
     MISSION_GATHER_FUEL,
+    MISSION_GATHER_SUPPLIES,
+    MISSION_SENSOR_SWEEP,
     MISSION_SPECIAL,
     OWNER_LOGISTICS,
     OWNER_RECON,
@@ -172,7 +174,8 @@ class EnsureContractsTest(unittest.TestCase):
         self.assertEqual(contract.created_turn, 2)
         self.assertEqual(contract.allowed_task_roles, ("scout",))
         self.assertEqual(
-            contract.allowed_missions, (MISSION_EXPLORE, MISSION_GATHER_FUEL)
+            contract.allowed_missions,
+            (MISSION_EXPLORE, MISSION_SENSOR_SWEEP, MISSION_GATHER_FUEL),
         )
 
         rogue = make_task(
@@ -1128,6 +1131,47 @@ class ScoutContractTest(unittest.TestCase):
         for label, task in accepted.items():
             self.assertTrue(contract_allows_task(contract, task), label)
 
+    def test_scout_sensor_sweep_is_allowed_but_colonizer_mission5_is_not(self):
+        contract = self._contract()
+        assignments = {
+            1: military.RoleAssignment(
+                ship_id=1, role="colonizer", priority=1, reason="allocator label"
+            )
+        }
+        sweep = make_task(
+            ship_id=1,
+            role="scout",
+            mission=military.MISSION_SENSOR_SWEEP,
+            reason="idle: sensor sweep in place (no reachable destination)",
+        )
+        # Legitimate scout sweep stays allowed even if allocator mislabeled it.
+        self.assertTrue(contract_allows_task(contract, sweep, assignments))
+
+        denied = [
+            make_task(
+                ship_id=1,
+                role="colonizer",
+                mission=military.MISSION_SENSOR_SWEEP,
+                reason="idle: sensor sweep in place",
+            ),
+            make_task(
+                ship_id=1,
+                role="scout",
+                mission=military.MISSION_SENSOR_SWEEP,
+                load={0x10: 10},
+                reason="idle: sensor sweep in place",
+            ),
+            make_task(
+                ship_id=1,
+                role="scout",
+                mission=military.MISSION_SENSOR_SWEEP,
+                tow=7,
+                reason="idle: sensor sweep in place",
+            ),
+        ]
+        for task in denied:
+            self.assertFalse(contract_allows_task(contract, task), task)
+
     def test_transport_task_is_not_laundered_by_a_scout_assignment(self):
         contract = self._contract()
         book = self._book()
@@ -1364,6 +1408,179 @@ class ActivePhaseTest(unittest.TestCase):
         self.assertEqual(active_phase(weak_industry), PHASE_COLONIZATION)
 
 
+
+class AlchemyContractTest(unittest.TestCase):
+    def _contract(self):
+        return ShipContract(
+            ship_id=224,
+            role=ROLE_ALCHEMY,
+            phase="support",
+            owner="support",
+            created_turn=8,
+            allowed_task_roles=("alchemy", "support"),
+            allowed_missions=(MISSION_GATHER_FUEL, MISSION_GATHER_SUPPLIES),
+        )
+
+    def test_gather_supplies_is_allowed_but_abuse_is_not(self):
+        contract = self._contract()
+        allowed = [
+            make_task(ship_id=224, role="alchemy", mission=MISSION_GATHER_FUEL),
+            make_task(ship_id=224, role="alchemy", mission=MISSION_GATHER_SUPPLIES),
+            make_task(
+                ship_id=224,
+                role="support",
+                mission=MISSION_GATHER_SUPPLIES,
+                reason="alchemy 224: gather supplies",
+            ),
+            make_task(ship_id=224, role="alchemy", mission=0),
+            make_task(
+                ship_id=224,
+                role="alchemy",
+                mission=MISSION_GATHER_SUPPLIES,
+                load={0x0F: 100},
+                planet_load={0x1E: 200},
+                reason="alchemy: load supplies",
+            ),
+        ]
+        for task in allowed:
+            self.assertTrue(contract_allows_task(contract, task), task)
+
+        denied = [
+            make_task(
+                ship_id=224,
+                role="alchemy",
+                mission=military.MISSION_COLONIZE,
+                reason="colonize",
+            ),
+            make_task(
+                ship_id=224,
+                role="alchemy",
+                mission=MISSION_GATHER_SUPPLIES,
+                tow=5,
+                reason="tow",
+            ),
+            make_task(
+                ship_id=224,
+                role="transport",
+                mission=MISSION_GATHER_SUPPLIES,
+                reason="transport supplies",
+            ),
+            make_task(
+                ship_id=224,
+                role="alchemy",
+                mission=MISSION_GATHER_SUPPLIES,
+                load={0x10: 50},
+                reason="haul colonists",
+            ),
+            make_task(
+                ship_id=224,
+                role="alchemy",
+                mission=MISSION_GATHER_SUPPLIES,
+                unload={"S": 10},
+                reason="unload",
+            ),
+            make_task(
+                ship_id=224,
+                role="alchemy",
+                mission=MISSION_GATHER_SUPPLIES,
+                load={0x1A: 10},
+                reason="haul minerals",
+            ),
+            make_task(ship_id=224, role="attacker", mission=military.MISSION_KILL),
+        ]
+        for task in denied:
+            self.assertFalse(contract_allows_task(contract, task), task)
+
+    def test_fuel_op_is_allowed_but_fuel_abuse_is_not(self):
+        contract = self._contract()
+        allowed = [
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                load={0x0B: 120},
+                reason="alchemy refuel: load fuel",
+            ),
+            make_task(
+                ship_id=224,
+                role="support",
+                mission=MISSION_GATHER_FUEL,
+                fuel_give=50,
+                reason="alchemy refuel: receive fuel",
+            ),
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                pair_role="receiver",
+                pair_id="p1",
+                reason="alchemy refuel: tanker pair",
+            ),
+        ]
+        for task in allowed:
+            self.assertTrue(contract_allows_task(contract, task), task)
+
+        denied = [
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                load={0x0B: 120, 0x0F: 10},
+                reason="alchemy refuel: load fuel",
+            ),
+            make_task(
+                ship_id=224,
+                role="transport",
+                mission=MISSION_GATHER_FUEL,
+                load={0x0B: 120},
+                reason="alchemy refuel: load fuel",
+            ),
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                load={0x0B: 120},
+                tow=5,
+                reason="alchemy refuel: load fuel",
+            ),
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                load={0x0B: 120},
+                reason="explore sector cargo refuel",
+            ),
+            make_task(
+                ship_id=224,
+                role="refuel",
+                mission=MISSION_GATHER_FUEL,
+                reason="alchemy idle hold",
+            ),
+            make_task(
+                ship_id=224,
+                role="cruiser",
+                mission=MISSION_GATHER_FUEL,
+                load={0x0B: 120},
+                reason="alchemy refuel: load fuel",
+            ),
+        ]
+        for task in denied:
+            self.assertFalse(contract_allows_task(contract, task), task)
+
+    def test_ensure_contracts_sets_alchemy_gather_supplies(self):
+        world = make_world(
+            planets=[make_planet(1, owner=7)],
+            ships=[make_ship(224, 7, hull=105)],
+            player=7,
+            turn=8,
+        )
+        book = ContractBook()
+        ensure_contracts(world, book, PHASE_LOGISTICS)
+        contract = book.get(224)
+        self.assertIsNotNone(contract)
+        self.assertEqual(contract.role, ROLE_ALCHEMY)
+        self.assertIn(MISSION_GATHER_SUPPLIES, contract.allowed_missions)
+
 class TransitionTest(unittest.TestCase):
     def test_role_changes_only_by_explicit_transition(self):
         world = make_world(ships=[make_ship(1, 1, hull=1)], turn=3)
@@ -1457,7 +1674,8 @@ class TransitionTest(unittest.TestCase):
         self.assertEqual(moved.created_turn, original.created_turn)
         self.assertEqual(moved.allowed_task_roles, ("scout",))
         self.assertEqual(
-            moved.allowed_missions, (MISSION_EXPLORE, MISSION_GATHER_FUEL)
+            moved.allowed_missions,
+            (MISSION_EXPLORE, MISSION_SENSOR_SWEEP, MISSION_GATHER_FUEL),
         )
         entry = book.history[1][-1]
         self.assertEqual(entry["from_role"], ROLE_FIRST_WAVE_SCOUT)

@@ -323,10 +323,12 @@ NODES: dict[str, Node] = {
         ROOT_ID,
         "constraint",
         priority=100,
-        title="Engine matches the role",
+        title="Engine matches the role for new builds",
         description=(
-            "Scouts use engine 7; transports and logistics ships use engine 9 "
-            "and Etech 10."
+            "Hard requirement for new builds: scout hulls use engine 7; "
+            "transport/logistics hulls (cargo >= 200) use engine 9 and "
+            "Etech 10. Existing legacy/trophy hulls cannot be refitted in "
+            "PHost and are not treated as violations."
         ),
         rule_refs=("expert:engine-role", "bot:ship-contracts"),
     ),

@@ -23,9 +23,11 @@ from pathlib import Path
 # Missions (values mirrored from vgap_bot.military to avoid an import cycle)
 # ---------------------------------------------------------------------------
 MISSION_EXPLORE = 1
+MISSION_SENSOR_SWEEP = 5
 #: Lizard racial mission (Hissssss), mirrored from ``military.MISSION_SPECIAL``.
 MISSION_SPECIAL = 9
 MISSION_GATHER_FUEL = 11
+MISSION_GATHER_SUPPLIES = 15
 
 #: Private mirrors of the other mission ids used by the contract checks.
 _MISSION_KILL = 4
@@ -432,7 +434,7 @@ def _contract_for_role(
             PHASE_RECON,
             OWNER_RECON,
             ("scout",),
-            (MISSION_EXPLORE, MISSION_GATHER_FUEL),
+            (MISSION_EXPLORE, MISSION_SENSOR_SWEEP, MISSION_GATHER_FUEL),
             note or "first-wave cheap armed scout",
         )
     if role == ROLE_SCOUT:
@@ -440,7 +442,7 @@ def _contract_for_role(
             phase or PHASE_COLONIZATION,
             OWNER_RECON,
             ("scout",),
-            (MISSION_EXPLORE, MISSION_GATHER_FUEL),
+            (MISSION_EXPLORE, MISSION_SENSOR_SWEEP, MISSION_GATHER_FUEL),
             note or "scout: recon/colony cycle only",
         )
     if role == ROLE_TERRAFORMER:
@@ -464,8 +466,8 @@ def _contract_for_role(
             _PHASE_SUPPORT,
             OWNER_SUPPORT,
             ("alchemy", "support"),
-            (MISSION_GATHER_FUEL,),
-            note or "alchemy/hold/fuel only",
+            (MISSION_GATHER_FUEL, MISSION_GATHER_SUPPLIES),
+            note or "alchemy/hold/fuel/supplies only",
         )
     return (phase or PHASE_COLONIZATION, OWNER_SUPPORT, (), (), note)
 
@@ -860,12 +862,23 @@ def _first_wave_allows(contract: ShipContract, view: _TaskView, role: str) -> bo
         return False
     if view.has_cargo and not _first_wave_cargo_cycle(view, role):
         return False
-    if view.mission not in (MISSION_EXPLORE, MISSION_GATHER_FUEL, 0):
+    if view.mission not in (
+        MISSION_EXPLORE,
+        MISSION_SENSOR_SWEEP,
+        MISSION_GATHER_FUEL,
+        0,
+    ):
         return False
     if role == "support":
         # Support travel/refuel is tolerated; cargo and colonisation are not.
         if view.mission not in (MISSION_EXPLORE, MISSION_GATHER_FUEL):
             return False
+        reason = view.reason
+        if "colonize" in reason or "cargo" in reason or "unload" in reason:
+            return False
+        return True
+    if role == "scout" and view.mission == MISSION_SENSOR_SWEEP:
+        # Sensor sweep is a real scout recon mission (no cargo/tow/colonize).
         reason = view.reason
         if "colonize" in reason or "cargo" in reason or "unload" in reason:
             return False
@@ -966,18 +979,113 @@ def _freighter_allows(contract: ShipContract, view: _TaskView, role: str) -> boo
     return True
 
 
+_ALCHEMY_SUPPLY_KEYS = frozenset({0x0F, 0x1E})
+
+
+def _alchemy_supplies_only(view: _TaskView) -> bool:
+    """True when cargo fields carry only supplies for alchemy conversion.
+
+    The alchemy hull may load/keep supplies at its own world to convert
+    them; any other cargo (minerals, colonists, fuel transfer fields used as
+    transport) is not part of that role.
+    """
+    if view.unload:
+        # Unloading is handled by the alchemy cargo pass, not by a contract
+        # task that moves cargo elsewhere.
+        return False
+
+    def keys(value):
+        if value is None:
+            return set()
+        if not isinstance(value, Mapping):
+            return None
+        out = set()
+        for key in value:
+            try:
+                out.add(int(key))
+            except (TypeError, ValueError):
+                text = str(key).upper()
+                if text in {"S", "SUPPLIES"}:
+                    out.add(0x0F)
+                else:
+                    return None
+        return out
+
+    load_keys = keys(view.load)
+    planet_keys = keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    if not load_keys.issubset(_ALCHEMY_SUPPLY_KEYS):
+        return False
+    if not planet_keys.issubset(_ALCHEMY_SUPPLY_KEYS | {0x1E}):
+        return False
+    # Must be an actual supplies operation, not an empty/no-op disguised.
+    return bool(load_keys or planet_keys)
+
+
+def _alchemy_fuel_op(view: _TaskView) -> bool:
+    """True for a legitimate mission-11 fuel operation of an alchemy ship.
+
+    A dry alchemy hull may load/wait/receive fuel so it can resume its own
+    supplies-conversion cycle; that is logistics support, not a role change.
+    The same narrow evidence as other mission-11 fuel ops is required:
+    mission 11, no tow/unload, no explore/colonize/cargo reason, fuel-slot
+    cargo only (ship 0x0B / planet N), and proof via pair/fuel_target/
+    fuel_give/load.
+    """
+    return _mission11_fuel_only(view)
+
+
 def _alchemy_allows(contract: ShipContract, view: _TaskView, role: str) -> bool:
     if role in _COMBAT_TASK_ROLES:
         return False
-    if view.mission not in (MISSION_GATHER_FUEL, 0):
+    if view.mission not in (MISSION_GATHER_FUEL, MISSION_GATHER_SUPPLIES, 0):
         return False
-    if view.has_cargo or view.tow:
+    if view.tow:
         return False
+    if _alchemy_fuel_op(view):
+        # A proven mission-11 fuel op is logistics support for the hull's own
+        # alchemy cycle. The label may be refuel/support/scout/garrison; the
+        # fuel-only evidence is the gate, not the label.
+        if role in {
+            "freighter",
+            "transport",
+            "colonizer",
+            "logistics",
+            "tanker",
+            "attacker",
+            "interceptor",
+            "defender",
+            "escort",
+            "hisser",
+            "minelayer",
+            "sweeper",
+        }:
+            return False
+        allowed = set(contract.allowed_task_roles) | {
+            "support",
+            "refuel",
+            "garrison",
+            "scout",
+            "alchemy",
+        }
+        if role and role not in allowed:
+            return False
+        return True
+    if view.has_cargo:
+        # Alchemy converts supplies on its own world; allow only supply cargo.
+        if view.mission != MISSION_GATHER_SUPPLIES or not _alchemy_supplies_only(view):
+            return False
     allowed = set(contract.allowed_task_roles)
     if view.mission == 0:
         allowed.add("garrison")
     if role and role not in allowed:
         return False
+    # Gather-supplies is the alchemy conversion cycle, not exploration.
+    if view.mission == MISSION_GATHER_SUPPLIES:
+        reason = view.reason
+        if "colonize" in reason or "transport" in reason:
+            return False
     return True
 
 

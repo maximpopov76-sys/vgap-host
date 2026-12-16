@@ -24,6 +24,7 @@ from vgap_bot import strategy_tree as st
 from vgap_bot.convergence import (
     C_ATOMIC_TECH,
     C_EMERGENCY_EVIDENCE,
+    C_ENGINE_ROLE,
     C_FIRST_WAVE_HULL,
     C_NO_EMPTY_FREIGHTER_SCOUT,
     C_ROLE_CONTRACT,
@@ -1353,6 +1354,397 @@ class G1ConvergenceIntegrationTests(unittest.TestCase):
         for decision in rejected:
             proof = decision.inputs.get("convergence") or {}
             self.assertEqual(proof.get("verdict"), "fail")
+
+
+class BaseDefenseConvergenceTests(unittest.TestCase):
+    def test_recon_ordinary_contact_base_defense_meets_home_economy(self):
+        """Recon + ordinary (non-serious) contact: base_defense is home economy."""
+        plan = make_turn_plan()
+        # Ordinary contact: no firepower, not serious.
+        plan.military.threats = [
+            Threat(
+                target_id=99,
+                owner=2,
+                race=2,
+                kind="ship",
+                hull=16,
+                firepower=0,
+                position=(120, 120),
+                distance=30.0,
+                severity=1,
+            )
+        ]
+        add_command(
+            plan,
+            TrnCommand.words(0x28, 1, 20),
+            decision("base", 1, 0x28, 20, reason="base defense"),
+        )
+        conv = audit_turn(plan, contracts={})
+        proof = proof_for(conv, code=0x28, actor_kind="base", actor_id=1)
+        self.assertEqual(proof.verdict, "pass", proof.reason)
+        self.assertEqual(proof.meet_node, "P1.home_economy")
+        self.assertEqual(proof.violated, [])
+
+    def test_serious_threat_base_defense_meets_fleet_defense(self):
+        """Serious threat makes P4 required: base_defense ascends to P4."""
+        plan = make_turn_plan()
+        plan.military.threats = [
+            Threat(
+                target_id=99,
+                owner=2,
+                race=2,
+                kind="ship",
+                hull=10,
+                firepower=200,
+                position=(120, 120),
+                distance=30.0,
+                severity=3,
+            )
+        ]
+        add_command(
+            plan,
+            TrnCommand.words(0x28, 1, 20),
+            decision("base", 1, 0x28, 20, reason="base defense"),
+        )
+        conv = audit_turn(plan, contracts={})
+        proof = proof_for(conv, code=0x28, actor_kind="base", actor_id=1)
+        self.assertEqual(proof.verdict, "pass", proof.reason)
+        self.assertEqual(proof.meet_node, "P4.fleet_defense")
+        self.assertEqual(proof.violated, [])
+
+    def test_no_threat_base_defense_meets_home_economy(self):
+        """No threat evidence: base_defense is home economy."""
+        plan = make_turn_plan()
+        plan.military.threats = []
+        add_command(
+            plan,
+            TrnCommand.words(0x28, 1, 20),
+            decision("base", 1, 0x28, 20, reason="base defense"),
+        )
+        conv = audit_turn(plan, contracts={})
+        proof = proof_for(conv, code=0x28, actor_kind="base", actor_id=1)
+        self.assertEqual(proof.verdict, "pass", proof.reason)
+        self.assertEqual(proof.meet_node, "P1.home_economy")
+        self.assertEqual(proof.violated, [])
+
+
+class EngineRoleConstraintTests(unittest.TestCase):
+    def test_new_build_hull17_engine7_violates_engine_role(self):
+        """New logistics build with wrong engine is rejected by C_ENGINE_ROLE."""
+        plan = make_turn_plan()
+        # Replace build with a logistics hull using engine 7 (forbidden for new builds).
+        plan.military.builds = [
+            HullBuild(
+                base_id=1,
+                planet_id=1,
+                hull=17,  # Large Freighter
+                role="freighter",
+                engine=7,
+                beam=0,
+                beam_count=0,
+                torp=0,
+                torp_count=0,
+                cost=BuildCost(),
+            )
+        ]
+        # Make base build command match this build.
+        plan.commands = [
+            TrnCommand.words(0x35, 1, 17, 7, 0, 0, 0, 0, 0),
+        ]
+        plan.decisions = [
+            decision("base", 1, 0x35, None, reason="build freighter"),
+        ]
+        conv = audit_turn(plan, contracts={})
+        proof = proof_for(conv, code=0x35, actor_kind="base", actor_id=1)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_ENGINE_ROLE, proof.violated)
+
+    def test_existing_legacy_freighter_engine6_not_engine_role_violation(self):
+        """Existing legacy/trophy ship cannot be refitted; no C_ENGINE_ROLE."""
+        plan = make_turn_plan()
+        # hull 16 = Medium Freighter (legacy engine 6 is common for trophy ships)
+        ship = make_ship(10, hull=16, eng=6, eleN=200, eleT=0, eleD=0, eleM=0, eleS=0)
+        add_ship(plan, ship)
+        task = ShipTask(
+            ship_id=10,
+            role="freighter",
+            mission=0,
+            waypoint=(100, 100),
+            target_id=1,
+            enemy=0,
+            speed=0,
+            reason="hold at home",
+        )
+        plan.military.tasks.append(task)
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 10, 0),
+            decision("ship", 10, 0x02, 0, reason="hold at home"),
+        )
+        conv = audit_turn(plan, contracts={})
+        proof = proof_for(conv, code=0x02, actor_kind="ship", actor_id=10)
+        self.assertNotIn(C_ENGINE_ROLE, proof.violated)
+
+    def test_existing_scout_contract_engine6_not_engine_role_violation(self):
+        """Existing scout with non-7 engine is not a C_ENGINE_ROLE violation."""
+        plan = make_turn_plan()
+        ship = make_ship(11, hull=1, eng=6, eleN=100)
+        add_ship(plan, ship)
+        task = ShipTask(
+            ship_id=11,
+            role="scout",
+            mission=1,
+            waypoint=(10, 0),
+            target_id=10,
+            enemy=0,
+            speed=5,
+            reason="scout sweep",
+        )
+        plan.military.tasks.append(task)
+        contract = ShipContract(
+            ship_id=11,
+            role="scout",
+            phase="P1_recon",
+            owner="military",
+            created_turn=1,
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x02, 11, 5),
+            decision("ship", 11, 0x02, 5, reason="scout speed"),
+        )
+        conv = audit_turn(plan, contracts={11: contract})
+        proof = proof_for(conv, code=0x02, actor_kind="ship", actor_id=11)
+        self.assertNotIn(C_ENGINE_ROLE, proof.violated)
+
+
+class FuelPairGateTests(unittest.TestCase):
+    def test_strict_drops_companion_when_one_half_fails(self):
+        """If one half of a fuel pair is rejected, strict drops the other half too."""
+        plan = make_turn_plan()
+        # Two ships in a fuel transfer pair.
+        giver = make_ship(356, hull=16, eng=9, eleN=100)
+        receiver = make_ship(43, hull=16, eng=9, eleN=0)
+        add_ship(plan, giver)
+        add_ship(plan, receiver)
+        giver_task = ShipTask(
+            ship_id=356,
+            role="freighter",
+            mission=0,
+            waypoint=(100, 100),
+            target_id=43,
+            enemy=0,
+            speed=0,
+            reason="fuel transfer giver",
+            fuel_give={"target_id": 43, "amount": 23},
+            pair_id="fuelpair-43-356",
+            pair_role="giver",
+        )
+        receiver_task = ShipTask(
+            ship_id=43,
+            role="freighter",
+            mission=0,
+            waypoint=(100, 100),
+            target_id=356,
+            enemy=0,
+            speed=0,
+            reason="fuel transfer receiver",
+            fuel_target={"ship_id": 356},
+            pair_id="fuelpair-43-356",
+            pair_role="receiver",
+        )
+        plan.military.tasks.extend([giver_task, receiver_task])
+
+        # giver command will be made failing by giving it no matching task?
+        # Easier: add commands and then force one proof to fail via contract mismatch.
+        # Use a direct audit+gate on crafted decisions.
+        # Receiver command (0x0B fuel unload/load style) - should be dropped as companion.
+        add_command(
+            plan,
+            TrnCommand.words(0x0B, 356, 23),
+            decision("ship", 356, 0x0B, 23, reason="give fuel"),
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x0B, 43, 23),
+            decision("ship", 43, 0x0B, 23, reason="receive fuel"),
+        )
+        # Make giver fail by adding a conflicting contract that disallows this task.
+        # Simpler: use a contract for giver that requires different role.
+        bad_contracts = {
+            356: ShipContract(
+                ship_id=356,
+                role="scout",
+                phase="P1_recon",
+                owner="military",
+                created_turn=1,
+            ),
+        }
+        conv = audit_turn(plan, contracts=bad_contracts)
+        giver_proof = proof_for(conv, code=0x0B, actor_kind="ship", actor_id=356)
+        self.assertEqual(giver_proof.verdict, "fail")
+
+        result = apply_gate(plan, conv, mode="strict")
+        self.assertIs(result, conv)
+        # Both 0x0B commands removed.
+        remaining_0b = [c for c in plan.commands if c.code == 0x0B]
+        self.assertEqual(remaining_0b, [])
+        # Both decisions marked rejected.
+        rejected = [
+            d for d in plan.decisions
+            if isinstance(getattr(d, "inputs", None), dict)
+            and d.inputs.get("convergence_gate") == "rejected"
+            and d.actor.get("kind") == "ship"
+            and d.actor.get("id") in (356, 43)
+        ]
+        self.assertEqual(len(rejected), 2)
+        reasons = {d.actor["id"]: d.inputs.get("gate_reason", "") for d in rejected}
+        self.assertIn("companion", reasons[43].lower())
+
+    def test_strict_pair_without_pair_id_uses_fuel_give_target(self):
+        """Pair closure works without pair_id (fuel_give/fuel_target link)."""
+        plan = make_turn_plan()
+        giver = make_ship(356, hull=16, eng=9, eleN=100)
+        receiver = make_ship(43, hull=16, eng=9, eleN=0)
+        add_ship(plan, giver)
+        add_ship(plan, receiver)
+        giver_task = ShipTask(
+            ship_id=356,
+            role="freighter",
+            mission=0,
+            waypoint=(100, 100),
+            target_id=43,
+            enemy=0,
+            speed=0,
+            reason="fuel transfer giver",
+            fuel_give={"target_id": 43, "amount": 23},
+        )
+        receiver_task = ShipTask(
+            ship_id=43,
+            role="freighter",
+            mission=0,
+            waypoint=(100, 100),
+            target_id=356,
+            enemy=0,
+            speed=0,
+            reason="fuel transfer receiver",
+            fuel_target=True,
+        )
+        plan.military.tasks.extend([giver_task, receiver_task])
+        add_command(
+            plan,
+            TrnCommand.words(0x0B, 356, 23),
+            decision("ship", 356, 0x0B, 23, reason="give fuel"),
+        )
+        add_command(
+            plan,
+            TrnCommand.words(0x0B, 43, 23),
+            decision("ship", 43, 0x0B, 23, reason="receive fuel"),
+        )
+        bad_contracts = {
+            356: ShipContract(
+                ship_id=356,
+                role="scout",
+                phase="P1_recon",
+                owner="military",
+                created_turn=1,
+            ),
+        }
+        conv = audit_turn(plan, contracts=bad_contracts)
+        apply_gate(plan, conv, mode="strict")
+        remaining_0b = [c for c in plan.commands if c.code == 0x0B]
+        self.assertEqual(remaining_0b, [])
+
+    def test_strict_unrelated_commands_not_dropped(self):
+        """Unrelated ship commands survive pair-closure."""
+        plan = make_turn_plan()
+        giver = make_ship(356, hull=16, eng=9, eleN=100)
+        receiver = make_ship(43, hull=16, eng=9, eleN=0)
+        other = make_ship(77, hull=1, eng=7, eleN=100)
+        add_ship(plan, giver)
+        add_ship(plan, receiver)
+        add_ship(plan, other)
+        plan.military.tasks.extend([
+            ShipTask(
+                ship_id=356, role="freighter", mission=0,
+                waypoint=(100, 100), target_id=43, enemy=0, speed=0,
+                reason="fuel transfer giver",
+                fuel_give={"target_id": 43, "amount": 23},
+                pair_id="p1", pair_role="giver",
+            ),
+            ShipTask(
+                ship_id=43, role="freighter", mission=0,
+                waypoint=(100, 100), target_id=356, enemy=0, speed=0,
+                reason="fuel transfer receiver",
+                fuel_target={"ship_id": 356},
+                pair_id="p1", pair_role="receiver",
+            ),
+            scout_task(ship_id=77),
+        ])
+        add_command(plan, TrnCommand.words(0x0B, 356, 23),
+                    decision("ship", 356, 0x0B, 23, reason="give fuel"))
+        add_command(plan, TrnCommand.words(0x0B, 43, 23),
+                    decision("ship", 43, 0x0B, 23, reason="receive fuel"))
+        add_command(plan, TrnCommand.words(0x02, 77, 5),
+                    decision("ship", 77, 0x02, 5, reason="scout speed"))
+        bad_contracts = {
+            356: ShipContract(
+                ship_id=356,
+                role="scout",
+                phase="P1_recon",
+                owner="military",
+                created_turn=1,
+            ),
+        }
+        conv = audit_turn(plan, contracts=bad_contracts)
+        apply_gate(plan, conv, mode="strict")
+        codes_ships = [(c.code, c.target_id) for c in plan.commands]
+        self.assertIn((0x02, 77), codes_ships)
+        self.assertNotIn((0x0B, 356), codes_ships)
+        self.assertNotIn((0x0B, 43), codes_ships)
+
+    def test_warn_mode_does_not_drop_pair(self):
+        """Warn/off modes must not remove companion commands."""
+        plan = make_turn_plan()
+        giver = make_ship(356, hull=16, eng=9, eleN=100)
+        receiver = make_ship(43, hull=16, eng=9, eleN=0)
+        add_ship(plan, giver)
+        add_ship(plan, receiver)
+        plan.military.tasks.extend([
+            ShipTask(
+                ship_id=356, role="freighter", mission=0,
+                waypoint=(100, 100), target_id=43, enemy=0, speed=0,
+                reason="fuel transfer giver",
+                fuel_give={"target_id": 43, "amount": 23},
+                pair_id="p1", pair_role="giver",
+            ),
+            ShipTask(
+                ship_id=43, role="freighter", mission=0,
+                waypoint=(100, 100), target_id=356, enemy=0, speed=0,
+                reason="fuel transfer receiver",
+                fuel_target={"ship_id": 356},
+                pair_id="p1", pair_role="receiver",
+            ),
+        ])
+        add_command(plan, TrnCommand.words(0x0B, 356, 23),
+                    decision("ship", 356, 0x0B, 23, reason="give fuel"))
+        add_command(plan, TrnCommand.words(0x0B, 43, 23),
+                    decision("ship", 43, 0x0B, 23, reason="receive fuel"))
+        bad_contracts = {
+            356: ShipContract(
+                ship_id=356,
+                role="scout",
+                phase="P1_recon",
+                owner="military",
+                created_turn=1,
+            ),
+        }
+        conv = audit_turn(plan, contracts=bad_contracts)
+        before = list(plan.commands)
+        apply_gate(plan, conv, mode="warn")
+        self.assertEqual(plan.commands, before)
+        apply_gate(plan, conv, mode="off")
+        self.assertEqual(plan.commands, before)
 
 
 # ---------------------------------------------------------------------------

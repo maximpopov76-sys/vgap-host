@@ -1374,12 +1374,12 @@ class MultiTurnFuelTests(unittest.TestCase):
 
 
 class TerraformerTests(unittest.TestCase):
-    """User rule: terraformers normalise every owned planet to 50 degrees."""
+    """User rule: terraformers serve big-need planets only (growth-blocking)."""
 
     def _world(self):
-        cold = make_planet(Id=17, owner=1, temp=20)
+        cold = make_planet(Id=17, owner=1, temp=10, natives=20000, nrace=1)
         cold.position = (300, 100)
-        hot = make_planet(Id=18, owner=1, temp=80)
+        hot = make_planet(Id=18, owner=1, temp=90, natives=20000, nrace=1)
         hot.position = (400, 100)
         ideal = make_planet(Id=19, owner=1, temp=50)
         ideal.position = (200, 100)
@@ -1410,7 +1410,17 @@ class TerraformerTests(unittest.TestCase):
         )
         self.assertIsNone(terraform_target(world, 3, 1, (100, 100)))
 
-    def test_role_routes_the_terraformer_to_the_off_optimum_planet(self):
+    def test_mild_off_optimum_planet_is_not_a_target(self):
+        mild = make_planet(Id=17, owner=1, temp=20, natives=20000, nrace=1)
+        mild.position = (300, 100)
+        world = make_world(
+            [mild],
+            [make_ship(1, hull=3, eleN=100, xShip=100, yShip=100)],
+            target_positions={17: (300, 100)},
+        )
+        self.assertIsNone(terraform_target(world, 3, 1, (100, 100)))
+
+    def test_role_routes_the_terraformer_to_big_need_planet(self):
         world = self._world()
         roles = classify_fleet([ship.ship for ship in world.owned_ships])
         assignment = allocate_roles(
@@ -1419,7 +1429,7 @@ class TerraformerTests(unittest.TestCase):
         self.assertEqual(assignment.role, "support")
         self.assertEqual(assignment.target_id, 17)
         self.assertEqual(assignment.target_position, (300, 100))
-        self.assertIn("planet #17 temp 20 -> 50", assignment.reason)
+        self.assertIn("planet #17 temp 10 -> 50", assignment.reason)
 
 
 class TankerTowTests(unittest.TestCase):

@@ -36,7 +36,7 @@ import struct
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Iterator
+from typing import Iterator, Mapping
 
 from .economy import (
     CARGO_CREDITS,
@@ -3669,20 +3669,16 @@ def terraform_target(
 ) -> WorldPlanet | None:
     """Own planet this terraformer should normalise to 50 degrees, if any.
 
-    Only planets whose temperature differs from :data:`TERRAFORM_TARGET_TEMP`
-    and whose direction matches the hull's function (a heater is not sent to
-    an 80-degree world).  A known position is required to route the ship.
-
-    Big-need planets (rich natives, growth-blocking temperature) are
-    preferred over mild off-optimum planets; within each tier the nearest
-    planet wins, then the largest deviation.
+    Only big-need planets (rich non-amorphous natives, growth-blocking
+    temperature <15 or >84) are valid targets.  Mild 15..84 off-optimum
+    planets are never selected (ATTENTION C_TERRAFORMER_BIG_NEED).
     """
     direction = hull_terraform_direction(hull_id, race, profile)
     if not direction:
         return None
     best: tuple[tuple, WorldPlanet] | None = None
     for planet in world.owned_planets:
-        needed = terraform_direction(planet.temperature)
+        needed = terraformer_big_need(planet)
         if not needed:
             continue
         if direction != "both" and needed != direction:
@@ -3693,9 +3689,7 @@ def terraform_target(
         distance = (
             world.map.distance(position, known) if position is not None else 0.0
         )
-        big_need = 0 if terraformer_big_need(planet) else 1
         key = (
-            big_need,
             distance,
             -abs(planet.temperature - TERRAFORM_TARGET_TEMP),
             planet.id,
@@ -8190,6 +8184,47 @@ def idle_tasks(
 # ---------------------------------------------------------------------------
 # Expansion tasks (expert E7)
 # ---------------------------------------------------------------------------
+def _loaded_virtual_ship(ship: Ship, load: Mapping[int, int] | None) -> Ship:
+    """Ship with planned cargo applied (mass-only fields).
+
+    Fuel (0x0B) is intentionally not applied here: callers compute the
+    fuel target with a fixed point that already accounts for fuel mass.
+    Credits have no mass in the PHost formula but are kept for completeness.
+    """
+    if not load:
+        return ship
+    changes: dict[str, int] = {}
+    mapping = {
+        expansion_rules.SHIP_CARGO_COLONISTS: "col",
+        expansion_rules.SHIP_CARGO_SUPPLIES: "eleS",
+        expansion_rules.SHIP_CARGO_T: "eleT",
+        expansion_rules.SHIP_CARGO_D: "eleD",
+        expansion_rules.SHIP_CARGO_M: "eleM",
+        expansion_rules.SHIP_CARGO_CREDITS: "cash",
+        0x11: "fish",
+    }
+    for code, attr in mapping.items():
+        if code in load:
+            changes[attr] = max(0, int(load[code]))
+    if not changes:
+        return ship
+    return replace(ship, **changes)
+
+
+def _one_way_fuel_target(
+    base: Ship,
+    distance: float,
+    warp: int,
+    *,
+    cap: int,
+) -> tuple[int, int, int]:
+    """(target, usage, margin_kt) for a one-way leg on *base* ship.
+
+    Uses fixed-point iteration so the fuel mass itself is included.
+    """
+    return _plan_one_way_target(base, distance, warp, margin=0.2, cap=cap)
+
+
 def _expansion_speed(
     world: World,
     ship: Ship,
@@ -8197,6 +8232,7 @@ def _expansion_speed(
     home: WorldPlanet | None,
     *,
     one_way: bool,
+    cargo_ship: Ship | None = None,
 ) -> tuple[int, int]:
     """(warp, absolute fuel target) for an expansion trip.
 
@@ -8204,29 +8240,77 @@ def _expansion_speed(
     target is the burn plus ~20 % for a one-way scouting/colonisation run,
     or the full return reserve for logistics.  Fuel is only requested up to
     what the planet can actually give.
+
+    When *cargo_ship* is provided, burn is computed for that ship (planned
+    cargo already applied) so fuel covers the loaded mass, not an empty hull.
     """
     if distance is None or distance <= 1:
         return 0, ship.eleN
+    base = cargo_ship or ship
     ideal = expansion_rules.warp_for_distance(distance)
-    fuel_target = ship.eleN
-    if ideal:
-        usage, reserve = trip_fuel(ship, distance, ideal)
-        wanted = usage + usage // 5 + 5 if one_way else reserve
-        fuel_target = min(fuel_tank(ship), max(ship.eleN, wanted))
-        if home is not None and world.planet_has_fuel(home):
-            fuel_target = min(
-                fuel_target, ship.eleN + max(0, home.mined("N"))
+    tank = fuel_tank(ship)
+    home_available = 0
+    if home is not None and world.planet_has_fuel(home):
+        home_available = max(0, home.mined("N"))
+    # Absolute cap on fuel that can end up on board this turn.
+    cap = min(tank, ship.eleN + home_available)
+    if home is None or not world.planet_has_fuel(home):
+        # No fuel source here: never order fuel out of thin air.
+        cap = min(tank, ship.eleN)
+
+    def target_for_warp(warp: int) -> int:
+        if warp <= 0:
+            return ship.eleN
+        if one_way:
+            target, usage, margin_kt = _one_way_fuel_target(
+                base, distance, warp, cap=tank
             )
-        else:
-            # No fuel source here: never order fuel out of thin air.
-            fuel_target = ship.eleN
-    probe = replace(ship, eleN=max(ship.eleN, fuel_target))
-    warp = _travel_warp(probe, distance, urgent=True)
-    if ideal and warp:
-        # E5: never fly faster than the best possible time needs; the
-        # cheapest warp that still arrives in Tbest saves fuel and mass.
-        warp = min(warp, ideal)
-    return warp, fuel_target
+            wanted = max(target, usage + margin_kt)
+            return min(tank, max(ship.eleN, wanted))
+        usage, reserve = trip_fuel(base, distance, warp)
+        return min(tank, max(ship.eleN, reserve))
+
+    if not ideal:
+        return 0, ship.eleN
+
+    # Prefer minimum turns (ideal warp), then cheaper warp. If the ideal
+    # loaded trip is not payable with available fuel, lower warp until one is.
+    chosen_warp = 0
+    chosen_target = ship.eleN
+    for warp in range(ideal, MIN_MOVING_WARP - 1, -1):
+        wanted = target_for_warp(warp)
+        if wanted <= cap:
+            # Ensure the selected warp is actually payable with wanted fuel.
+            probe = replace(base, eleN=max(base.eleN, wanted))
+            payable = _travel_warp(probe, distance, urgent=True, one_way=one_way)
+            if payable >= MIN_MOVING_WARP:
+                # Do not fly faster than ideal (E5).
+                payable = min(payable, ideal)
+                # Recompute target for the actual payable warp.
+                actual_target = target_for_warp(payable)
+                if actual_target <= cap:
+                    chosen_warp = payable
+                    chosen_target = actual_target
+                    break
+            # If not payable at this warp, try lower warp.
+            continue
+        # wanted > cap: maybe a lower warp needs less fuel.
+        continue
+
+    if chosen_warp <= 0:
+        # Last resort: can we move at all with current fuel only?
+        probe = replace(base, eleN=ship.eleN)
+        payable = _travel_warp(probe, distance, urgent=True, one_way=one_way)
+        if payable >= MIN_MOVING_WARP:
+            payable = min(payable, ideal)
+            needed = target_for_warp(payable)
+            if needed <= ship.eleN:
+                return payable, ship.eleN
+        return 0, ship.eleN
+
+    # Never request more than planet can actually give.
+    chosen_target = min(chosen_target, cap)
+    return chosen_warp, chosen_target
 
 
 def _fuel_load(ship: Ship, fuel_target: int) -> dict[int, int]:
@@ -8390,8 +8474,15 @@ def expansion_tasks(
         distance = world.map.distance(
             (ship.xShip, ship.yShip), mission.waypoint
         )
+        planned_load = dict(mission.load)
+        loaded_ship = _loaded_virtual_ship(ship, planned_load)
         warp, fuel = _expansion_speed(
-            world, ship, distance, home, one_way=True
+            world,
+            ship,
+            distance,
+            home,
+            one_way=True,
+            cargo_ship=loaded_ship,
         )
         if warp == 0:
             if (
@@ -8415,45 +8506,81 @@ def expansion_tasks(
                 )
             continue
         used.add(mission.ship_id)
-        load = dict(mission.load)
-        load.update(_paired_fuel_load(ship, fuel, home))
-        if home is not None and expansion_rules.SHIP_CARGO_FUEL in load:
-            base = planet_base(home, PLANET_CARGO_N, home.mined("N"))
-            offered = min(
-                max(0, load[expansion_rules.SHIP_CARGO_FUEL] - ship.eleN),
-                planet_available(home, PLANET_CARGO_N, base),
-            )
-            if offered <= 0:
-                del load[expansion_rules.SHIP_CARGO_FUEL]
-                warp = _travel_warp(ship, distance, urgent=True)
-                if warp == 0:
-                    continue
-            else:
-                load[expansion_rules.SHIP_CARGO_FUEL] = ship.eleN + offered
-                warp = _travel_warp(
-                    replace(ship, eleN=ship.eleN + offered),
-                    distance,
-                    urgent=True,
-                )
-                if warp == 0:
-                    continue
+        load = dict(planned_load)
         planet_load: dict[int, int] = {}
+
+        # Pair fuel with the home planet (same turn).  The target is computed
+        # for the loaded mass; if the planet cannot pay it, recompute warp for
+        # the actually available fuel on the loaded ship (never fly dry).
+        fuel_wanted = max(0, fuel - ship.eleN)
+        fuel_granted = 0
+        if home is not None and fuel_wanted > 0:
+            base = planet_base(home, PLANET_CARGO_N, home.mined("N"))
+            available = planet_available(home, PLANET_CARGO_N, base)
+            offered = min(fuel_wanted, available)
+            actual_fuel = ship.eleN + offered
+            if offered < fuel_wanted:
+                # Recompute warp for actually available fuel with loaded mass.
+                probe = replace(loaded_ship, eleN=actual_fuel)
+                warp2 = _travel_warp(probe, distance, urgent=True, one_way=True)
+                ideal = expansion_rules.warp_for_distance(distance)
+                if warp2 and ideal:
+                    warp2 = min(warp2, ideal)
+                warp = warp2
+                if warp <= 0:
+                    continue
+                burn = _one_way_loaded_usage(loaded_ship, distance, warp, actual_fuel)
+                if burn > actual_fuel:
+                    found = 0
+                    for w in range(min(warp, 9), MIN_MOVING_WARP - 1, -1):
+                        b = _one_way_loaded_usage(
+                            loaded_ship, distance, w, actual_fuel
+                        )
+                        if b <= actual_fuel:
+                            found = w
+                            break
+                    if found <= 0:
+                        continue
+                    warp = found
+                    burn = _one_way_loaded_usage(
+                        loaded_ship, distance, warp, actual_fuel
+                    )
+                # Do not load more fuel than needed for the chosen warp, but
+                # keep at least the burn+margin target when affordable.
+                needed = max(
+                    burn,
+                    _one_way_fuel_target(loaded_ship, distance, warp, cap=fuel_tank(ship))[0],
+                )
+                offered = min(offered, max(0, needed - ship.eleN))
+                actual_fuel = ship.eleN + offered
+            fuel_granted = planet_take(
+                home, PLANET_CARGO_N, base, offered
+            )
+            actual_fuel = ship.eleN + fuel_granted
+        else:
+            actual_fuel = ship.eleN
+        # Final safety: never issue a moving task that cannot pay loaded burn.
+        if warp > 0 and distance is not None and distance > 1:
+            burn = _one_way_loaded_usage(loaded_ship, distance, warp, actual_fuel)
+            if burn > actual_fuel:
+                found = 0
+                for w in range(min(warp, 9), MIN_MOVING_WARP - 1, -1):
+                    b = _one_way_loaded_usage(loaded_ship, distance, w, actual_fuel)
+                    if b <= actual_fuel:
+                        found = w
+                        break
+                if found <= 0:
+                    continue
+                warp = found
+        if actual_fuel > ship.eleN:
+            load[expansion_rules.SHIP_CARGO_FUEL] = actual_fuel
+        if home is not None and fuel_wanted > 0:
+            planet_load[PLANET_CARGO_N] = remaining[(home.id, PLANET_CARGO_N)]
+
         if home is not None:
             unload_col, unload_sup = _planet_unloads(
                 economy, home.id, mission_ships
             )
-            if expansion_rules.SHIP_CARGO_FUEL in load:
-                base = planet_base(home, PLANET_CARGO_N, home.mined("N"))
-                granted = planet_take(
-                    home,
-                    PLANET_CARGO_N,
-                    base,
-                    load[expansion_rules.SHIP_CARGO_FUEL] - ship.eleN,
-                )
-                load[expansion_rules.SHIP_CARGO_FUEL] = ship.eleN + granted
-                planet_load[PLANET_CARGO_N] = remaining[
-                    (home.id, PLANET_CARGO_N)
-                ]
             if expansion_rules.SHIP_CARGO_COLONISTS in load:
                 base = planet_base(
                     home, PLANET_CARGO_COLONISTS, home.colonists
@@ -8532,17 +8659,24 @@ def expansion_tasks(
         if expansion_blocked(recall.ship_id):
             continue
         ship = world.ships[recall.ship_id].ship
+        load_planet = getattr(recall, "load_planet_id", 0) or 0
+        source = world.planet(load_planet) if load_planet else None
+        recall_load = dict(getattr(recall, "load", {}) or {})
+        # Account for cargo mass already planned on the recall (minerals etc.).
+        loaded_ship = _loaded_virtual_ship(ship, recall_load)
         warp, fuel = _expansion_speed(
-            world, ship, recall.distance, None, one_way=True
+            world,
+            ship,
+            recall.distance,
+            source,
+            one_way=True,
+            cargo_ship=loaded_ship,
         )
         if warp == 0:
             continue
         used.add(recall.ship_id)
-        load_planet = getattr(recall, "load_planet_id", 0) or 0
-        load = _paired_fuel_load(
-            ship, fuel, world.planet(load_planet) if load_planet else None
-        )
-        load.update(getattr(recall, "load", {}) or {})
+        load = _paired_fuel_load(ship, fuel, source)
+        load.update(recall_load)
         planet_load: dict[int, int] = {}
         fcode = None
         if load_planet and economy is not None:
@@ -11886,7 +12020,53 @@ def _default_defense_task(
     only a target id: the garrison planner ignores the id and would keep the
     ship exactly where it was.  With no other world the ship patrols instead
     of holding.
+
+    Terraformer hulls are special: they must never be handed off to a mild
+    planet.  They are routed to a big-need target, or held in place with no
+    target when there is no big-need planet.
     """
+    if hull_terraform_direction(ship.hull, own_race(world)):
+        current = _waypoint_key((ship.xShip, ship.yShip))
+        target = terraform_big_need_target(
+            world,
+            ship.hull,
+            race=own_race(world),
+            position=(ship.xShip, ship.yShip),
+        )
+        if target is not None:
+            position = target.position or world.map.planet_position(target.id)
+            if position is not None:
+                target_key = _waypoint_key(position)
+                if target_key not in exclude and target_key != current:
+                    moved = _task_to(
+                        world,
+                        task,
+                        position,
+                        MISSION_EXPLORE,
+                        reason=(
+                            f"{reason}; terraformer hull: big-need target "
+                            f"planet #{target.id} at "
+                            f"({position[0]}, {position[1]})"
+                        ),
+                    )
+                    return replace(
+                        moved, target_id=target.id, enemy=0, target_owner=0
+                    )
+        return replace(
+            task,
+            mission=MISSION_EXPLORE,
+            waypoint=None,
+            waypoint_delta=None,
+            speed=0,
+            target_id=0,
+            enemy=0,
+            target_owner=0,
+            clear_waypoint=bool(ship.xWay or ship.yWay),
+            reason=(
+                f"{reason}; terraformer hull: no big-need target, hold in place"
+            ),
+        )
+
     current = _waypoint_key((ship.xShip, ship.yShip))
     best: tuple[int, float, int, tuple[int, int]] | None = None
     for planet in world.owned_planets:
@@ -13327,6 +13507,10 @@ def _rotation_task(
     tank = fuel_tank(ship)
     here = world.own_planet_at(position)
     turns = record.turns
+    terraformer_ship = (
+        contract is not None
+        and contract.role == ship_contracts.ROLE_TERRAFORMER
+    ) or bool(hull_terraform_direction(ship.hull, own_race(world)))
 
     def move(destination, mission, reason, role: str | None = None) -> ShipTask:
         rotated = _task_to(world, task, destination, mission, reason=reason)
@@ -13449,9 +13633,7 @@ def _rotation_task(
                 if granted > 0
                 else {}
             )
-            fuel_role = "refuel"
-            if contract is not None and contract.role == ship_contracts.ROLE_TERRAFORMER:
-                fuel_role = "support"
+            fuel_role = "support" if terraformer_ship else "refuel"
             return replace(
                 task,
                 role=fuel_role,
@@ -13481,9 +13663,7 @@ def _rotation_task(
             if distance > 1 and warp > 0:
                 # A dry hull can still reach the source one-way: flying
                 # there beats another identical mission-11 hold.
-                fuel_role = "refuel"
-                if contract is not None and contract.role == ship_contracts.ROLE_TERRAFORMER:
-                    fuel_role = "support"
+                fuel_role = "support" if terraformer_ship else "refuel"
                 return replace(
                     task,
                     role=fuel_role,
@@ -13501,10 +13681,7 @@ def _rotation_task(
                 )
         return useful_hold(source, prefix=f"parked {turns} turns dry")
 
-    terraformer_contract = (
-        contract is not None
-        and contract.role == ship_contracts.ROLE_TERRAFORMER
-    )
+    terraformer_contract = terraformer_ship
     if not terraformer_contract:
         scout = _scout_destination(world, position)
         if scout is not None and reachable(scout[0]):
@@ -13562,9 +13739,7 @@ def _rotation_task(
                 # world that can refuel it.
                 hop = _one_way_reach_warp(ship, source[0])
             if hop > 0:
-                fuel_role = "refuel"
-                if contract is not None and contract.role == ship_contracts.ROLE_TERRAFORMER:
-                    fuel_role = "support"
+                fuel_role = "support" if terraformer_contract else "refuel"
                 return replace(
                     task,
                     role=fuel_role,
@@ -15564,8 +15739,9 @@ def allocate_roles(
             )
             continue
 
-        # 13. Scouts with fuel scout; an empty freighter scouts only when
-        #     a reachable unknown planet exists and nothing needs its hold.
+        # 13. Scouts with fuel scout.  Empty freighters/transports without a
+        #     cargo task stay on logistics at an own world; they must not
+        #     detour into exploration (C_NO_EMPTY_FREIGHTER_SCOUT).
         if role.role == "scout":
             scout = sit.reachable_scout_target
             put(
@@ -15583,26 +15759,15 @@ def allocate_roles(
             )
             continue
         if role.role in ("freighter", "transport"):
-            scout = sit.reachable_scout_target
-            if scout is not None and sit.fuel >= 1:
-                put(
-                    "scout",
-                    40,
-                    "empty freighter with fuel and no cargo task: scout "
-                    f"planet #{scout[0]} while awaiting cargo",
-                    target_id=scout[0],
-                    target_position=scout[1],
-                )
-            else:
-                target_id, target_position = own_target or (0, None)
-                put(
-                    "logistics",
-                    50,
-                    f"freighter with fuel {sit.fuel} kt and no cargo "
-                    "task: stay on logistics at an own world",
-                    target_id=target_id,
-                    target_position=target_position,
-                )
+            target_id, target_position = own_target or (0, None)
+            put(
+                "logistics",
+                50,
+                f"freighter with fuel {sit.fuel} kt and no cargo "
+                "task: stay on logistics at an own world",
+                target_id=target_id,
+                target_position=target_position,
+            )
             continue
 
         # 14. Remaining warships defend the nearest own world (the idle

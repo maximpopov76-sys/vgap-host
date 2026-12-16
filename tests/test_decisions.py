@@ -631,6 +631,7 @@ class TurnSummaryTests(unittest.TestCase):
                 "tech_levels",
                 # L1 contract violations dropped by plan_military.
                 "contract_violations",
+                "contract_violation_details",
                 # Two-tree convergence audit (default ``warn`` mode).
                 "commands_total",
                 "commands_converged",

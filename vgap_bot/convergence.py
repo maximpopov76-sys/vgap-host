@@ -914,6 +914,19 @@ def _has_threat_evidence(military: Any, world: Any = None) -> bool:
     return False
 
 
+def _defense_required(military: Any, phase: str) -> bool:
+    """P4 is active/required: serious threat or combat task outside recon.
+
+    Mirrors ``derive_obligations`` so base_defense and other defense commands
+    ascend to P4 only when the defense branch is actually required this turn.
+    """
+    threats = _items(_get(military, "threats", None))
+    serious_threats = [threat for threat in threats if _needs_defense(threat)]
+    tasks = _items(_get(military, "tasks", None))
+    combat_tasks = [task for task in tasks if _is_combat_task(task)]
+    return bool(serious_threats) or (bool(combat_tasks) and phase != PHASE_RECON)
+
+
 def _has_armed_threat(military: Any) -> bool:
     """True when at least one contact can actually shoot (firepower > 0)."""
     return any(
@@ -1351,9 +1364,7 @@ def derive_obligations(
     evac_response = bool(valid_evac) and _immediate_threat(military)
     # Recon without a threat has no mandate for combat adventures; a combat
     # task there must ascend to an inactive P4 branch and fail.
-    defense_required = bool(serious_threats) or (
-        bool(combat_tasks) and phase != PHASE_RECON
-    )
+    defense_required = _defense_required(military, phase)
     defense_fulfilled = (
         not serious_threats
         or bool(combat_tasks or warship_builds)
@@ -1903,27 +1914,9 @@ def _check_ship_constraints(
                     f"from the planned {planned}"
                 )
 
-    engine = _ship_engine(entry) if entry is not None else 0
-    hull = _ship_hull(entry) if entry is not None else 0
-    spec = _hull_spec(hull)
-    cargo = _as_int(_get(spec, "cargo", 0)) if spec is not None else 0
-    if engine and contract_role in SCOUT_ROLES and engine != 7:
-        violated.append(C_ENGINE_ROLE)
-        reasons.append(
-            f"ship {ship_id}: scout contract with engine {engine}, needs 7"
-        )
-    if (
-        engine
-        and _hull_is_logistics(hull)
-        and cargo >= 200
-        and task_role in FREIGHTER_ROLES
-        and engine != 9
-    ):
-        violated.append(C_ENGINE_ROLE)
-        reasons.append(
-            f"ship {ship_id}: logistics role {task_role} with engine "
-            f"{engine}, needs 9"
-        )
+    # C_ENGINE_ROLE is enforced for new builds only (_check_build_constraints).
+    # Existing/legacy/trophy ships cannot be refitted in PHost, so their engine
+    # must not be treated as a convergence violation.
 
     if task is not None and _empty_freighter_scout(task, entry, world):
         violated.append(C_NO_EMPTY_FREIGHTER_SCOUT)
@@ -2076,11 +2069,10 @@ def _ascend(
             meet = "E.bookkeeping"
             top_tail = "E.bookkeeping"
         elif code == CMD_BASE_DEFENSE:
-            meet = (
-                "P4.fleet_defense"
-                if _has_threat_evidence(military, world)
-                else "P1.home_economy"
-            )
+            if _defense_required(military, phase):
+                meet = "P4.fleet_defense"
+            else:
+                meet = "P1.home_economy"
             top_tail = meet
         else:
             meet = "E.bookkeeping"
@@ -2378,14 +2370,119 @@ def audit_turn(turn_plan, contracts=None) -> TurnConvergence:
     )
 
 
-def apply_gate(
-    turn_plan, convergence: TurnConvergence, *, mode: str | None = None
-) -> TurnConvergence:
-    """Enforce the audit in ``strict`` mode; ``warn``/``off`` change nothing.
+def _fuel_pair_partners(turn_plan: Any) -> dict[int, set[int]]:
+    """Map ship_id -> partner ship_ids for paired ship-to-ship fuel transfers.
 
-    Strict removes every failing command from ``turn_plan.commands`` while
-    keeping the order of the survivors.  The matching decisions stay in the
-    log for explainability, marked with
+    Used by strict gate to drop the companion half of a rejected fuel pair so a
+    lone 0x0B command cannot materialize/vanish fuel.
+    """
+    partners: dict[int, set[int]] = {}
+
+    def link(a: int, b: int) -> None:
+        if a <= 0 or b <= 0 or a == b:
+            return
+        partners.setdefault(a, set()).add(b)
+        partners.setdefault(b, set()).add(a)
+
+    military = _get(turn_plan, "military")
+    tasks = _items(_get(military, "tasks", None))
+    by_pair: dict[str, list[int]] = {}
+    givers: dict[int, int] = {}
+    for task in tasks:
+        sid = _as_int(_get(task, "ship_id", 0))
+        if sid <= 0:
+            continue
+        pair_id = _as_str(_get(task, "pair_id", ""))
+        if pair_id:
+            by_pair.setdefault(pair_id, []).append(sid)
+        pair_role = _lower(_get(task, "pair_role", ""))
+        target_id = _as_int(_get(task, "target_id", 0))
+        if target_id > 0 and pair_role in (
+            "giver",
+            "receiver",
+            "fuel_giver",
+            "fuel_receiver",
+        ):
+            link(sid, target_id)
+        fg = _get(task, "fuel_give", None)
+        if isinstance(fg, dict):
+            target = _as_int(
+                fg.get("target_id", fg.get("ship_id", fg.get("id", 0)))
+            )
+            if target > 0:
+                givers[sid] = target
+                link(sid, target)
+        ft = _get(task, "fuel_target", None)
+        if isinstance(ft, dict):
+            target = _as_int(
+                ft.get("ship_id", ft.get("target_id", ft.get("id", 0)))
+            )
+            if target > 0:
+                link(sid, target)
+    for giver, target in givers.items():
+        link(giver, target)
+    for members in by_pair.values():
+        uniq = list(dict.fromkeys(members))
+        for i, a in enumerate(uniq):
+            for b in uniq[i + 1 :]:
+                link(a, b)
+
+    # Intent ledger (if present) may carry the same pairing fields.
+    ledger = _get(turn_plan, "intent_ledger", None)
+    if ledger is None:
+        ledger = _get(turn_plan, "ledger", None)
+    ledger_ships = _items(_get(ledger, "ships", None)) if ledger is not None else []
+    if not ledger_ships and isinstance(ledger, dict):
+        ledger_ships = _items(ledger.get("ships"))
+    by_pair_ledger: dict[str, list[int]] = {}
+    for rec in ledger_ships:
+        sid = _as_int(_get(rec, "ship_id", _get(rec, "id", 0)))
+        if sid <= 0:
+            continue
+        pair_id = _as_str(_get(rec, "pair_id", ""))
+        if pair_id:
+            by_pair_ledger.setdefault(pair_id, []).append(sid)
+        pair_role = _lower(_get(rec, "pair_role", ""))
+        target_id = _as_int(_get(rec, "target_id", 0))
+        if target_id > 0 and pair_role in (
+            "giver",
+            "receiver",
+            "fuel_giver",
+            "fuel_receiver",
+        ):
+            link(sid, target_id)
+        fg = _get(rec, "fuel_give", None)
+        if isinstance(fg, dict):
+            target = _as_int(
+                fg.get("target_id", fg.get("ship_id", fg.get("id", 0)))
+            )
+            if target > 0:
+                link(sid, target)
+        ft = _get(rec, "fuel_target", None)
+        if isinstance(ft, dict):
+            target = _as_int(
+                ft.get("ship_id", ft.get("target_id", ft.get("id", 0)))
+            )
+            if target > 0:
+                link(sid, target)
+    for members in by_pair_ledger.values():
+        uniq = list(dict.fromkeys(members))
+        for i, a in enumerate(uniq):
+            for b in uniq[i + 1 :]:
+                link(a, b)
+    return partners
+
+
+def apply_gate(
+    turn_plan,
+    convergence: TurnConvergence,
+    mode: str | None = None,
+) -> TurnConvergence:
+    """Remove commands whose proof failed when the mode is ``strict``.
+
+    *turn_plan* is the turn plan namespace produced by ``PlayerBot._plan``:
+    ``commands`` and ``decisions`` are updated in place.  Decisions whose
+    command was removed are marked with
     ``inputs["convergence_gate"] = "rejected"`` and ``inputs["gate_reason"]``.
     The convergence numbers are not recomputed: they describe the audit of
     the plan as it was.
@@ -2399,6 +2496,7 @@ def apply_gate(
     index_map = _match_command_indices(commands, counted)
     proofs = list(convergence.proofs)
     drop: set[int] = set()
+    dropped_ships: set[int] = set()
     for position, proof in enumerate(proofs):
         if proof.verdict != "fail" or position >= len(counted):
             continue
@@ -2408,6 +2506,11 @@ def apply_gate(
         if index is not None:
             drop.add(index)
         decision = counted[position]
+        actor = _decision_actor(decision)
+        if _lower(actor.get("kind", "")) == "ship":
+            ship_id = _as_int(actor.get("id", 0))
+            if ship_id > 0:
+                dropped_ships.add(ship_id)
         raw_inputs = _get(decision, "inputs", None)
         # Copy before writing: several decisions may share one dict, and the
         # rejection marker must not leak into their inputs.
@@ -2415,13 +2518,65 @@ def apply_gate(
         inputs["convergence_gate"] = "rejected"
         inputs["gate_reason"] = proof.reason or "; ".join(proof.violated)
         _set(decision, "inputs", inputs)
+
+    # Pair-closure: dropping one half of a ship-to-ship fuel transfer must drop
+    # the companion half too, otherwise a lone 0x0B can materialize/vanish fuel.
+    if dropped_ships:
+        partners = _fuel_pair_partners(turn_plan)
+        if partners:
+            to_close: set[int] = set()
+            queue = [sid for sid in dropped_ships if sid in partners]
+            seen: set[int] = set()
+            while queue:
+                sid = queue.pop()
+                if sid in seen:
+                    continue
+                seen.add(sid)
+                for partner in partners.get(sid, set()):
+                    if partner in seen:
+                        continue
+                    to_close.add(partner)
+                    queue.append(partner)
+            if to_close:
+                for position, decision in enumerate(counted):
+                    actor = _decision_actor(decision)
+                    if _lower(actor.get("kind", "")) != "ship":
+                        continue
+                    ship_id = _as_int(actor.get("id", 0))
+                    if ship_id not in to_close:
+                        continue
+                    index = (
+                        index_map[position]
+                        if position < len(index_map)
+                        else None
+                    )
+                    if index is None:
+                        index = proof.command_index if position < len(proofs) else None
+                    if index is None:
+                        continue
+                    if index in drop:
+                        continue
+                    drop.add(index)
+                    raw_inputs = _get(decision, "inputs", None)
+                    inputs = (
+                        dict(raw_inputs)
+                        if isinstance(raw_inputs, dict)
+                        else {}
+                    )
+                    if inputs.get("convergence_gate") != "rejected":
+                        inputs["convergence_gate"] = "rejected"
+                        inputs["gate_reason"] = (
+                            f"companion fuel-transfer pair ship {ship_id} "
+                            "rejected because paired command was dropped"
+                        )
+                        _set(decision, "inputs", inputs)
+
     if drop:
         kept = [
             command for index, command in enumerate(commands) if index not in drop
         ]
         _set(turn_plan, "commands", kept)
     return convergence
-
 
 __all__ = [
     "ConvergenceProof",

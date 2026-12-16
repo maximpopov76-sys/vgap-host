@@ -680,6 +680,7 @@ implementation
 	    unload(sid,s^.target); {make sure we are empty}
 	    {find and load the colonists from the planet}
 	    i:=findPlanet(s^.target);
+	    if i>0 then
 	    if worlds[i]^.id = s^.target then
 	    begin
 	       us:=cs;

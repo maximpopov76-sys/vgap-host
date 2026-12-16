@@ -122,16 +122,26 @@ implementation
 	    begin {we are at a world without a starbase that we own!!}
 	       {is it humanoid?!}
 	       i:=findPlanet(i);
-	       if ((worlds[i]^.nrace=1) and (worlds[i]^.colonists>1)) then
-	       begin {this is a humanoid without a starbase!}
-		  l:= worlds[i]^.colonists - 1;
-		  l:= min(l,cs-us);
-		  {ok now beam up some colonists!}
-		  worlds[i]^.colonists:=worlds[i]^.colonists-l;
-		  colonists:=colonists+l;
-		  s^.action:=0;
-		  speed:=0;
-		  exit;
+	       if (i>0) then
+	       begin
+		  if ((worlds[i]^.nrace=1) and (worlds[i]^.colonists>1)) then
+		  begin {this is a humanoid without a starbase!}
+		     l:= worlds[i]^.colonists - 1;
+		     l:= min(l,cs-us);
+		     {ok now beam up some colonists!}
+		     worlds[i]^.colonists:=worlds[i]^.colonists-l;
+		     colonists:=colonists+l;
+		     s^.action:=0;
+		     speed:=0;
+		     exit;
+		  end
+		  else
+		     if ((colonists=0) or (supplies=0)) then
+		     begin
+			s^.action:=0;
+			s^.owner:=0;
+			s^.target:=0;
+		     end;
 	       end
 	       else
 		  if ((colonists=0) or (supplies=0)) then
@@ -570,18 +580,21 @@ implementation
 	    begin
 	       i := findPlanet(s^.target);
 	       {decide if we are filling or depositing}
-	       if (worlds[i]^.nmined<50) then
-	       begin { deposit }
-		  fill := max(0, fuel - 50);
-		  fuel := fuel - fill;
-		  worlds[i]^.Nmined := worlds[i]^.Nmined + fill;
-	       end
-	       else
-	       begin {fill }		  
-		  fill := hulls[hull].fueltank - fuel;
-		  fill := min( fill, worlds[i]^.Nmined);
-		  fuel := fuel + fill;
-		  worlds[i]^.Nmined := worlds[i]^.Nmined - fill;
+	       if (i>0) and (worlds[i]<>nil) then
+	       begin
+		  if (worlds[i]^.nmined<50) then
+		  begin { deposit }
+		     fill := max(0, fuel - 50);
+		     fuel := fuel - fill;
+		     worlds[i]^.Nmined := worlds[i]^.Nmined + fill;
+		  end
+		  else
+		  begin {fill }
+		     fill := hulls[hull].fueltank - fuel;
+		     fill := min( fill, worlds[i]^.Nmined);
+		     fuel := fuel + fill;
+		     worlds[i]^.Nmined := worlds[i]^.Nmined - fill;
+		  end;
 	       end;
 	    end;
 	    s^.target := bestFuelSupply(x,y);

@@ -236,6 +236,7 @@ var
             s^.action:=1;
             s^.target:=nearestBase(x,y);
          end;
+	 if i>0 then
 	 if ((worlds[i]^.id=s^.target) and (worlds[i]^.owner=player) and
 	     atplanet(x,y,s^.target)) then
 	 begin

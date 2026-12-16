@@ -272,14 +272,19 @@ implementation
    begin
       i:= findPlanet(id);
       planetMaterial := 0;
+      if i=0 then exit;
       if worlds[i]^.nrace=1 then exit;
       if worlds[i]^.Nmined>200 then
 	 planetMaterial := min(min(worlds[i]^.tmined,worlds[i]^.dmined), worlds[i]^.mmined);
    end;
 
    function planetMoney(id : word):longint;
+   var
+      i : word;
    begin
-      planetMoney:= worlds[findPlanet(id)]^.credits;
+      i := findPlanet(id);
+      if i=0 then planetMoney := 0
+      else planetMoney := worlds[i]^.credits;
    end;
 
    function nearestBase(x,y : integer):word;

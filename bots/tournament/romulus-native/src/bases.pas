@@ -940,7 +940,8 @@ implementation
       i,c	: word;
       p		: planetptr;
       devel	: boolean;
-      pb	: word;
+      pb		: word;
+      pi	: word;
       t		: integer;
    begin
       writeln('Using StarBases');
@@ -994,7 +995,10 @@ implementation
 	    write('.');
 	    devel:=false;
 	    {find the planet that this base belongs to}
-	    p:= worlds[findPlanet(baseID)];
+	    pi:= findPlanet(baseID);
+	    if pi=0 then continue;
+	    p:= worlds[pi];
+	    if p=nil then continue;
 
 	    {if we are borg and this is a tech 10 world ...}
 	    if ((pb<9) and (htech=10) and (player=6)) then

@@ -2829,6 +2829,10 @@ def assign_tasks(
         if role.role in ("freighter", "transport")
         and free_for_military(role)
         and not world.ships[role.ship_id].has_cargo
+        and not (
+            contracts is not None
+            and _empty_logistics_ship(world, role.ship_id)
+        )
     ]
     used: set[int] = set()
     tasks: list[ShipTask] = []
@@ -7502,7 +7506,11 @@ def idle_tasks(
                 waive_reserve=True,
             )
         ):
-            task_role = "support" if role.terraforms else role.role
+            task_role = (
+                "support"
+                if (_is_support_role(role) or role.is_alchemy or role.is_refinery)
+                else role.role
+            )
             result.append(
                 ShipTask(
                     ship_id=ship.ID,
@@ -7537,7 +7545,11 @@ def idle_tasks(
 
                         planet_here = _P()
             if planet_here is not None:
-                task_role = "support" if role.terraforms else role.role
+                task_role = (
+                    "support"
+                    if (_is_support_role(role) or role.is_alchemy or role.is_refinery)
+                    else role.role
+                )
                 result.append(
                     ShipTask(
                         ship_id=ship.ID,
@@ -7554,6 +7566,50 @@ def idle_tasks(
                     )
                 )
                 continue
+
+        # Alchemy hulls (Merlin) never fly an explore cycle: they stay at
+        # their (nearest own) hub and gather supplies.  A displaced hull
+        # returns to the nearest own planet instead of wandering to a
+        # foreign world; if it cannot move it simply gathers supplies.
+        if role.is_alchemy:
+            nearest_own = _nearest_own_planet(world, position)
+            if fuel >= 1 and nearest_own is not None:
+                hub_position = nearest_own[2]
+                dist = world.map.distance(position, hub_position)
+                if dist > 1:
+                    hub_warp = _travel_warp(ship, dist, urgent=False)
+                else:
+                    hub_warp = 0
+                if hub_warp > 0:
+                    result.append(
+                        ShipTask(
+                            ship_id=ship.ID,
+                            role="garrison",
+                            mission=0,
+                            waypoint=hub_position,
+                            target_id=nearest_own[1].id,
+                            enemy=0,
+                            speed=hub_warp,
+                            reason=(
+                                f"idle: alchemy: return to hub planet "
+                                f"#{nearest_own[1].id}"
+                            ),
+                        )
+                    )
+                    continue
+            result.append(
+                ShipTask(
+                    ship_id=ship.ID,
+                    role="support",
+                    mission=MISSION_GATHER_SUPPLIES,
+                    waypoint=None,
+                    target_id=0,
+                    enemy=0,
+                    speed=0,
+                    reason="idle: alchemy: gather supplies at hub",
+                )
+            )
+            continue
 
         mission = MISSION_EXPLORE
         destination: tuple[int, int] | None = None
@@ -7684,6 +7740,23 @@ def idle_tasks(
                 )
                 continue
             if assignment.role == "support" and here is not None:
+                if role.is_alchemy:
+                    result.append(
+                        ShipTask(
+                            ship_id=ship.ID,
+                            role="support",
+                            mission=MISSION_GATHER_SUPPLIES,
+                            waypoint=None,
+                            target_id=0,
+                            enemy=0,
+                            speed=0,
+                            reason=(
+                                "idle: alchemy: gather supplies at hub "
+                                f"(support: {assignment.reason})"
+                            ),
+                        )
+                    )
+                    continue
                 target = (
                     world.planet(assignment.target_id)
                     if assignment.target_id
@@ -7692,6 +7765,7 @@ def idle_tasks(
                 can_terraform = (
                     target is not None
                     and terraform_direction(target.temperature) != ""
+                    and terraformer_big_need(target) != ""
                     and (
                         hull_terraform_direction(role.hull, own_race(world))
                         in ("both", terraform_direction(target.temperature))
@@ -7722,8 +7796,11 @@ def idle_tasks(
                             )
                         )
                         continue
+                terraform_hold = bool(
+                    role.terraforms and can_terraform and here.id == target.id
+                )
                 support_reason = f"idle: support: {assignment.reason}"
-                if role.terraforms and can_terraform and here.id == target.id:
+                if terraform_hold:
                     support_reason = (
                         f"idle: terraforming planet #{target.id} "
                         f"(temp {target.temperature} -> "
@@ -7732,8 +7809,8 @@ def idle_tasks(
                 result.append(
                     ShipTask(
                         ship_id=ship.ID,
-                        role=role.role,
-                        mission=MISSION_EXPLORE,
+                        role=("support" if terraform_hold else "garrison"),
+                        mission=(MISSION_EXPLORE if terraform_hold else 0),
                         waypoint=None,
                         target_id=0,
                         enemy=0,
@@ -7782,6 +7859,16 @@ def idle_tasks(
                         destination, warp = fuel_point[2], candidate_warp
                         mission = MISSION_GATHER_FUEL
                         reason = f"idle: refuel: {assignment.reason}"
+                    else:
+                        mission = 0
+                        task_role = "garrison"
+                        reason = (
+                            f"idle: refuel hold: {assignment.reason}"
+                        )
+                else:
+                    mission = 0
+                    task_role = "garrison"
+                    reason = f"idle: refuel hold: {assignment.reason}"
             elif assignment.target_position is not None and not (
                 assignment.role == "scout"
                 and _empty_logistics_ship(world, ship.ID)
@@ -8118,6 +8205,8 @@ def idle_tasks(
                         task_role = "support"
                     if (
                         task_role == "scout"
+                        and ship.col == 0
+                        and not world.ships[ship.ID].has_cargo
                         and _sensor_sweep_useful(world, position, threats)
                         and not _sweep_blocked(
                             parking_book, ship.ID, position, world.turn
@@ -8179,7 +8268,7 @@ def idle_tasks(
                     combat = combat_target(
                         world, ship, 0, enemy_owner, engaged_only=True
                     )
-                    if combat is not None:
+                    if combat is not None and not _is_support_role(role):
                         mission = MISSION_KILL
                         task_target_id, task_enemy = combat
                         task_target_owner = known_target_owner(
@@ -8192,17 +8281,23 @@ def idle_tasks(
                             f"primary enemy {task_enemy}"
                         )
                     else:
-                        mission = MISSION_EXPLORE
+                        mission = 0 if _is_support_role(role) else MISSION_EXPLORE
+                        if _is_support_role(role):
+                            task_role = "garrison"
                         reason = (
                             f"idle: garrison planet #{here.id}: no reachable "
                             f"scout/logistics/patrol target on fuel {fuel}; "
-                            "no contact at the planet: no primary enemy"
+                            + (
+                                "support hull holds station"
+                                if _is_support_role(role)
+                                else "no contact at the planet: no primary enemy"
+                            )
                         )
             elif role.warship:
                 combat = combat_target(
                     world, ship, 0, enemy_owner, engaged_only=True
                 )
-                if combat is not None:
+                if combat is not None and not _is_support_role(role):
                     mission = MISSION_KILL
                     task_target_id, task_enemy = combat
                     task_target_owner = known_target_owner(
@@ -8214,18 +8309,29 @@ def idle_tasks(
                         f"{task_enemy}"
                     )
                 else:
-                    mission = MISSION_EXPLORE
-                    reason = (
-                        f"idle: no reachable destination on fuel {fuel} "
-                        "and no contact here: holding station without a "
-                        "primary enemy"
-                    )
+                    if _is_support_role(role):
+                        mission = 0
+                        task_role = "garrison"
+                        reason = (
+                            f"idle: no reachable destination on fuel {fuel}; "
+                            "support hull holds station"
+                        )
+                    else:
+                        mission = MISSION_EXPLORE
+                        reason = (
+                            f"idle: no reachable destination on fuel {fuel} "
+                            "and no contact here: holding station without a "
+                            "primary enemy"
+                        )
             else:
                 blocked = _sweep_blocked(
                     parking_book, ship.ID, position, world.turn
                 ) or _point_avoided(parking_book, ship.ID, position)
-                if not blocked and _sensor_sweep_useful(
-                    world, position, threats
+                if (
+                    ship.col == 0
+                    and not world.ships[ship.ID].has_cargo
+                    and not blocked
+                    and _sensor_sweep_useful(world, position, threats)
                 ):
                     mission = MISSION_SENSOR_SWEEP
                     reason = (
@@ -10488,7 +10594,14 @@ def plan_fuel_tankers(
             tanker_task = ShipTask(
                 ship_id=tanker_id,
                 role=role.role if role is not None else "logistics",
-                mission=MISSION_EXPLORE,
+                mission=(
+                    MISSION_GATHER_FUEL
+                    if contracts is not None
+                    and contracts.get(tanker_id) is not None
+                    and contracts.get(tanker_id).role
+                    == ship_contracts.ROLE_ALCHEMY
+                    else MISSION_EXPLORE
+                ),
                 waypoint=None,
                 target_id=receiver_id,
                 enemy=0,
@@ -10538,7 +10651,14 @@ def plan_fuel_tankers(
             tanker_task = ShipTask(
                 ship_id=tanker_id,
                 role=role.role if role is not None else "logistics",
-                mission=MISSION_EXPLORE,
+                mission=(
+                    MISSION_GATHER_FUEL
+                    if contracts is not None
+                    and contracts.get(tanker_id) is not None
+                    and contracts.get(tanker_id).role
+                    == ship_contracts.ROLE_ALCHEMY
+                    else MISSION_EXPLORE
+                ),
                 waypoint=position,
                 target_id=receiver_id,
                 enemy=0,
@@ -13681,6 +13801,8 @@ def _rotation_task(
             mission = (
                 MISSION_SENSOR_SWEEP
                 if task.mission != MISSION_SENSOR_SWEEP
+                and ship.col == 0
+                and not world.ships[ship.ID].has_cargo
                 and _sensor_sweep_useful(world, position, threats)
                 else MISSION_EXPLORE
             )
@@ -15212,6 +15334,7 @@ def allocate_roles(
     role_book: RoleHistoryBook | None = None,
     role_hold_turns: int = ROLE_HOLD_TURNS,
     role_flip_limit: int = ROLE_FLIP_LIMIT,
+    contracts=None,
 ) -> dict[int, RoleAssignment]:
     """Assign exactly one role to every owned ship (FIX-106).
 
@@ -16002,6 +16125,51 @@ def allocate_roles(
                 target_id=scout[0] if scout is not None else 0,
                 target_position=scout[1] if scout is not None else None,
             )
+    # L1 contracts: a freighter/terraformer/alchemy ship never carries a
+    # combat or scout assignment role, whatever the allocator decided.  A
+    # contract ship keeps its own logistics/support role instead, so the
+    # later passes cannot turn it into an escort or scout.
+    if contracts is not None:
+        for ship_id in list(result):
+            contract = contracts.get(ship_id)
+            if contract is None or getattr(contract, "role", "") in (
+                ship_contracts.ROLE_OTHER,
+                ship_contracts.ROLE_FIRST_WAVE_SCOUT,
+                ship_contracts.ROLE_SCOUT,
+            ):
+                continue
+            assignment = result[ship_id]
+            if contract.role == ship_contracts.ROLE_FREIGHTER:
+                allowed = {
+                    "freighter",
+                    "logistics",
+                    "transport",
+                    "colonizer",
+                    "refuel",
+                    "tanker",
+                    "garrison",
+                }
+                fallback = "logistics"
+            elif contract.role in (
+                ship_contracts.ROLE_TERRAFORMER,
+                ship_contracts.ROLE_ALCHEMY,
+            ):
+                allowed = {"support", "refuel", "garrison"}
+                fallback = "support"
+            else:
+                continue
+            if assignment.role not in allowed:
+                result[ship_id] = replace(
+                    assignment,
+                    role=fallback,
+                    priority=min(assignment.priority, 50),
+                    reason=(
+                        f"{assignment.reason} (contract "
+                        f"{contract.role}: {assignment.role} -> {fallback})"
+                    ),
+                    target_id=0,
+                    target_position=None,
+                )
     if role_book is not None:
         result = stabilize_roles(
             world,
@@ -16011,6 +16179,44 @@ def allocate_roles(
             flip_limit=role_flip_limit,
             threats=threats,
         )
+    # L1 contracts (post-stabilize): keep a held freighter/terraformer/
+    # alchemy role from leaking back into a combat/scout assignment.
+    if contracts is not None:
+        for ship_id in list(result):
+            contract = contracts.get(ship_id)
+            if contract is None or getattr(contract, "role", "") in (
+                ship_contracts.ROLE_OTHER,
+                ship_contracts.ROLE_FIRST_WAVE_SCOUT,
+                ship_contracts.ROLE_SCOUT,
+            ):
+                continue
+            assignment = result[ship_id]
+            if contract.role == ship_contracts.ROLE_FREIGHTER:
+                allowed = {
+                    "freighter",
+                    "logistics",
+                    "transport",
+                    "colonizer",
+                    "refuel",
+                    "tanker",
+                    "garrison",
+                }
+                fallback = "logistics"
+            elif contract.role in (
+                ship_contracts.ROLE_TERRAFORMER,
+                ship_contracts.ROLE_ALCHEMY,
+            ):
+                allowed = {"support", "refuel", "garrison"}
+                fallback = "support"
+            else:
+                continue
+            if assignment.role not in allowed:
+                result[ship_id] = replace(
+                    assignment,
+                    role=fallback,
+                    target_id=0,
+                    target_position=None,
+                )
     # FIX-11: a held role obeys the same reachability and cap as a fresh
     # one -- a target that moved away or a third ship on one contact is
     # demoted to a defender instead of chasing.
@@ -16777,6 +16983,7 @@ def plan_military(
         economy=economy,
         composition=composition,
         fuel_queue=fuel_queue,
+        contracts=contract_book,
     )
     roles_by_id = {role.ship_id: role for role in roles}
     scout_roles = [
@@ -16928,6 +17135,7 @@ def plan_military(
         role_book=role_book,
         role_hold_turns=settings.role_hold_turns,
         role_flip_limit=settings.role_flip_limit,
+        contracts=contract_book,
     )
     if ledger is not None:
         ledger.begin_turn(world, assignments, turn=world.turn)

@@ -790,9 +790,9 @@ class EnsureContractsTest(unittest.TestCase):
         }
         tasks = military.idle_tasks(world, assignments=assignments)
         [flying] = [task for task in tasks if task.ship_id == 3]
-        self.assertIn("fly to planet #1", flying.reason)
-        self.assertEqual(flying.mission, MISSION_EXPLORE)
-        self.assertEqual(flying.target_id, 1)
+        self.assertIn("idle: support: terraform", flying.reason)
+        self.assertEqual(flying.mission, 0)
+        self.assertEqual(flying.target_id, 0)
         self.assertFalse(flying.load or flying.unload or flying.planet_load)
         self.assertTrue(
             contract_allows_task(contract, flying, assignments, world)
@@ -802,7 +802,7 @@ class EnsureContractsTest(unittest.TestCase):
         world.ships[3].ship.xShip, world.ships[3].ship.yShip = 100, 100
         tasks = military.idle_tasks(world, assignments=assignments)
         [holding] = [task for task in tasks if task.ship_id == 3]
-        self.assertIn("terraforming planet #1", holding.reason)
+        self.assertIn("idle: support: terraform", holding.reason)
         self.assertTrue(
             contract_allows_task(contract, holding, assignments, world)
         )

@@ -10,6 +10,7 @@ turn rejected.
 from __future__ import annotations
 
 import json
+import os
 import struct
 import sys
 import tempfile
@@ -25,6 +26,17 @@ from bot_sandbox import FIZZ, prepare_sandbox  # noqa: E402
 
 from vgap_bot import PlayerBot, World, parse_rst, write_trn
 from vgap_bot import hull_roles
+from vgap_bot.ship_contracts import (
+    ContractBook,
+    PHASE_RECON,
+    ROLE_FIRST_WAVE_SCOUT,
+    ROLE_OTHER,
+    ROLE_SCOUT,
+    ShipContract,
+    active_phase,
+    contract_allows_task,
+    ensure_contracts,
+)
 from vgap_bot.military import (
     _first_wave_hull,
     BASE_MISSION_UNLOAD_FREIGHTERS,
@@ -108,6 +120,7 @@ from vgap_bot.military import (
     classify_fleet,
     classify_ship,
     combat_task_allowed,
+    contract_state_path,
     counter_composition,
     credit_haul_tasks,
     diversify_fleet,
@@ -4038,6 +4051,314 @@ class FirstWaveTests(unittest.TestCase):
             first_wave_tasks(world, scout_book=book, ship_ids=[1])
         )
         self.assertNotEqual(task.waypoint, self.HOME)
+
+
+class ShipContractIntegrationTests(unittest.TestCase):
+    """L1 contracts inside plan_military: rogue tasks dropped, book kept."""
+
+    HOME = (1000, 1000)
+    TARGETS = {
+        10: (1200, 1000),
+        11: (1100, 1173),
+        12: (900, 1173),
+        13: (800, 1000),
+    }
+
+    def _world(self, rst_dir: Path | None = None) -> World:
+        home = make_planet(
+            Id=5,
+            owner=1,
+            colonists=5000,
+            supplies=1000,
+            credits=5000,
+            Nmined=500,
+        )
+        home.position = self.HOME
+        ship = make_ship(
+            1,
+            hull=1,
+            xShip=self.HOME[0],
+            yShip=self.HOME[1],
+            eleN=300,
+        )
+        world = make_world(
+            [home],
+            [ship],
+            target_positions={5: self.HOME, **self.TARGETS},
+        )
+        if rst_dir is not None:
+            world.rst.path = Path(rst_dir) / "player1.rst"
+        return world
+
+    def test_legit_first_wave_task_survives_rogue_is_dropped(self):
+        # assignment.role='logistics' is only the allocator's label for the
+        # freighter hull: the task itself is the first-wave scout cycle
+        # (task.role='scout', mission 1/11, reason 'first wave: ...'), so it
+        # is legitimate and the contract must keep it.  Only a genuinely
+        # foreign task (transport/tanker cargo or combat) is rogue.
+        original = first_wave_tasks
+
+        def first_wave_with_rogue(*args, **kwargs):
+            tasks = list(original(*args, **kwargs))
+            tasks.append(
+                ShipTask(
+                    ship_id=1,
+                    role="transport",
+                    mission=MISSION_EXPLORE,
+                    waypoint=self.TARGETS[12],
+                    target_id=12,
+                    enemy=0,
+                    speed=3,
+                    reason="explore sector to unowned #12",
+                )
+            )
+            return tasks
+
+        with tempfile.TemporaryDirectory() as tmp:
+            world = self._world(Path(tmp))
+            self.assertGreater(first_wave_need(world), 0)
+            with mock.patch(
+                "vgap_bot.military.first_wave_tasks",
+                side_effect=first_wave_with_rogue,
+            ):
+                plan = plan_military(world, settings=MilitarySettings())
+            # The allocator still offers a logistics job for the scout...
+            self.assertEqual(plan.assignments[1].role, "logistics")
+            # ...but that alone does not make the cycle rogue: it stays.
+            own = [task for task in plan.tasks if task.ship_id == 1]
+            self.assertEqual(len(own), 1, own)
+            self.assertEqual(own[0].role, "scout")
+            self.assertIn(own[0].mission, (1, 11))
+            self.assertTrue(own[0].reason.startswith("first wave"), own[0].reason)
+            # The injected transport explore task is dropped instead.
+            self.assertFalse(
+                any(task.role == "transport" for task in plan.tasks),
+                plan.tasks,
+            )
+            violation = next(
+                item
+                for item in plan.contract_violations
+                if item["ship_id"] == 1
+                and item["contract_role"] == ROLE_FIRST_WAVE_SCOUT
+            )
+            self.assertEqual(violation["mission"], MISSION_EXPLORE)
+            # task_role is the first role candidate (the allocator label);
+            # the task's own role is listed in the reason.
+            self.assertEqual(violation["task_role"], "logistics")
+            self.assertIn("transport", violation["reason"])
+            book = ContractBook.load(contract_state_path(world))
+            self.assertEqual(book.get(1).role, ROLE_FIRST_WAVE_SCOUT)
+            self.assertEqual(book.history, {})
+
+    def test_contract_book_survives_between_planning_calls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            world = self._world(Path(tmp))
+            path = contract_state_path(world)
+            self.assertIsNotNone(path)
+            plan_military(world, settings=MilitarySettings())
+            self.assertTrue(path.exists())
+            contract = ContractBook.load(path).get(1)
+            self.assertIsNotNone(contract)
+            self.assertEqual(contract.role, ROLE_FIRST_WAVE_SCOUT)
+            self.assertEqual(contract.created_turn, world.turn)
+            # The next turn reuses the same contract instead of re-creating.
+            world.turn += 1
+            plan_military(world, settings=MilitarySettings())
+            self.assertEqual(ContractBook.load(path).get(1).created_turn, 1)
+
+    def test_no_rst_path_writes_no_contract_file(self):
+        world = self._world(None)
+        self.assertIsNone(contract_state_path(world))
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = os.getcwd()
+            os.chdir(tmp)
+            try:
+                plan_military(world, settings=MilitarySettings())
+            finally:
+                os.chdir(previous)
+            self.assertEqual(list(Path(tmp).glob("*")), [])
+
+    # -- settled empire: phase left recon, scout contract stays -------------
+
+    def _settled_world(self, rst_dir: Path, ships) -> World:
+        """3 owned planets (2 developed), no unoccupied target -> logistics."""
+        home = make_planet(
+            Id=5,
+            owner=1,
+            colonists=5000,
+            supplies=1000,
+            credits=5000,
+            Nmined=500,
+        )
+        home.position = self.HOME
+        colony = make_planet(Id=6, owner=1, colonists=500, Nmined=500)
+        colony.position = self.TARGETS[10]
+        outpost = make_planet(Id=7, owner=1, colonists=10, Nmined=500)
+        outpost.position = self.TARGETS[11]
+        world = make_world(
+            [home, colony, outpost],
+            ships,
+            target_positions={
+                5: self.HOME,
+                6: self.TARGETS[10],
+                7: self.TARGETS[11],
+            },
+        )
+        world.rst.path = Path(rst_dir) / "player1.rst"
+        return world
+
+    def _save_first_wave_contracts(self, world: World, ship_ids) -> Path:
+        book = ContractBook()
+        for ship_id in ship_ids:
+            book.ships[ship_id] = ShipContract(
+                ship_id=ship_id,
+                role=ROLE_FIRST_WAVE_SCOUT,
+                phase=PHASE_RECON,
+                owner="recon",
+                created_turn=1,
+                allowed_task_roles=("scout",),
+                allowed_missions=(MISSION_EXPLORE, MISSION_GATHER_FUEL),
+            )
+        path = contract_state_path(world)
+        book.save(path)
+        return path
+
+    def test_scout_stays_under_contract_after_recon(self):
+        # Once the phase leaves recon, a first-wave scout must NOT be released
+        # to ``other``: it keeps the scout contract (recon/colonisation
+        # cycle), so foreign transport/escort/defender tasks stay dropped.
+        original = first_wave_tasks
+
+        def first_wave_with_mixed_tasks(*args, **kwargs):
+            tasks = list(original(*args, **kwargs))
+            for ship_id, role in (
+                (1, "transport"),
+                (2, "escort"),
+                (3, "defender"),
+            ):
+                # assigned_role='scout' is the OR-candidate trap: without the
+                # hard task-role check the allocator label would launder a
+                # foreign task.
+                tasks.append(
+                    ShipTask(
+                        ship_id=ship_id,
+                        role=role,
+                        assigned_role="scout",
+                        mission=MISSION_EXPLORE,
+                        waypoint=self.TARGETS[12],
+                        target_id=12,
+                        enemy=0,
+                        speed=3,
+                        reason="explore sector to unowned #12",
+                    )
+                )
+            tasks.append(
+                ShipTask(
+                    ship_id=4,
+                    role="scout",
+                    mission=MISSION_EXPLORE,
+                    waypoint=self.TARGETS[12],
+                    target_id=12,
+                    enemy=0,
+                    speed=3,
+                    reason="first wave: explore sector",
+                )
+            )
+            return tasks
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ships = [
+                make_ship(
+                    ship_id,
+                    hull=1,
+                    xShip=self.HOME[0],
+                    yShip=self.HOME[1],
+                    eleN=0 if ship_id == 5 else 300,
+                )
+                for ship_id in (1, 2, 3, 4, 5)
+            ]
+            world = self._settled_world(Path(tmp), ships)
+            self.assertEqual(active_phase(world), "logistics")
+            path = self._save_first_wave_contracts(world, (1, 2, 3, 4, 5))
+            with mock.patch(
+                "vgap_bot.military.first_wave_tasks",
+                side_effect=first_wave_with_mixed_tasks,
+            ):
+                plan = plan_military(world, settings=MilitarySettings())
+
+            book = ContractBook.load(path)
+            for ship_id in (1, 2, 3, 4, 5):
+                contract = book.get(ship_id)
+                self.assertEqual(contract.role, ROLE_SCOUT)
+                self.assertEqual(contract.phase, active_phase(world))
+                # The transition keeps the original creation turn.
+                self.assertEqual(contract.created_turn, 1)
+                history = book.history[ship_id]
+                self.assertEqual(len(history), 1, history)
+                self.assertEqual(
+                    history[0]["from_role"], ROLE_FIRST_WAVE_SCOUT
+                )
+                self.assertEqual(history[0]["to_role"], ROLE_SCOUT)
+                self.assertEqual(history[0]["rule_ref"], "L1:recon-complete")
+
+            # Rogue tasks are dropped by the scout contract, not by dedupe:
+            # each one is alone on its ship.
+            for ship_id in (1, 2, 3):
+                self.assertEqual(
+                    [task for task in plan.tasks if task.ship_id == ship_id],
+                    [],
+                    plan.tasks,
+                )
+                self.assertTrue(
+                    any(
+                        violation["ship_id"] == ship_id
+                        and violation["contract_role"] == ROLE_SCOUT
+                        for violation in plan.contract_violations
+                    ),
+                    plan.contract_violations,
+                )
+            by_ship = {task.ship_id: task for task in plan.tasks}
+            # The legitimate first-wave scout cycle survives.
+            self.assertEqual(by_ship[4].role, "scout")
+            self.assertEqual(by_ship[4].mission, MISSION_EXPLORE)
+            self.assertTrue(
+                by_ship[4].reason.startswith("first wave"), by_ship[4].reason
+            )
+            # ... and so does the idle fuel load (mission 11) of a dry scout.
+            self.assertEqual(by_ship[5].mission, MISSION_GATHER_FUEL)
+            self.assertIn("idle: load fuel at 5", by_ship[5].reason)
+
+    def test_recon_contract_roles_by_hull(self):
+        # Only a genuinely light armed scout is a first-wave hull: a race-2
+        # combat hull (Reptile weapon 4, Serpent weapon 2) gets ``other`` in
+        # recon, so its Lizard Hissssss (mission 9) is never blocked.
+        world = make_world(
+            [make_planet(Id=5, owner=2)],
+            [
+                make_ship(21, owner=2, hull=21),
+                make_ship(24, owner=2, hull=24),
+                make_ship(1, owner=2, hull=1),
+                make_ship(15, owner=2, hull=15),
+            ],
+            player=2,
+        )
+        book = ContractBook()
+        ensure_contracts(world, book, PHASE_RECON)
+        self.assertEqual(book.get(21).role, ROLE_OTHER)
+        self.assertEqual(book.get(24).role, ROLE_OTHER)
+        self.assertEqual(book.get(1).role, ROLE_FIRST_WAVE_SCOUT)
+        self.assertEqual(book.get(15).role, ROLE_FIRST_WAVE_SCOUT)
+        hisss = ShipTask(
+            ship_id=21,
+            role="hisser",
+            mission=MISSION_SPECIAL,
+            waypoint=None,
+            target_id=5,
+            enemy=0,
+            speed=0,
+            reason="Hissssss: raise income of planet #5",
+        )
+        self.assertTrue(contract_allows_task(book.get(21), hisss))
 
 
 @unittest.skipUnless(FIZZ.exists(), "fizz fixture not available")

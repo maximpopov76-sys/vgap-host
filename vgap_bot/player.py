@@ -1775,6 +1775,10 @@ def turn_summary(plan: TurnPlan) -> Decision:
         "supplies": supplies,
         "fuel_on_ships": fuel_on_ships,
         "tech_levels": tech_levels,
+        "contract_violations": len(
+            getattr(getattr(plan, "military", None), "contract_violations", [])
+            or []
+        ),
     }
     reason = (
         f"turn summary: {factories_built} factories, {mines_built} mines, "

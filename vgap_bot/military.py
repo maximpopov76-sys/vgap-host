@@ -56,6 +56,7 @@ from .economy import (
 )
 from . import expansion as expansion_rules
 from . import hull_roles
+from . import ship_contracts
 from .decisions import decision_for_command
 from .task_ledger import (
     EVENTS,
@@ -5614,6 +5615,9 @@ class MilitarySettings:
     role_flip_limit: int = ROLE_FLIP_LIMIT
     #: Race state file with the per-ship role history.
     role_state_name: str = ".mp_player-roles.json"
+    #: Race state file with the fixed role/goal contract per ship (L1:
+    #: a planner may only task a ship whose contract allows the task).
+    contract_state_name: str = ".mp_player-contracts.json"
     #: Race state file with the per-ship scout target and the planets a
     #: scout already scanned (FIX-10: no target ping-pong).
     scout_state_name: str = ".mp_player-scouts.json"
@@ -5674,6 +5678,8 @@ class MilitaryPlan:
     #: Per-ship intent ledger of this turn (None when ``intent_mode`` is
     #: ``off``).  Saved by the caller after the commands are final.
     ledger: TaskLedger | None = None
+    #: Tasks dropped this turn because the ship contract forbids them (L1).
+    contract_violations: list[dict] = field(default_factory=list)
 
 
     @property
@@ -10659,6 +10665,14 @@ def role_state_path(
     return race_state_path(world, settings.role_state_name)
 
 
+def contract_state_path(
+    world: World, settings: MilitarySettings | None = None
+) -> Path | None:
+    """Where the ship contract book of *world* lives (next to the RST)."""
+    settings = settings or MilitarySettings()
+    return race_state_path(world, settings.contract_state_name)
+
+
 # ---------------------------------------------------------------------------
 # Scout memory state (FIX-10: a scout target is sticky)
 # ---------------------------------------------------------------------------
@@ -15123,6 +15137,34 @@ def _build_needs_tech(build, base, code: int) -> bool:
     return False
 
 
+def _merge_contract_violations(
+    first: list[dict], second: list[dict]
+) -> list[dict]:
+    """Union of two violation lists, keeping the first occurrence order."""
+    merged = list(first)
+    seen = {
+        (
+            item.get("ship_id"),
+            item.get("contract_role"),
+            item.get("task_role"),
+            item.get("mission"),
+        )
+        for item in merged
+    }
+    for item in second or ():
+        key = (
+            item.get("ship_id"),
+            item.get("contract_role"),
+            item.get("task_role"),
+            item.get("mission"),
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(item)
+    return merged
+
+
 def plan_military(
     world: World,
     economy: EconomyPlan | None = None,
@@ -15179,6 +15221,35 @@ def plan_military(
     # The parking rotation timeout: the same fallback task must not run
     # forever (garrison, sensor sweep, support reserve).
     parking_book = ParkingBook.load(parking_state_path(world, settings))
+    # L1 contracts: one fixed role/goal per ship, kept across turns.  The
+    # book is loaded before the fleet is classified so every planner below
+    # (scout fallback, expansion, idle, tanker, campaigns) works with the
+    # same roles and only sees tasks its contract allows.
+    contract_book = ship_contracts.ContractBook.load(
+        contract_state_path(world, settings)
+    )
+    contract_phase = ship_contracts.active_phase(world)
+    ship_contracts.ensure_contracts(world, contract_book, contract_phase)
+    # Recon lifecycle: this explicit, logged transition is the only legal
+    # way to change a contract role -- a contract is immutable otherwise.
+    # Once the first wave has found every planet (phase left ``recon``) the
+    # first-wave scouts do NOT fall back to ``other``: they move to the
+    # permanent ``scout`` role (owner recon, scout mission cycle) and stay
+    # protected from foreign roles.  The contract's phase follows the
+    # empire's current phase so it is no longer pinned to ``recon``.
+    if contract_phase != ship_contracts.PHASE_RECON:
+        for ship_id, contract in list(contract_book.ships.items()):
+            if contract.role != ship_contracts.ROLE_FIRST_WAVE_SCOUT:
+                continue
+            ship_contracts.transition_contract(
+                contract_book,
+                ship_id,
+                ship_contracts.ROLE_SCOUT,
+                turn=world.turn,
+                reason="recon complete: scout keeps recon/colonisation cycle",
+                rule_ref="L1:recon-complete",
+                phase=contract_phase,
+            )
     # C0+A1: the per-ship intent ledger.  It is loaded next to the books and
     # bootstrapped from them on the first run; ``off`` keeps the old planner
     # byte-identical (no ledger is built at all).
@@ -15269,36 +15340,61 @@ def plan_military(
         if assignment.role == "scout" and ship_id in roles_by_id
     ]
     if not scout_roles:
+        # Only a real scout (or a first-wave hull candidate) falls back to
+        # coverage: an empty freighter/transport is not a scout (L1).
         scout_roles = [
             role
             for role in roles
-            if role.role in ("freighter", "transport")
+            if (
+                role.role == "scout"
+                or _first_wave_hull(world.ships[role.ship_id].ship)
+            )
             and role.ship_id not in support_ids
             and not world.ships[role.ship_id].has_cargo
         ]
-    # Dry (or hissing) scout/freighter hulls sitting on a fuelled home
-    # planet can still scout: the route task loads their fuel in orbit
-    # this turn, or the idle pass refuels them and the route flies next
-    # turn.  Without them the coverage plan was empty on turn 1 -- every
-    # starting ship is dry, the allocator called them all "refuel", and
-    # the freighter fallback above misses hulls classified "scout"
-    # (starting freighters carry one beam) (FIX-107, seed 201).
+    # Dry (or hissing) scout hulls sitting on a fuelled home planet can
+    # still scout: the route task loads their fuel in orbit this turn, or
+    # the idle pass refuels them and the route flies next turn.  Without
+    # them the coverage plan was empty on turn 1 -- every starting ship is
+    # dry, the allocator called them all "refuel", and the freighter
+    # fallback above misses hulls classified "scout" (starting freighters
+    # carry one beam) (FIX-107, seed 201).
     scout_id_set = {role.ship_id for role in scout_roles}
     for role in roles:
         if role.ship_id in scout_id_set or role.ship_id in support_ids:
             continue
-        if role.role not in ("scout", "freighter", "transport"):
+        entry = world.ships[role.ship_id]
+        # A transport-class hull or an empty freighter is not a scout: only
+        # a real scout role or a first-wave hull candidate may join.
+        if role.role != "scout" and not _first_wave_hull(entry.ship):
             continue
         assignment = preliminary_assignments.get(role.ship_id)
         if assignment is None or assignment.role not in ("refuel", "hisser"):
             continue
-        if world.ships[role.ship_id].has_cargo:
+        if entry.has_cargo:
             continue
-        entry = world.ships[role.ship_id]
         here = world.own_planet_at(entry.position)
         if here is not None and world.planet_has_fuel(here):
             scout_roles.append(role)
             scout_id_set.add(role.ship_id)
+    # L1 contracts: a freighter/terraformer/alchemy ship never flies as a
+    # coverage scout, whatever the fallback above decided.
+    blocked_scout_ids = {
+        ship_id
+        for ship_id, contract in contract_book.ships.items()
+        if contract.role
+        in (
+            ship_contracts.ROLE_FREIGHTER,
+            ship_contracts.ROLE_TERRAFORMER,
+            ship_contracts.ROLE_ALCHEMY,
+        )
+    }
+    if blocked_scout_ids:
+        scout_roles = [
+            role
+            for role in scout_roles
+            if role.ship_id not in blocked_scout_ids
+        ]
     scout_roles.sort(
         key=lambda role: (
             -world.ships[role.ship_id].ship.eleN,
@@ -15611,6 +15707,12 @@ def plan_military(
         ]
         tasks.extend(expansion_ship_tasks)
 
+    # L1 contracts: drop a task the ship's contract forbids *before*
+    # arbitration, so a foreign task with a higher rank cannot take the ship
+    # away from its owner planner.  The violations are kept for the plan.
+    tasks, contract_violations = ship_contracts.filter_tasks_by_contracts(
+        world, tasks, assignments, contract_book, contract_phase
+    )
     # FIX-BATCH-2: one task per ship, split a one-vector fleet into roles and
     # never stack more than MAX_SHIPS_PER_WAYPOINT ships on one point.
     tasks = _dedupe_tasks(tasks, ledger=ledger)
@@ -15781,12 +15883,23 @@ def plan_military(
         # The violations stay on the ledger: player.turn_summary reads them
         # first and the final drain(record=True) in player._plan consumes
         # them once, after the summary was built.
+    # Last post pass: the passes above plan for their own goals and may add
+    # a task the contract forbids (escort/defender/transport for a
+    # first-wave scout).  Enforce the contracts on the final list and merge
+    # the violations without duplicates; allowed tasks are left untouched.
+    tasks, late_violations = ship_contracts.filter_tasks_by_contracts(
+        world, tasks, assignments, contract_book, contract_phase
+    )
+    contract_violations = _merge_contract_violations(
+        contract_violations, late_violations
+    )
     fuel_book.save()
     enemy_book.save()
     role_book.save()
     scout_book.save()
     waypoint_book.save()
     parking_book.save()
+    contract_book.save()
 
     # The TRN waypoint order stores dx/dy from the ship, not absolute map
     # coordinates (the RST's xWay/yWay are deltas too).  Without this the
@@ -15824,6 +15937,7 @@ def plan_military(
         assignments=assignments,
         allies=allies,
         ledger=ledger,
+        contract_violations=contract_violations,
     )
 
 
@@ -15923,6 +16037,7 @@ __all__ = [
     "colony_tasks",
     "combat_target",
     "combat_task_allowed",
+    "contract_state_path",
     "counter_composition",
     "CREDIT_HAUL_MIN",
     "credit_haul_tasks",

@@ -629,6 +629,8 @@ class TurnSummaryTests(unittest.TestCase):
                 "supplies",
                 "fuel_on_ships",
                 "tech_levels",
+                # L1 contract violations dropped by plan_military.
+                "contract_violations",
             },
         )
 

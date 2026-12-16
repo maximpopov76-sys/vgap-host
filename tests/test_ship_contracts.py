@@ -370,6 +370,145 @@ class EnsureContractsTest(unittest.TestCase):
             self.assertEqual(kept, [])
             self.assertEqual(len(violations), 1)
 
+    def test_freighter_dry_receiver_fuel_pair_is_allowed(self):
+        """A mission-11 fuel receiver is logistics, not a foreign role.
+
+        The tanker planner pairs a dry freighter with a fuelled hull; the
+        task keeps a rotated ``scout`` label and the allocator says
+        ``refuel``.  Neither label may turn the legitimate fuel transfer
+        into a contract violation, and the task must survive the filter.
+        """
+        world = make_world(ships=[make_ship(4, 1, hull=16)], turn=4)
+        book = ContractBook()
+        ensure_contracts(world, book, PHASE_LOGISTICS)
+        contract = book.get(4)
+        self.assertEqual(contract.role, ROLE_FREIGHTER)
+
+        receiver = make_task(
+            ship_id=4,
+            role="scout",
+            mission=MISSION_GATHER_FUEL,
+            pair_id="P12-32-224",
+            pair_role="receiver",
+            owner="tanker",
+            reason="dry: waiting for tanker #32 (reviewed in 6 turns, ~6 turns, 26 kt)",
+        )
+        assignments = {
+            4: military.RoleAssignment(
+                ship_id=4, role="refuel", priority=1, reason="dry in space"
+            )
+        }
+        self.assertTrue(contract_allows_task(contract, receiver, assignments))
+        kept, violations = filter_tasks_by_contracts(
+            world, [receiver], assignments, book, PHASE_LOGISTICS
+        )
+        self.assertEqual(kept, [receiver])
+        self.assertEqual(violations, [])
+
+        # The giver half and a plain fuel load at a source are the same
+        # permitted hold use.
+        giver = make_task(
+            ship_id=4,
+            role="transport",
+            mission=MISSION_GATHER_FUEL,
+            pair_role="giver",
+            fuel_give=40,
+            reason="tanker #4: hand 26 kt fuel to dry #32",
+        )
+        load = make_task(
+            ship_id=4,
+            role="transport",
+            mission=MISSION_GATHER_FUEL,
+            load={SHIP_CARGO_FUEL: 200},
+            planet_load={PLANET_CARGO_N: 1840},
+            reason="idle: load fuel at 73",
+        )
+        for task in (giver, load):
+            self.assertTrue(contract_allows_task(contract, task))
+
+    def test_freighter_expansion_cargo_mission_is_allowed(self):
+        """The raw expansion mission answers like the task it becomes."""
+        from vgap_bot.expansion import CargoMission, RecallOrder
+
+        world = make_world(ships=[make_ship(4, 1, hull=16)], turn=4)
+        book = ContractBook()
+        ensure_contracts(world, book, PHASE_LOGISTICS)
+        contract = book.get(4)
+        mission = CargoMission(
+            ship_id=4,
+            home_planet_id=1,
+            target_planet_id=7,
+            waypoint=(200, 100),
+            colonists=1,
+            secure=True,
+            reason="secure planet #7 (minerals 19438 kt): 1 colonist(s)",
+        )
+        recall = RecallOrder(
+            ship_id=4,
+            home_planet_id=1,
+            waypoint=(100, 100),
+            distance=10.0,
+            warp=5,
+            load={0x0C: 20},
+            reason="return home with cargo",
+        )
+        for task in (mission, recall):
+            self.assertTrue(
+                contract_allows_task(contract, task),
+                f"denied {type(task).__name__}",
+            )
+
+    def test_freighter_fuel_allowance_does_not_launder_other_work(self):
+        """Only the exact fuel operation is allowed, never a general pass."""
+        world = make_world(ships=[make_ship(4, 1, hull=16)], turn=4)
+        book = ContractBook()
+        ensure_contracts(world, book, PHASE_LOGISTICS)
+        contract = book.get(4)
+        rejected = [
+            # An empty mission-11 hold with a scout label is still foreign.
+            make_task(
+                ship_id=4,
+                role="scout",
+                mission=MISSION_GATHER_FUEL,
+                reason="explore sector",
+            ),
+            # Non-fuel cargo disguised as a fuel mission with a foreign label.
+            make_task(
+                ship_id=4,
+                role="scout",
+                mission=MISSION_GATHER_FUEL,
+                pair_role="receiver",
+                load={0x10: 100},
+                reason="haul cargo",
+            ),
+            # Fuel fields do not excuse a tow or combat order.
+            make_task(
+                ship_id=4,
+                role="transport",
+                mission=MISSION_GATHER_FUEL,
+                fuel_target=100,
+                tow=5,
+                reason="tow a hull",
+            ),
+            make_task(
+                ship_id=4,
+                role="attacker",
+                mission=military.MISSION_KILL,
+                fuel_target=100,
+                reason="attack",
+            ),
+        ]
+        for task in rejected:
+            self.assertFalse(
+                contract_allows_task(contract, task),
+                f"allowed {task.role}/{task.mission}/{task.reason}",
+            )
+            kept, violations = filter_tasks_by_contracts(
+                world, [task], {}, book, PHASE_LOGISTICS
+            )
+            self.assertEqual(kept, [])
+            self.assertEqual(len(violations), 1)
+
     def test_real_first_wave_tasks_fit_the_scout_contract(self):
         # The real wave from military.first_wave_tasks: a hull-1 scout at
         # home loads a hold of colonists (mission 1), then drops one and

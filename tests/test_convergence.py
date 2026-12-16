@@ -508,6 +508,45 @@ class AuditBadCaseTests(unittest.TestCase):
             self.assertEqual(proof.verdict, "fail")
             self.assertIn(C_TERRAFORMER_BIG_NEED, proof.violated)
 
+    def test_terraformer_build_for_remote_big_need_planet_passes(self):
+        """Build base may differ from the big-need planet it serves."""
+        plan = make_turn_plan()
+        # Planet 1 is the build base (mild). Planet 2 is a real big-need world.
+        plan.world.planets[2] = make_planet(
+            Id=2, owner=1, temp=10, natives=53873, nrace=1
+        )
+        plan.military.builds = [
+            replace(
+                first_wave_build(hull=3, engine=7, beam=2, role="terraformer"),
+                target_planet_id=2,
+                reason=(
+                    "Terraformer imperative/big need: planet #2 temp 10 -> 50; "
+                    "build BOHEMIAN CLASS SURVEY SHIP"
+                ),
+            )
+        ]
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x35, actor_kind="base", actor_id=1)
+        self.assertNotIn(C_TERRAFORMER_BIG_NEED, proof.violated)
+
+    def test_terraformer_build_targeting_mild_planet_still_fails(self):
+        """A named target planet must itself be a big need."""
+        plan = make_turn_plan()
+        plan.world.planets[2] = make_planet(
+            Id=2, owner=1, temp=23, natives=53873, nrace=1
+        )
+        plan.military.builds = [
+            replace(
+                first_wave_build(hull=3, engine=7, beam=2, role="terraformer"),
+                target_planet_id=2,
+                reason="Terraformer imperative/big need: planet #2 temp 23 -> 50",
+            )
+        ]
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(convergence, code=0x35, actor_kind="base", actor_id=1)
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_TERRAFORMER_BIG_NEED, proof.violated)
+
     def test_empty_freighter_exploring_is_rejected(self):
         plan = make_turn_plan()
         add_ship(plan, make_ship(3, hull=17, eng=9, eleN=100))
@@ -533,6 +572,131 @@ class AuditBadCaseTests(unittest.TestCase):
         self.assertEqual(proof.verdict, "fail")
         self.assertIn(C_NO_EMPTY_FREIGHTER_SCOUT, proof.violated)
         self.assertIsNone(proof.meet_node)
+
+    def _add_moving_freighter(
+        self,
+        plan,
+        *,
+        reason="idle: logistics to 255",
+        assigned_role="colonizer",
+        target_id=0,
+        waypoint=(20, 0),
+        **ship_fields,
+    ):
+        """A loaded freighter moving to an own world, with speed/wp/mission."""
+        fields = dict(hull=15, eng=9, eleN=5)
+        fields.update(ship_fields)
+        add_ship(plan, make_ship(3, **fields))
+        task = ShipTask(
+            ship_id=3,
+            role="freighter",
+            assigned_role=assigned_role,
+            mission=1,
+            waypoint=waypoint,
+            target_id=target_id,
+            enemy=0,
+            speed=5,
+            reason=reason,
+        )
+        plan.military.tasks.append(task)
+        for code, words in ((0x02, (5,)), (0x03, waypoint), (0x04, (1,))):
+            add_command(
+                plan,
+                TrnCommand.words(code, 3, *words),
+                decision("ship", 3, code, words[0], reason=reason),
+            )
+        return task
+
+    def test_loaded_freighter_is_not_an_empty_scout(self):
+        """The RST cargo decides: 70 colonists on board are not "empty".
+
+        The idle logistics pass moves a loaded hull with no load/unload task
+        field; the audit must read the real ship record instead of trusting
+        the self-reported task alone.
+        """
+        plan = make_turn_plan()
+        self._add_moving_freighter(plan, col=70)
+        convergence = audit_turn(plan, contracts={})
+        for code in (0x02, 0x03, 0x04):
+            with self.subTest(code=code):
+                proof = proof_for(
+                    convergence, code=code, actor_kind="ship", actor_id=3
+                )
+                self.assertEqual(proof.verdict, "pass", proof.reason)
+                self.assertEqual(proof.violated, [])
+                self.assertIsNotNone(proof.meet_node)
+
+    def test_freighter_with_cargo_in_the_hold_is_not_empty(self):
+        """Any real hold cargo (not fuel) makes the hull non-empty."""
+        for field in ("eleS", "eleT", "eleD", "eleM"):
+            with self.subTest(field=field):
+                plan = make_turn_plan()
+                self._add_moving_freighter(plan, **{field: 10})
+                convergence = audit_turn(plan, contracts={})
+                proof = proof_for(
+                    convergence, code=0x02, actor_kind="ship", actor_id=3
+                )
+                self.assertEqual(proof.verdict, "pass", proof.reason)
+                self.assertEqual(proof.violated, [])
+
+    def test_empty_freighter_on_a_logistics_route_is_not_scouting(self):
+        """A travel leg to an own colony is logistics, not exploration."""
+        plan = make_turn_plan()
+        colony = make_planet(7, owner=1)
+        colony.position = (200, 100)
+        plan.world.planets[7] = colony
+        self._add_moving_freighter(
+            plan,
+            reason=(
+                "idle: logistics: logistics route to colony #7 "
+                "from home #1"
+            ),
+            assigned_role="logistics",
+            target_id=7,
+            waypoint=(200, 100),
+        )
+        convergence = audit_turn(plan, contracts={})
+        for code in (0x02, 0x03, 0x04):
+            with self.subTest(code=code):
+                proof = proof_for(
+                    convergence, code=code, actor_kind="ship", actor_id=3
+                )
+                self.assertEqual(proof.verdict, "pass", proof.reason)
+                self.assertEqual(proof.violated, [])
+
+    def test_empty_freighter_to_own_world_without_logistics_reason_is_rejected(self):
+        """The destination alone does not excuse an explore cycle."""
+        plan = make_turn_plan()
+        colony = make_planet(7, owner=1)
+        colony.position = (200, 100)
+        plan.world.planets[7] = colony
+        self._add_moving_freighter(
+            plan,
+            reason="explore sector near the home colony",
+            assigned_role="",
+            target_id=7,
+            waypoint=(200, 100),
+        )
+        convergence = audit_turn(plan, contracts={})
+        proof = proof_for(
+            convergence, code=0x02, actor_kind="ship", actor_id=3
+        )
+        self.assertEqual(proof.verdict, "fail")
+        self.assertIn(C_NO_EMPTY_FREIGHTER_SCOUT, proof.violated)
+
+    def test_empty_freighter_with_fuel_only_is_still_rejected(self):
+        """Fuel in the tank is not cargo: an empty hold stays a violation."""
+        plan = make_turn_plan()
+        self._add_moving_freighter(plan, eleN=100)
+        convergence = audit_turn(plan, contracts={})
+        for code in (0x02, 0x03, 0x04):
+            with self.subTest(code=code):
+                proof = proof_for(
+                    convergence, code=code, actor_kind="ship", actor_id=3
+                )
+                self.assertEqual(proof.verdict, "fail")
+                self.assertIn(C_NO_EMPTY_FREIGHTER_SCOUT, proof.violated)
+                self.assertIsNone(proof.meet_node)
 
     def _add_garrison_freighter(self, plan, **overrides):
         fields = dict(

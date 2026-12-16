@@ -580,6 +580,9 @@ class _TaskView:
     fuel_give: object = None
     fuel_target: object = None
     tow: int = 0
+    owner: str = ""
+    pair_id: str = ""
+    pair_role: str = ""
 
     @property
     def has_cargo(self) -> bool:
@@ -606,6 +609,9 @@ def _task_view(task) -> _TaskView:
         fuel_give=_task_get(task, "fuel_give", None),
         fuel_target=_task_get(task, "fuel_target", None),
         tow=_as_int(_task_get(task, "tow", _task_get(task, "tow_id", 0)), 0),
+        owner=_as_text(_task_get(task, "owner", "")).lower(),
+        pair_id=_as_text(_task_get(task, "pair_id", "")),
+        pair_role=_as_text(_task_get(task, "pair_role", "")).lower(),
     )
 
 
@@ -671,6 +677,39 @@ def _cargo_keys(value) -> set[int] | None:
         except (TypeError, ValueError):
             return None
     return keys
+
+
+def _freighter_fuel_op(view: _TaskView) -> bool:
+    """True for a legitimate mission-11 fuel operation of a freighter.
+
+    Receiving or handing over fuel is logistics, not a foreign role: the
+    tanker planner pairs a dry hull with a fuelled one (``pair_role``
+    ``receiver``/``giver``) and a ship at a source loads fuel into the ship
+    tank (0x0B) from the planet stock (0x19).  Only that exact hold use is
+    accepted: mission 11, no tow, no unload, no explore/colonize cycle and no
+    non-fuel cargo slots.  An empty mission-11 hold with a scout label stays
+    a violation (the narrow check is not a general scout pass).
+    """
+    if view.mission != MISSION_GATHER_FUEL:
+        return False
+    if view.tow or view.unload:
+        return False
+    if "explore" in view.reason or "colonize" in view.reason:
+        return False
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    if not load_keys.issubset({SHIP_CARGO_FUEL}):
+        return False
+    if not planet_keys.issubset({PLANET_CARGO_N}):
+        return False
+    return (
+        view.pair_role in ("giver", "receiver")
+        or view.fuel_give is not None
+        or view.fuel_target is not None
+        or bool(load_keys)
+    )
 
 
 def _first_wave_fuel_cycle(view: _TaskView) -> bool:
@@ -843,6 +882,9 @@ def _freighter_allows(contract: ShipContract, view: _TaskView, role: str) -> boo
         return False
     if view.mission in (_MISSION_KILL, _MISSION_INTERCEPT):
         return False
+    if view.tow:
+        # A freighter contract is cargo/logistics, not a tug job.
+        return False
     reason = view.reason
     if "first wave" in reason or "first-wave" in reason:
         return False
@@ -868,6 +910,11 @@ def _freighter_allows(contract: ShipContract, view: _TaskView, role: str) -> boo
         return False
     if view.mission == _MISSION_COLONIZE and not cargo:
         return False
+    # A mission-11 fuel transfer is the freighter's own logistics work, even
+    # when a rotation left a foreign label on the hull: the tanker pair or the
+    # fuel-only cargo slots are the evidence, never the label alone.
+    if _freighter_fuel_op(view):
+        return True
     allowed = set(contract.allowed_task_roles) | {"tanker", "garrison"}
     if role and role not in allowed:
         return False

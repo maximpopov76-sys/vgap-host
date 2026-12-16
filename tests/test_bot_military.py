@@ -1706,6 +1706,29 @@ class FuelWaitTests(unittest.TestCase):
             reason="no fuel: waiting for a tanker",
         )
 
+    def test_escalation_keeps_a_freighter_contract_role(self):
+        """A dry freighter is never relabelled a scout by the rotation."""
+        ship = make_ship(1, hull=16, eleN=0, xShip=100, yShip=100)
+        world = make_world([], [ship])
+        book = FuelWaitBook(
+            waits={1: FUEL_WAIT_LIMIT - 1}, written={1: ("scout", 1)}
+        )
+        contract = ShipContract(
+            ship_id=1,
+            role=ROLE_FREIGHTER,
+            phase="logistics",
+            owner="logistics",
+            created_turn=0,
+            allowed_task_roles=("freighter", "logistics", "transport"),
+        )
+        result = escalate_fuel_waits(
+            world, [self._waiting_task()], book, contracts={1: contract}
+        )[0]
+        self.assertNotEqual(result.role, "scout")
+        self.assertIn(result.role, ("tanker", "garrison"))
+        self.assertTrue(contract_allows_task(contract, result))
+        self.assertEqual(book.written[1][0], result.role)
+
     def test_wait_counter_escalates_after_limit(self):
         planet = make_planet(Id=5, Nmined=0)
         ship = make_ship(1, hull=15, eleN=0, xShip=100, yShip=100)
@@ -2037,6 +2060,47 @@ class FuelTankerTests(unittest.TestCase):
         self.assertIn("tanker #2", receiver.reason)
         self.assertEqual(receiver.mission, MISSION_GATHER_FUEL)
         self.assertEqual(receiver.speed, 0)
+
+    def test_receiver_half_keeps_its_hull_role_not_a_rotation_label(self):
+        """The fuel receiver is not a scout, whatever the rotation wrote.
+
+        ``escalate_fuel_waits`` may rotate a long-dry hull into ``scout`` to
+        escape a dead end.  The tanker half must relabel the receiver by its
+        hull role so a freighter contract keeps the legitimate mission-11
+        fuel operation.
+        """
+        planet = make_planet(Id=5, Nmined=5000)
+        receiver = make_ship(1, hull=16, eleN=0, xShip=110, yShip=100)
+        tanker = make_ship(2, hull=17, eleN=200, xShip=130, yShip=100)
+        world = make_world(
+            [planet],
+            [receiver, tanker],
+            target_positions={5: (140, 100)},
+        )
+        book = FuelWaitBook()
+        # The rotation book already wrote the foreign scout label.
+        book.written[1] = ("scout", 1)
+        waiting = replace(self._waiting(), role="scout")
+        tasks = plan_fuel_tankers(world, [waiting], book, turn=5)
+        receiver_task = next(task for task in tasks if task.ship_id == 1)
+        self.assertEqual(receiver_task.role, "transport")
+        self.assertNotEqual(receiver_task.role, "scout")
+        contract = ShipContract(
+            ship_id=1,
+            role=ROLE_FREIGHTER,
+            phase="logistics",
+            owner="logistics",
+            created_turn=0,
+            allowed_task_roles=("freighter", "logistics", "transport"),
+        )
+        assignments = {
+            1: RoleAssignment(
+                ship_id=1, role="refuel", priority=1, reason="dry in space"
+            )
+        }
+        self.assertTrue(
+            contract_allows_task(contract, receiver_task, assignments)
+        )
 
     def test_tanker_transfers_fuel_with_paired_absolute_values(self):
         world, receiver, tanker = self._world(
@@ -3227,6 +3291,26 @@ class IdleTests(unittest.TestCase):
             ]
         )
         self.assertEqual(idle_tasks(world, economy), [])
+
+    def test_empty_freighter_does_not_scout_unknown_planets(self):
+        """Exploration is a scout job: an empty transport holds instead.
+
+        The idle pass used to send any hull to the nearest unknown planet;
+        for a freighter that is exactly the banned empty-scout cycle
+        (C_NO_EMPTY_FREIGHTER_SCOUT).
+        """
+        home = make_planet(Id=5, owner=1)
+        ship = make_ship(1, hull=16, eleN=260, xShip=100, yShip=100)
+        world = make_world(
+            [home], [ship], target_positions={5: (100, 100)}
+        )
+        world.map.planet_positions = {10: (180, 100)}
+        tasks = idle_tasks(world)
+        self.assertEqual(len(tasks), 1)
+        self.assertIsNone(tasks[0].waypoint)
+        self.assertEqual(tasks[0].speed, 0)
+        self.assertNotIn("scout planet", tasks[0].reason)
+        self.assertNotIn("idle: patrol", tasks[0].reason)
 
     def test_scout_at_home_explores_instead_of_defending_in_place(self):
         # FIX-101: a fueled scout sitting on its own planet must get the

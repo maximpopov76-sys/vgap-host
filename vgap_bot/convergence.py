@@ -863,6 +863,24 @@ def _ship_fuel(entry: Any) -> int:
     return _as_int(_get(_ship_record(entry), "eleN", 0))
 
 
+def _ship_cargo(entry: Any) -> int:
+    """Cargo really aboard an owned ship: hold, colonists and ordnance.
+
+    ``eleN`` is the fuel tank, not cargo: a freighter with a full tank but an
+    empty hold is still empty.  The RST stores the hold as ``eleS/eleT/eleD/
+    eleM`` (supplies, tri, dur, mol), the colonists as ``col`` and the
+    torpedoes as ``fish``; the ``un*``/``trans*`` fields are pending
+    unload/transfer orders, not cargo.
+    """
+    record = _ship_record(entry)
+    if record is None:
+        return 0
+    return sum(
+        max(0, _as_int(_get(record, name, 0)))
+        for name in ("col", "eleS", "eleT", "eleD", "eleM", "fish")
+    )
+
+
 def _collect_tasks(turn_plan: Any) -> list:
     """Mission-bearing tasks: military tasks and expansion missions."""
     military = _get(turn_plan, "military")
@@ -1296,7 +1314,7 @@ def derive_obligations(
         ship_id = _as_int(_get(task, "ship_id", 0))
         if not _contract_allows(contracts, task, assignments, world):
             logistics_problems.append(f"task of ship {ship_id} breaks role")
-        if _empty_freighter_scout(task, _ship_entry(world, ship_id)):
+        if _empty_freighter_scout(task, _ship_entry(world, ship_id), world):
             logistics_problems.append(
                 f"ship {ship_id} explores empty as a freighter"
             )
@@ -1464,7 +1482,7 @@ def _is_idle_station(task: Any) -> bool:
     return any(word in reason for word in ("idle", "garrison", "hold", "park"))
 
 
-def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
+def _empty_freighter_scout(task: Any, entry: Any = None, world: Any = None) -> bool:
     """True for an empty freighter running an explore cycle.
 
     *entry* is the owned ship record (optional).  A task labelled ``scout`` is
@@ -1480,6 +1498,11 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
     An idle/garrison hold is not a scout cycle either, even though the
     fallback orders ``mission=1`` to keep the ship's mission slot valid: with
     warp 0, no waypoint and no target the ship stays at its planet.
+
+    *world* (optional) lets an empty logistics hull flying to one of its own
+    worlds count as a cargo trip, not as exploration: mission 1 is also the
+    travel mission of a route, and the destination ownership is real world
+    data, not a self-reported task field.
     """
     role = _task_role(task)
     mission = _task_mission(task)
@@ -1489,6 +1512,13 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
         return False
     if _task_has_cargo(task):
         return False
+    # "Empty" is a property of the real ship record, not only of the task's
+    # self-reported cargo fields.  A freighter hauling colonists or minerals
+    # (the idle logistics pass moves them with no load/unload field) is not
+    # an empty hull exploring; the RST is the evidence.  Fuel (eleN) does
+    # not count as cargo.
+    if entry is not None and _ship_cargo(entry) > 0:
+        return False
     # A tanker leg is logistics, not an empty explore cycle: the fuel is the
     # cargo and the task itself carries the logistics flag.
     if _get(task, "logistics", False):
@@ -1496,7 +1526,14 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
     if _is_colonise_task(task):
         return False
     if mission == 1 and role in ("freighter", "transport", "logistics"):
-        return not _is_idle_station(task)
+        if _is_idle_station(task):
+            return False
+        if (
+            _as_int(_get(task, "enemy", 0)) == 0
+            and _logistics_move_to_own_world(task, world)
+        ):
+            return False
+        return True
     if "explore" not in reason:
         return False
     if role in FREIGHTER_ROLES:
@@ -1506,6 +1543,58 @@ def _empty_freighter_scout(task: Any, entry: Any = None) -> bool:
             return False
         return _hull_is_logistics(_ship_hull(entry))
     return False
+
+
+_LOGISTICS_WORDS = (
+    "logistics",
+    "cargo",
+    "haul",
+    "supply",
+    "supplies",
+    "coloniz",
+    "colonis",
+    "unload",
+    "pickup",
+    "pick up",
+)
+
+
+def _logistics_move_to_own_world(task: Any, world: Any) -> bool:
+    """An empty hull travelling to its own world on a named logistics run.
+
+    Mission 1 is the travel mission of a route as well as exploration.  The
+    destination is resolved from the task target or the waypoint against the
+    real world (never from the reason alone), and at least one role/owner/
+    reason label must name the cargo errand.  Anything else -- an unknown
+    planet, a foreign or unowned world, a bare explore reason -- is not a
+    logistics trip and stays subject to the empty-freighter ban.
+    """
+    if world is None:
+        return False
+    planet = _planet_by_id(world, _as_int(_get(task, "target_id", 0)))
+    if planet is None:
+        point = _get(task, "waypoint", None)
+        if point is None:
+            return False
+        try:
+            planet_id = world.any_planet_at(tuple(point))
+        except Exception:  # noqa: BLE001 - partial world double
+            planet_id = None
+        planet = _planet_by_id(world, _as_int(planet_id, 0))
+    if planet is None:
+        return False
+    owner = _as_int(_get(planet, "owner", _get(planet, "pNum", 0)))
+    if owner == 0 or owner != _as_int(_get(world, "player", 0)):
+        return False
+    labels = [
+        _lower(_get(task, "assigned_role", "")),
+        _task_owner(task),
+        _task_reason(task),
+    ]
+    role = _task_role(task)
+    if role in ("logistics", "colonizer", "tanker"):
+        labels.append(role)
+    return any(word in label for label in labels for word in _LOGISTICS_WORDS)
 
 
 # ---------------------------------------------------------------------------
@@ -1755,7 +1844,10 @@ def _check_build_constraints(
             "needs 9"
         )
     if _is_terraform_build(build, world):
-        target = _planet_by_id(world, _as_int(_get(build, "planet_id", 0)))
+        target_id = _as_int(_get(build, "target_planet_id", 0)) or _as_int(
+            _get(build, "planet_id", 0)
+        )
+        target = _planet_by_id(world, target_id)
         if target is not None and not _big_need(target):
             violated.append(C_TERRAFORMER_BIG_NEED)
             reasons.append(
@@ -1833,7 +1925,7 @@ def _check_ship_constraints(
             f"{engine}, needs 9"
         )
 
-    if task is not None and _empty_freighter_scout(task, entry):
+    if task is not None and _empty_freighter_scout(task, entry, world):
         violated.append(C_NO_EMPTY_FREIGHTER_SCOUT)
         reasons.append(
             f"ship {ship_id}: empty freighter/transport runs a scout cycle"

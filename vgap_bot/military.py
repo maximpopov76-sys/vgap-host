@@ -3207,6 +3207,9 @@ class HullBuild:
     #: Extra explained facts for the decision inputs (hull properties,
     #: engine/beam specs, price, tech budget and payment).
     inputs: dict = field(default_factory=dict)
+    #: Planet the order is meant for when it differs from the build base
+    #: (e.g. a terraformer built at one base to serve a big-need world).
+    target_planet_id: int = 0
 
 
 def _part_cost(spec: ComponentSpec, count: int) -> BuildCost:
@@ -3668,8 +3671,11 @@ def terraform_target(
 
     Only planets whose temperature differs from :data:`TERRAFORM_TARGET_TEMP`
     and whose direction matches the hull's function (a heater is not sent to
-    an 80-degree world).  A known position is required to route the ship;
-    the nearest planet wins, then the largest deviation.
+    an 80-degree world).  A known position is required to route the ship.
+
+    Big-need planets (rich natives, growth-blocking temperature) are
+    preferred over mild off-optimum planets; within each tier the nearest
+    planet wins, then the largest deviation.
     """
     direction = hull_terraform_direction(hull_id, race, profile)
     if not direction:
@@ -3677,6 +3683,47 @@ def terraform_target(
     best: tuple[tuple, WorldPlanet] | None = None
     for planet in world.owned_planets:
         needed = terraform_direction(planet.temperature)
+        if not needed:
+            continue
+        if direction != "both" and needed != direction:
+            continue
+        known = planet.position or world.map.planet_position(planet.id)
+        if known is None:
+            continue
+        distance = (
+            world.map.distance(position, known) if position is not None else 0.0
+        )
+        big_need = 0 if terraformer_big_need(planet) else 1
+        key = (
+            big_need,
+            distance,
+            -abs(planet.temperature - TERRAFORM_TARGET_TEMP),
+            planet.id,
+        )
+        if best is None or key < best[0]:
+            best = (key, planet)
+    return best[1] if best is not None else None
+
+
+def terraform_big_need_target(
+    world: World,
+    hull_id: int,
+    race: int = 0,
+    position: tuple[int, int] | None = None,
+    profile: hull_roles.HullProfile | None = None,
+) -> WorldPlanet | None:
+    """Nearest owned big-need planet this terraformer can serve.
+
+    Used for the big-need build imperative: the build is justified only by a
+    big-need planet, so the recorded target must also be a big-need planet
+    (mild 15..84 planets never trigger a terraformer).
+    """
+    direction = hull_terraform_direction(hull_id, race, profile)
+    if not direction:
+        return None
+    best: tuple[tuple, WorldPlanet] | None = None
+    for planet in world.owned_planets:
+        needed = terraformer_big_need(planet)
         if not needed:
             continue
         if direction != "both" and needed != direction:
@@ -4905,15 +4952,22 @@ def plan_builds(
                             cheapest=True, techs=techs,
                         )
                         if terra_build is not None:
-                            target = terraform_target(world, terra_hull.id, race,
-                                planet.position or world.map.planet_position(planet.id), profile=profile)
+                            target = terraform_big_need_target(
+                                world,
+                                terra_hull.id,
+                                race,
+                                planet.position or world.map.planet_position(planet.id),
+                                profile=profile,
+                            )
                             where = (
                                 f"planet #{target.id} temp {target.temperature} -> {TERRAFORM_TARGET_TEMP}"
-                                if target is not None else "extreme-temperature planet"
+                                if target is not None
+                                else "extreme-temperature planet"
                             )
                             build = replace(
                                 terra_build,
                                 role="support",
+                                target_planet_id=target.id if target is not None else 0,
                                 reason=(
                                     f"Terraformer imperative/big need: {where}; build "
                                     f"{terra_hull.name} (rich natives, growth 0)"
@@ -7811,8 +7865,15 @@ def idle_tasks(
                         "hostile contact"
                     )
         # 4. Any other ship scouts the nearest unknown map planet it can
-        #    actually reach on the fuel on board.
-        if destination is None and scout is not None:
+        #    actually reach on the fuel on board.  A freighter/transport is
+        #    never sent to scout a sector (strategy constraint
+        #    C_NO_EMPTY_FREIGHTER_SCOUT): exploration is a scout job, and an
+        #    empty freighter moving on mission 1 is exactly the banned cycle.
+        if (
+            destination is None
+            and scout is not None
+            and role.role not in ("transport", "freighter")
+        ):
             candidate_warp = reachable(scout[2])
             if candidate_warp > 0:
                 destination, warp = scout[2], candidate_warp
@@ -7820,7 +7881,9 @@ def idle_tasks(
         # 5. Patrol.  When the patrol point is beyond the fuel range, fly
         #    part-way toward it instead of staying put: the ship still
         #    moves (and scans) this turn and replans from a new position.
-        if destination is None:
+        #    The same freighter ban applies: a patrol is an explore cycle
+        #    with another name.
+        if destination is None and role.role not in ("transport", "freighter"):
             point = _patrol_point(world, ship)
             candidate_warp = reachable(point)
             if candidate_warp > 0:
@@ -9294,6 +9357,7 @@ def escalate_fuel_waits(
     *,
     limit: int = FUEL_WAIT_LIMIT,
     queue: dict[int, int] | None = None,
+    contracts=None,
 ) -> list[ShipTask]:
     """Break a terminal fuel wait after *limit* turns.
 
@@ -9412,14 +9476,30 @@ def escalate_fuel_waits(
                 target = rescue[1].id if rescue is not None else 0
             block = turns // limit
             stored = book.written.get(task.ship_id)
+            contract = (
+                contracts.get(ship.ID) if contracts is not None else None
+            )
             if stored is not None and stored[1] == block:
                 new_role = stored[0]
+                if contract is not None and not _hold_role_allowed(
+                    contract, new_role
+                ):
+                    # A role persisted by an older rotation may predate the
+                    # contract-aware choice: never keep a forbidden label.
+                    new_role = _rotation_hold_role(
+                        new_role,
+                        max(0, block - 1),
+                        at_planet=here is not None,
+                        contract=contract,
+                    )
+                    book.written[task.ship_id] = (new_role, block)
             else:
                 previous = stored[0] if stored is not None else task.role
                 new_role = _rotation_hold_role(
                     previous,
                     max(0, block - 1),
                     at_planet=here is not None,
+                    contract=contract,
                 )
                 book.written[task.ship_id] = (new_role, block)
             if here is not None:
@@ -9668,6 +9748,7 @@ def plan_fuel_tankers(
     max_age: int = TANKER_ASSIGN_TURNS,
     profile: hull_roles.HullProfile | None = None,
     ledger: TaskLedger | None = None,
+    contracts=None,
 ) -> list[ShipTask]:
     """Send a fuelled hull to a dry ship and hand fuel across.
 
@@ -9851,6 +9932,19 @@ def plan_fuel_tankers(
         role.ship_id: role
         for role in classify_fleet(entry.ship for entry in world.owned_ships)
     }
+
+    def receiver_label(ship_id: int, fallback: str) -> str:
+        """Role of the receiving half: the hull's own role, not a rotation.
+
+        ``escalate_fuel_waits`` may rotate a dry hull into a ``scout`` label
+        to escape a dead end.  A ship waiting for (or handing over) fuel is
+        not a scout, and a contract freighter may never be relabelled one:
+        the hull role is honest and, for a freighter contract, one of its
+        allowed task roles.
+        """
+        role = role_by_id.get(ship_id)
+        return role.role if role is not None and role.role else fallback
+
     # Any hull with fuel can ferry fuel: 0x0B moves fuel between fuel tanks,
     # not through the cargo bay.  The old cargo check refused exactly the
     # hulls built for it -- the Neutronic Fuel Carrier has a 900 kt tank and
@@ -10018,8 +10112,23 @@ def plan_fuel_tankers(
                         target = rescue[1].id if rescue is not None else 0
                     stored = book.written.get(receiver_id)
                     block = waits // FUEL_WAIT_LIMIT
+                    contract = (
+                        contracts.get(receiver_id)
+                        if contracts is not None
+                        else None
+                    )
                     if stored is not None and stored[1] == block:
                         new_role = stored[0]
+                        if contract is not None and not _hold_role_allowed(
+                            contract, new_role
+                        ):
+                            new_role = _rotation_hold_role(
+                                new_role,
+                                max(0, block - 1),
+                                at_planet=here is not None,
+                                contract=contract,
+                            )
+                            book.written[receiver_id] = (new_role, block)
                     else:
                         previous = (
                             stored[0] if stored is not None else task.role
@@ -10028,6 +10137,7 @@ def plan_fuel_tankers(
                             previous,
                             max(0, block - 1),
                             at_planet=here is not None,
+                            contract=contract,
                         )
                         book.written[receiver_id] = (new_role, block)
                     if here is not None:
@@ -10144,8 +10254,12 @@ def plan_fuel_tankers(
                 pair_id=pair_id,
                 pair_role="giver",
             )
+            existing = next(
+                task for task in result if task.ship_id == receiver_id
+            )
             receiver_task = replace(
-                next(task for task in result if task.ship_id == receiver_id),
+                existing,
+                role=receiver_label(receiver_id, existing.role),
                 mission=MISSION_GATHER_FUEL,
                 waypoint=None,
                 speed=0,
@@ -10190,8 +10304,12 @@ def plan_fuel_tankers(
                 pair_id=pair_id,
                 pair_role="giver",
             )
+            existing = next(
+                task for task in result if task.ship_id == receiver_id
+            )
             receiver_task = replace(
-                next(task for task in result if task.ship_id == receiver_id),
+                existing,
+                role=receiver_label(receiver_id, existing.role),
                 mission=MISSION_GATHER_FUEL,
                 waypoint=None,
                 speed=0,
@@ -13030,21 +13148,57 @@ def _ledger_reason_check(intent) -> str:
     return ""
 
 
+def _hold_role_allowed(contract, role: str) -> bool:
+    """True when a hold role is compatible with the ship's contract."""
+    if contract is None:
+        return True
+    if contract.role == ship_contracts.ROLE_OTHER:
+        # ``other`` is the unrestricted reserve role.
+        return True
+    allowed = set(contract.allowed_task_roles)
+    if contract.role == ship_contracts.ROLE_FREIGHTER:
+        # The freighter check has always accepted the tanker/garrison hold.
+        allowed |= {"tanker", "garrison"}
+    return role in allowed
+
+
 def _rotation_hold_role(
-    current: str, rotations: int, *, at_planet: bool
+    current: str,
+    rotations: int,
+    *,
+    at_planet: bool,
+    contract=None,
 ) -> str:
     """Useful non-combat role for a ship the rotation cannot move.
 
     A dry hull that keeps the refuel role just re-parks: cycle through
     defender/scout/escort instead.  At an own planet defence comes first;
     in deep space scanning or escorting does.
+
+    *contract* (optional) is the ship's immutable role contract: a planner
+    may never relabel the hull into a role the contract forbids.  For a
+    freighter contract the hold keeps the fuel-logistics family (``tanker``/
+    ``garrison``) instead of becoming a scout.
     """
     order = (
         ("defender", "escort", "scout")
         if at_planet
         else ("scout", "escort", "defender")
     )
-    choices = [role for role in order if role != current]
+    choices = [
+        role
+        for role in order
+        if role != current and _hold_role_allowed(contract, role)
+    ]
+    if not choices and contract is not None:
+        fallback = (
+            ("tanker", "garrison")
+            if contract.role == ship_contracts.ROLE_FREIGHTER
+            else tuple(contract.allowed_task_roles) or (contract.role,)
+        )
+        choices = [role for role in fallback if role != current] or list(
+            fallback
+        )
     return choices[rotations % len(choices)] if choices else "reserve"
 
 
@@ -16704,6 +16858,7 @@ def plan_military(
         fuel_book,
         limit=settings.fuel_wait_limit,
         queue=fuel_queue,
+        contracts=contract_book,
     )
     # Real fuel logistics after the terminal wait was broken: a fuelled
     # freighter is sent to a dry ship, beams fuel across and returns to its
@@ -16716,6 +16871,7 @@ def plan_military(
         turn=world.turn,
         profile=profile,
         ledger=ledger,
+        contracts=contract_book,
     )
     # FIX-04: a live, reachable target keeps its primary enemy across turns.
     tasks = stabilize_primary_enemies(world, tasks, enemy_book)

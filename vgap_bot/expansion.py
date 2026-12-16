@@ -227,6 +227,17 @@ class CargoMission:
     reason: str = ""
 
     @property
+    def role(self) -> str:
+        """Task role of the run: ``expansion_tasks`` flies it as a freighter.
+
+        The mission record and the TRN task it becomes must answer the same
+        contract question; without this the raw mission looked like an
+        unlabelled colonizer task while its own task was a legal freighter
+        leg.
+        """
+        return "freighter"
+
+    @property
     def load(self) -> dict[int, int]:
         """Absolute ship cargo values the TRN orders must set."""
         values: dict[int, int] = {}
@@ -256,6 +267,11 @@ class RecallOrder:
     load: dict[int, int] = field(default_factory=dict)
     #: Absolute planet cargo values after the load.
     planet_load: dict[int, int] = field(default_factory=dict)
+
+    @property
+    def role(self) -> str:
+        """Task role of the recall: ``expansion_tasks`` flies it home as a freighter."""
+        return "freighter"
 
 
 @dataclass(frozen=True)

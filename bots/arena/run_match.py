@@ -84,7 +84,6 @@ from bots.arena.score import (  # noqa: E402
     team_total,
 )
 from vgap_bot.batch import (  # noqa: E402
-    bot_command,
     find_file,
     normalize_client_passwords,
     read_turn_number,
@@ -547,6 +546,10 @@ class MatchConfig:
     resume: bool = False
     force: bool = False
     bot_timeout: float = 300.0
+    #: Workers of the bot seat's ``play-many`` call: 0 = auto
+    #: (min(cpu_count, races)), 1 = sequential.  Not part of ``match_id``:
+    #: the worker count changes speed, never the played result.
+    bot_workers: int = 0
     romulus_timeout: float = 900.0
     #: A fair arena start: one home world with its starbase, no ships.
     planets_per_race: int = 1
@@ -568,6 +571,7 @@ class MatchConfig:
             "out_dir": str(self.out_dir),
             "romulus_cmd": self.romulus_cmd,
             "vpa_replay": self.vpa_replay,
+            "bot_workers": self.bot_workers,
         }
 
 
@@ -585,6 +589,14 @@ def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
         raise MatchError(f"seed must not be negative, got {config.seed}")
     if config.opponent not in ("romulus", "self"):
         raise MatchError(f"opponent must be 'romulus' or 'self', got {config.opponent!r}")
+    if isinstance(config.bot_workers, bool) or not isinstance(
+        config.bot_workers, int
+    ):
+        raise MatchError("bot_workers must be an integer")
+    if config.bot_workers < 0:
+        raise MatchError(
+            f"bot_workers must be >= 0 (0 = auto), got {config.bot_workers}"
+        )
     races = parse_races(config.bot_races)
     split_races(races, config.opponent)
     if config.archive_name is not None:
@@ -1032,31 +1044,53 @@ def play_bot_seat(
     for old in out_dir.glob("player*.trn"):
         old.unlink()
     staged = stage_rst(context.game, in_dir, races)
-    log(f"  {label} seat races {staged}: playing with vgap_bot")
+    workers = context.config.bot_workers
+    log(
+        f"  {label} seat races {staged}: play-many "
+        f"(workers={workers or 'auto'})"
+    )
     started = time.monotonic()
-    for race in staged:
-        rst = in_dir / f"player{race}.rst"
-        trn = out_dir / f"player{race}.trn"
-        command = bot_command(sys.executable, rst, trn, context.fizz)
-        command += ["--decisions-dir", str(decisions)]
-        # FIX-03: tell the bot its team.  Every ship process of the seat
-        # gets the whole team composition; the bot drops its own race.
-        # In all-race self-play every race is its own player ("all against
-        # all"), so there is no team to pass.
-        if len(races) < RACE_COUNT:
-            command += ["--allies", ",".join(str(race) for race in races)]
-        code, output, seconds = run_command_fn(
-            command,
-            cwd=ROOT,
-            env=_bot_env(),
-            timeout=context.config.bot_timeout,
+    # One bot process per seat/turn instead of one per race: it imports the
+    # bot once and runs the races in a forked pool (or sequentially).
+    command = [
+        sys.executable,
+        "-m",
+        "vgap_bot",
+        "play-many",
+        "--in-dir",
+        str(in_dir),
+        "--out-dir",
+        str(out_dir),
+        "--races",
+        ",".join(str(race) for race in staged),
+        "--decisions-dir",
+        str(decisions),
+    ]
+    if context.fizz is not None:
+        command += ["--fizz", str(context.fizz)]
+    if workers:
+        command += ["--workers", str(workers)]
+    # FIX-03: tell the bot its team.  Every race of the seat gets the whole
+    # team composition; the bot drops its own race.  In all-race self-play
+    # every race is its own player ("all against all"), so there is no team
+    # to pass.
+    if len(races) < RACE_COUNT:
+        command += ["--allies", ",".join(str(race) for race in races)]
+    code, output, seconds = run_command_fn(
+        command,
+        cwd=ROOT,
+        env=_bot_env(),
+        timeout=context.config.bot_timeout,
+    )
+    for line in (output or "").splitlines():
+        if line.strip():
+            log(f"    {line.strip()}")
+    if code != 0:
+        raise MatchError(
+            f"vgap_bot play-many failed for races {list(staged)} "
+            f"(rc={code}, {seconds:.1f}s):\n{tail(output, 8)}"
         )
-        if code != 0:
-            raise MatchError(
-                f"vgap_bot failed for race {race} (rc={code}, {seconds:.1f}s):\n"
-                f"{tail(output, 8)}"
-            )
-        log(f"    race {race:2d}: rc=0 ({seconds:.2f}s)")
+    log(f"  {label} seat: rc=0 ({seconds:.2f}s)")
     return time.monotonic() - started
 
 
@@ -2626,6 +2660,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--bot-timeout", type=float, default=300.0, help="seconds per bot call"
     )
     parser.add_argument(
+        "--bot-workers",
+        type=int,
+        default=0,
+        help=(
+            "worker processes of the bot seat (default 0 = auto: "
+            "min(cpu_count, races); 1 = sequential)"
+        ),
+    )
+    parser.add_argument(
         "--romulus-timeout", type=float, default=900.0, help="seconds per Romulus run"
     )
     return parser
@@ -2646,6 +2689,7 @@ def config_from_args(args: argparse.Namespace) -> MatchConfig:
         resume=args.resume,
         force=args.force,
         bot_timeout=args.bot_timeout,
+        bot_workers=args.bot_workers,
         romulus_timeout=args.romulus_timeout,
         require_ram_work=args.work_dir is None,
     )

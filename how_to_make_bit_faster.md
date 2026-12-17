@@ -200,3 +200,32 @@ PYTHONHASHSEED=0 PYTHONPATH=. .venv/bin/python \
   -m bots.tools.decision_bench ladder --seed 123 --turns 20 \
   --out /tmp/opencode/prof-ladder
 ```
+
+## 8. Реализовано и замерено: `play-many` (2026-12-18)
+
+Шаг 2 из §6 сделан: арена больше не запускает по процессу на расу.
+`bots/arena/run_match.py::play_bot_seat` делает **один** вызов
+`python -m vgap_bot play-many --in-dir ... --out-dir ... --races ...
+--decisions-dir ... [--fizz ...] [--allies ...] [--workers N]` на место/ход;
+внутри импорт бота один раз, затем `ProcessPoolExecutor` на fork-контексте
+(`--workers 0` = auto = `min(cpu_count, races)`, `1` = последовательно в
+одном процессе). Новый флаг арены: `--bot-workers` (`MatchConfig.bot_workers`,
+0 = auto), в `match_id` не входит.
+
+Замер: 5 реальных RST (расы 1–5, ход 20 из
+`arena/matches/18_dec_001_50t_postfix_romulus`, RST/DAT скопированы в
+`/tmp/opencode/speed/in`), медиана из 9 прогонов, 4 CPU:
+
+| Вариант | Медиана | Min | Ускорение |
+|---|---:|---:|---:|
+| старый цикл: 5 × `play` subprocess | **1.116 с** | 1.092 с | — |
+| `play-many --workers 1` | **0.481 с** | 0.472 с | **2.32×** |
+| `play-many --workers 0` (auto) | **0.382 с** | 0.330 с | **2.92×** |
+
+TRN всех пяти рас побайтово совпадают со старым циклом (md5 сверены);
+`raceN.jsonl`/`raceN.md` решений идентичны (кроме timestamp), `index.md`
+детерминированно пересобирается из последней расы, как в старом цикле.
+Полный набор тестов: `2608 OK (skipped=14)`; `decision_bench basic` PASS;
+ladder seed 123 / 20 ходов — 20/20 строк по 11/11 рас PASS. Двухходовый
+arena integration (`ARENA_INTEGRATION=1`, 6 рас mp-места, Romulus замокан)
+прошёл: место сыграно одним `play-many` за 0.32 с.

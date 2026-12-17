@@ -589,7 +589,7 @@ class StageRstTests(TempDirTest):
             self._staged_names(target), {"player1.rst", "xyplan.dat"}
         )
 
-    def test_bot_seat_passes_the_team_as_allies(self):
+    def test_bot_seat_plays_all_races_with_one_play_many_call(self):
         context = _context(self.tmp)
         context.config.bot_races = (1, 2)
         context.game = self._game()
@@ -597,7 +597,7 @@ class StageRstTests(TempDirTest):
 
         def fake(command, **kwargs):
             calls.append(command)
-            return 0, "", 0.0
+            return 0, "played player1.rst\nplayed player2.rst", 0.0
 
         arena.play_bot_seat(
             context,
@@ -607,12 +607,63 @@ class StageRstTests(TempDirTest):
             lambda message: None,
             run_command_fn=fake,
         )
-        self.assertEqual(len(calls), 2)
-        for command in calls:
-            self.assertIn("--allies", command)
-            self.assertEqual(
-                command[command.index("--allies") + 1], "1,2"
+        # One process per seat/turn, not one per race.
+        self.assertEqual(len(calls), 1)
+        command = calls[0]
+        self.assertIn("play-many", command)
+        self.assertEqual(command[command.index("--races") + 1], "1,2")
+        self.assertEqual(
+            command[command.index("--in-dir") + 1],
+            str(self.tmp / "mp" / "in"),
+        )
+        self.assertEqual(
+            command[command.index("--out-dir") + 1],
+            str(self.tmp / "mp" / "out"),
+        )
+        self.assertEqual(command[command.index("--fizz") + 1], str(FIZZ))
+        self.assertEqual(
+            command[command.index("--decisions-dir") + 1],
+            str(self.tmp / "mp" / "decisions" / "turn001"),
+        )
+        self.assertEqual(command[command.index("--allies") + 1], "1,2")
+        # 0 is the CLI default (auto): no need to spell it out.
+        self.assertNotIn("--workers", command)
+
+    def test_bot_seat_passes_the_configured_worker_count(self):
+        context = _context(self.tmp)
+        context.config.bot_races = (1, 2)
+        context.config.bot_workers = 3
+        context.game = self._game()
+        calls: list[list[str]] = []
+
+        def fake(command, **kwargs):
+            calls.append(command)
+            return 0, "", 0.0
+
+        arena.play_bot_seat(
+            context, context.mp_races, self.tmp / "mp", 1,
+            lambda message: None, run_command_fn=fake,
+        )
+        self.assertEqual(len(calls), 1)
+        command = calls[0]
+        self.assertEqual(command[command.index("--workers") + 1], "3")
+
+    def test_bot_seat_failure_reports_the_play_many_tail(self):
+        context = _context(self.tmp)
+        context.config.bot_races = (1, 2)
+        context.game = self._game()
+
+        def fake(command, **kwargs):
+            return 1, "first race ok\nrace 2: boom", 0.5
+
+        with self.assertRaises(arena.MatchError) as caught:
+            arena.play_bot_seat(
+                context, context.mp_races, self.tmp / "mp", 1,
+                lambda message: None, run_command_fn=fake,
             )
+        message = str(caught.exception)
+        self.assertIn("play-many", message)
+        self.assertIn("boom", message)
 
     def test_restaging_updates_copies_and_keeps_bot_state(self):
         game = self._game()

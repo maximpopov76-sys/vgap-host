@@ -772,7 +772,11 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(intercept.waypoint, (120, 100))
 
     def test_minelayer_lays_mines(self):
-        ship = make_ship(1, hull=11, tube=8, wbanks=1, fish=10, eleN=160)
+        # Fast engine: the 70 ly leg must be payable at the turn-minimal
+        # warp (fuel policy: no slowdown to save fuel).
+        ship = make_ship(
+            1, hull=11, tube=8, wbanks=1, fish=10, eng=9, eleN=160
+        )
         role = classify_ship(ship)
         world = make_world(ships=[ship])
         campaign = Campaign(
@@ -891,13 +895,16 @@ class FuelTests(unittest.TestCase):
         dry = make_ship(1, hull=17, eleN=50, xShip=100, yShip=100)
         world = make_world([planet], [dry], target_positions={5: (100, 100)})
         campaign = Campaign(
-            kind="explore", priority=20, position=(300, 100), role="scout"
+            kind="explore", priority=20, position=(200, 100), role="scout"
         )
         low = assign_tasks(world, [campaign], [classify_ship(dry)])[0]
-        # 50 kt cannot pay for a warp-2 hop of 200 ly; warp 1 is forbidden.
+        # 50 kt cannot pay for any warp that covers 100 ly in the minimum
+        # two turns; warp 1 is forbidden and slowing down is not allowed.
         self.assertEqual(low.speed, 0)
         dry.eleN = 600
         high = assign_tasks(world, [campaign], [classify_ship(dry)])[0]
+        # Warps 8 and 9 both need two turns; warp 8 is the cheaper one.
+        self.assertEqual(high.speed, 8)
         self.assertGreater(high.speed, low.speed)
 
     def test_warp_one_is_never_used_for_movement(self):
@@ -1217,13 +1224,15 @@ class TravelWarpTests(unittest.TestCase):
         # 10 ly: warp 4 covers 16 ly in one turn; warp 3 needs two.
         self.assertEqual(_travel_warp(ship, 10, urgent=False), 4)
 
-    def test_unpayable_warp_is_lowered(self):
-        # Warp 8 (two turns for 100 ly) needs 104 kt with this hull; 100 kt
-        # still pays warp 7 (91 kt), so the ship slows down instead of not
-        # moving.
+    def test_unpayable_min_turn_warp_is_not_lowered(self):
+        # User rule: never lower the warp to save fuel when that adds turns.
+        # 100 ly needs 2 turns (warp 8 or 9); 100 kt pays neither (104/117),
+        # so the ship holds instead of falling back to warp 7 (3 turns).
         ship = make_ship(1, hull=15, eleN=100)
-        warp = _travel_warp(ship, 100, urgent=True)
-        self.assertEqual(warp, 7)
+        self.assertEqual(_travel_warp(ship, 100, urgent=True), 0)
+        # With enough fuel for the cheaper equal-turn warp, warp 8 wins.
+        ship.eleN = 120
+        self.assertEqual(_travel_warp(ship, 100, urgent=True), 8)
 
     def test_empty_tank_never_moves(self):
         ship = make_ship(1, hull=15, eleN=0)
@@ -1810,7 +1819,9 @@ class FuelWaitTests(unittest.TestCase):
     def test_wait_escalation_tries_another_source(self):
         dry = make_planet(Id=5, Nmined=0)
         fuel = make_planet(Id=6, Nmined=5000)
-        ship = make_ship(1, hull=15, eleN=200, xShip=100, yShip=100)
+        # A fast engine keeps the 200 ly leg payable at the turn-minimal
+        # warp (fuel policy: no turn-increasing slowdown).
+        ship = make_ship(1, hull=15, eng=9, eleN=200, xShip=100, yShip=100)
         world = make_world(
             [dry, fuel],
             [ship],
@@ -2986,8 +2997,10 @@ class FuelDeadEndTests(unittest.TestCase):
         dry = make_ship(1, hull=15, eleN=0, xShip=100, yShip=100)
         tug = make_ship(2, hull=17, eng=7, eleN=600, xShip=100, yShip=100)
         source = make_planet(Id=6, Nmined=5000)
+        # 100 ly: the tow leg must be payable at the turn-minimal warp
+        # (fuel policy: no turn-increasing slowdown).
         world = make_world(
-            [source], [dry, tug], target_positions={6: (400, 100)}
+            [source], [dry, tug], target_positions={6: (200, 100)}
         )
         book = FuelWaitBook(waits={1: FUEL_WAIT_LIMIT})
         written = escalate_fuel_waits(world, [self._waiting()], book)[0]
@@ -2995,7 +3008,7 @@ class FuelDeadEndTests(unittest.TestCase):
         result = plan_tanker_tows(world, [written], book, turn=6)
         tug_task = next(task for task in result if task.ship_id == 2)
         self.assertEqual(tug_task.tow, 1)
-        self.assertEqual(tug_task.waypoint, (400, 100))
+        self.assertEqual(tug_task.waypoint, (200, 100))
         self.assertEqual(tug_task.mission, MISSION_TOW)
 
     def test_dedicated_fuel_carrier_can_tank(self):
@@ -3130,6 +3143,9 @@ class HisserRedistributionTests(unittest.TestCase):
                 owner=2,
                 hull=21,
                 wbanks=4,
+                # Fast engine: the 200 ly relocation must be payable at the
+                # turn-minimal warp (fuel policy: no slowdown to save fuel).
+                eng=9,
                 xShip=100,
                 yShip=100,
                 eleN=400,
@@ -3190,11 +3206,11 @@ class HisserRedistributionTests(unittest.TestCase):
         )
         ships = [
             make_ship(
-                1, owner=2, hull=21, wbanks=4,
+                1, owner=2, hull=21, wbanks=4, eng=9,
                 xShip=100, yShip=100, eleN=400, mission=MISSION_SPECIAL,
             ),
             make_ship(
-                2, owner=2, hull=21, wbanks=4,
+                2, owner=2, hull=21, wbanks=4, eng=9,
                 xShip=100, yShip=100, eleN=400, mission=MISSION_SPECIAL,
             ),
         ]
@@ -3279,6 +3295,7 @@ class HisserSaturationTests(unittest.TestCase):
                 owner=2,
                 hull=21,
                 wbanks=4,
+                eng=9,
                 xShip=100,
                 yShip=100,
                 eleN=400,
@@ -3305,7 +3322,11 @@ class HisserSaturationTests(unittest.TestCase):
 class IdleTests(unittest.TestCase):
     def test_ship_in_space_with_fuel_gets_a_moving_task(self):
         home = make_planet(Id=5, owner=1)
-        ship = make_ship(1, hull=13, wbanks=8, eleN=300, xShip=100, yShip=100)
+        # Fast engine: the 100 ly leg must be payable at the turn-minimal
+        # warp (fuel policy: no slowdown to save fuel).
+        ship = make_ship(
+            1, hull=13, wbanks=8, eng=9, eleN=300, xShip=100, yShip=100
+        )
         world = make_world(
             [home], [ship], target_positions={5: (200, 100)}
         )
@@ -3388,7 +3409,9 @@ class IdleTests(unittest.TestCase):
         # FIX-101: an unreachable patrol point must become a reachable
         # step toward it, not a stationary hold with fuel in the tank.
         # With no own world known there is no return reserve to keep.
-        ship = make_ship(1, hull=1, wbanks=1, eleN=300, xShip=100, yShip=100)
+        ship = make_ship(
+            1, hull=1, wbanks=1, eng=9, eleN=300, xShip=100, yShip=100
+        )
         world = make_world([], [ship])
         tasks = idle_tasks(world)
         self.assertEqual(len(tasks), 1)
@@ -3480,8 +3503,10 @@ class ParkingRotationTests(unittest.TestCase):
 
     def test_parked_garrison_rotates_to_a_scout_target(self):
         home = make_planet(Id=5, owner=1)
+        # Fast engine: the 200 ly rotation must be payable at the
+        # turn-minimal warp (fuel policy: no slowdown to save fuel).
         ship = make_ship(
-            1, hull=1, wbanks=1, eleN=300, xShip=100, yShip=100
+            1, hull=1, wbanks=1, eng=9, eleN=300, xShip=100, yShip=100
         )
         world = make_world(
             [home], [ship], target_positions={5: (100, 100)}
@@ -4073,6 +4098,9 @@ class ScoutMemoryTests(unittest.TestCase):
     def _scout(**kwargs):
         kwargs.setdefault("hull", 1)
         kwargs.setdefault("wbanks", 1)
+        # Fast engine: the 190-200 ly scout legs must be payable at the
+        # turn-minimal warp (fuel policy: no slowdown to save fuel).
+        kwargs.setdefault("eng", 9)
         kwargs.setdefault("eleN", 300)
         return make_ship(1, xShip=100, yShip=100, **kwargs)
 
@@ -4196,6 +4224,9 @@ class FirstWaveTests(unittest.TestCase):
         ship = make_ship(
             1,
             hull=1,
+            # Fast engine: the 200-400 ly wave legs must be payable at the
+            # turn-minimal warp (fuel policy: no slowdown to save fuel).
+            eng=9,
             xShip=ship_position[0],
             yShip=ship_position[1],
             eleN=300,
@@ -4246,7 +4277,9 @@ class FirstWaveTests(unittest.TestCase):
     def test_two_ships_loading_from_home_share_the_planet_stock(self):
         world = self._world()
         world.ships[2] = WorldShip(
-            make_ship(2, hull=1, xShip=1000, yShip=1000, eleN=300, col=0)
+            make_ship(
+                2, hull=1, eng=9, xShip=1000, yShip=1000, eleN=300, col=0
+            )
         )
         book = ScoutBook()
         tasks = first_wave_tasks(
@@ -4369,6 +4402,9 @@ class ShipContractIntegrationTests(unittest.TestCase):
         ship = make_ship(
             1,
             hull=1,
+            # Fast engine: the 200-300 ly wave legs must be payable at the
+            # turn-minimal warp (fuel policy: no slowdown to save fuel).
+            eng=9,
             xShip=self.HOME[0],
             yShip=self.HOME[1],
             eleN=300,
@@ -5312,8 +5348,10 @@ class WaypointHistoryTests(unittest.TestCase):
 
     @staticmethod
     def _world(turn: int = 1) -> World:
+        # A fast engine keeps the long handoff legs payable at the
+        # turn-minimal warp (fuel policy: no turn-increasing slowdown).
         return make_world(
-            [], [make_ship(1, hull=1, wbanks=1, eleN=300)], turn=turn
+            [], [make_ship(1, hull=1, wbanks=1, eng=9, eleN=300)], turn=turn
         )
 
     @staticmethod
@@ -5698,7 +5736,7 @@ class WaypointHistoryTests(unittest.TestCase):
         near = make_planet(Id=5, owner=1)
         far = make_planet(Id=6, owner=1)
         ship = make_ship(
-            1, hull=1, wbanks=1, eleN=300, xShip=100, yShip=100
+            1, hull=1, wbanks=1, eng=9, eleN=300, xShip=100, yShip=100
         )
         world = make_world(
             [near, far],
@@ -6796,6 +6834,10 @@ class FleetBalanceTests(unittest.TestCase):
                 hull=2,
                 wbanks=4,
                 tube=2,
+                # A fast engine keeps the spread legs payable at the
+                # turn-minimal warp (fuel policy: no turn-increasing
+                # slowdown).
+                eng=9,
                 eleN=300,
                 xShip=100,
                 yShip=100,
@@ -7026,7 +7068,10 @@ class FleetBalanceTests(unittest.TestCase):
         home = make_planet(Id=5, owner=1, Nmined=5000)
         ships = [
             make_ship(
-                i, hull=1, wbanks=1, eleN=300,
+                i, hull=1, wbanks=1,
+                # A fast engine keeps the 200 ly leg payable at the
+                # turn-minimal warp (fuel policy: no slowdown to save fuel).
+                eng=9, eleN=300,
                 xShip=100, yShip=100,
             )
             for i in range(1, 7)
@@ -7196,7 +7241,13 @@ class BuildTests(unittest.TestCase):
         )
         return make_world(
             [planet],
-            ships=[make_ship(1, hull=2, wbanks=4, tube=2)],
+            ships=[
+                make_ship(1, hull=2, wbanks=4, tube=2),
+                # An owned alchemy hull lifts the early-phase build gate:
+                # these tests exercise the normal (post-Merlin) warship
+                # ordering, not the early phase.
+                make_ship(2, hull=105, eleN=100),
+            ],
         )
 
     def test_warship_is_ordered_at_a_base(self):
@@ -7351,7 +7402,12 @@ class BuildTests(unittest.TestCase):
             82, owner=2, Htech=1, Wtech=1, Ttech=1, Etech=1
         )
         world = make_world(
-            [planet], ships=[make_ship(1, owner=2, hull=15)], player=2
+            [planet],
+            ships=[
+                make_ship(1, owner=2, hull=15),
+                make_ship(2, owner=2, hull=105),
+            ],
+            player=2,
         )
         builds = plan_military(world).builds
         self.assertEqual(len(builds), 1)
@@ -7384,7 +7440,12 @@ class BuildTests(unittest.TestCase):
             415, owner=10, Htech=1, Wtech=1, Ttech=1, Etech=1
         )
         world = make_world(
-            [planet], ships=[make_ship(1, owner=10, hull=15)], player=10
+            [planet],
+            ships=[
+                make_ship(1, owner=10, hull=15),
+                make_ship(2, owner=10, hull=105),
+            ],
+            player=10,
         )
         build = plan_military(world).builds[0]
         self.assertEqual(build.hull, 103)
@@ -7419,7 +7480,12 @@ class BuildTests(unittest.TestCase):
             Bstore=[2] + [0] * 9,
         )
         world = make_world(
-            [planet], ships=[make_ship(1, owner=2, hull=15)], player=2
+            [planet],
+            ships=[
+                make_ship(1, owner=2, hull=15),
+                make_ship(2, owner=2, hull=105),
+            ],
+            player=2,
         )
         build = plan_military(world).builds[0]
         self.assertEqual(build.hull, 24)
@@ -7664,7 +7730,9 @@ class BaseMissionTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 class ExpansionTests(unittest.TestCase):
     def test_scout_flies_to_an_unknown_map_planet(self):
-        ship = make_ship(1, hull=1, wbanks=1, eleN=260)
+        # A fast engine keeps the 283 ly leg payable at the turn-minimal
+        # warp (fuel policy: no turn-increasing slowdown).
+        ship = make_ship(1, hull=1, wbanks=1, eng=9, eleN=260)
         world = make_world([], [ship])
         world.map.planet_positions = {10: (300, 300)}
         plan = plan_military(world)
@@ -7674,7 +7742,9 @@ class ExpansionTests(unittest.TestCase):
 
     def test_loaded_colony_ship_gets_a_colony_mission(self):
         target = make_planet(Id=17, pNum=0, temp=50)
-        ship = make_ship(1, hull=17, xShip=100, yShip=100, eleN=600, col=100)
+        ship = make_ship(
+            1, hull=17, eng=9, xShip=100, yShip=100, eleN=600, col=100
+        )
         world = make_world(
             [target], [ship], target_positions={17: (300, 300)}
         )
@@ -7737,7 +7807,7 @@ class ExpansionTests(unittest.TestCase):
         self.assertGreater(task.load.get(0x10, 0), 0)
         self.assertEqual(plan.assignments[1].role, "colonizer")
 
-    def test_wave2_freighter_at_home_loads_the_bootstrap_package(self):
+    def test_wave2_freighter_at_home_loads_the_phase2_package(self):
         home = make_planet(
             Id=5, owner=1, colonists=5000, supplies=2000, credits=3000,
             Nmined=500, temp=50,
@@ -7762,7 +7832,8 @@ class ExpansionTests(unittest.TestCase):
         self.assertEqual(task.waypoint, (130, 100))
         self.assertGreaterEqual(task.load.get(0x0F, 0), 100)  # supplies
         self.assertGreater(task.load.get(0x10, 0), 0)  # colonists
-        self.assertGreater(task.load.get(0x12, 0), 0)  # credits
+        # Phase 2 (pre-Merlin) never loads credits.
+        self.assertEqual(task.load.get(0x12, 0), 0)
 
     def test_wave2_route_unloads_at_its_owned_colony(self):
         home = make_planet(
@@ -7842,8 +7913,10 @@ class ExpansionTests(unittest.TestCase):
             f"{[b.hull for b in plan.builds]}",
         )
 
-        # Short of duranium at turn 41 the hub keeps saving instead of
-        # spending the stockpile on a warship it does not need yet.
+        # Short of duranium at turn 41 the hub does not build Merlin, but it
+        # also does not idle: the allowed early freighter keeps the slot.
+        from vgap_bot.military import is_early_freighter
+
         poor = make_planet(Id=5, owner=1, colonists=20000, supplies=5000,
                            credits=50000, Nmined=5000, Tmined=5000,
                            Dmined=100, Mmined=5000, temp=50)
@@ -7855,7 +7928,12 @@ class ExpansionTests(unittest.TestCase):
         world.map.planet_positions = {5: (100, 100)}
         economy = plan_economy(world)
         plan = plan_military(world, economy)
-        self.assertEqual(plan.builds, [])
+        self.assertFalse(any(b.hull == 105 for b in plan.builds))
+        self.assertTrue(plan.builds, "the hub must not idle waiting for Merlin")
+        self.assertTrue(
+            all(is_early_freighter(b.hull, 1) for b in plan.builds),
+            [b.hull for b in plan.builds],
+        )
 
     def test_large_freighter_never_gets_the_scout_drive(self):
         # A 1200 kt hold is the logistics loop: the drive comes from the
@@ -7879,9 +7957,12 @@ class ExpansionTests(unittest.TestCase):
         self.assertEqual(engine, 9)
         self.assertIn("transport", note)
 
-    def test_alchemy_hub_does_not_stamp_a_hull_when_merlin_is_unaffordable(self):
-        # P4: Merlin is short on duranium and no phase need exists: the hub
-        # saves its parts/credits instead of building an unrelated hull.
+    def test_alchemy_hub_builds_allowed_freighter_when_merlin_is_unaffordable(self):
+        # Early phase: Merlin is short on duranium, but the hub must not
+        # freeze -- it builds the allowed colonisation freighter instead of
+        # saving forever.
+        from vgap_bot.military import is_early_freighter
+
         home = make_planet(Id=5, owner=1, colonists=20000, supplies=5000,
                            credits=50000, Nmined=5000, Tmined=5000,
                            Dmined=100, Mmined=5000, temp=50)
@@ -7897,12 +7978,18 @@ class ExpansionTests(unittest.TestCase):
         self.assertIsNotNone(goal)
         economy = plan_economy(world, alchemy=goal)
         plan = plan_military(world, economy, alchemy=goal)
-        self.assertEqual(plan.builds, [])
+        self.assertTrue(plan.builds, "the hub must not idle waiting for Merlin")
+        build = plan.builds[0]
+        self.assertNotEqual(build.hull, 105)
+        self.assertTrue(is_early_freighter(build.hull, 1), build.hull)
+        self.assertTrue(build.order_hull)
 
-    def test_hub_does_not_buy_merlin_parts_speculatively(self):
-        # P4: with no phase obligation and Merlin unpayable, the hub buys
-        # neither Merlin parts nor an unrelated cheap hull (no "keep the
-        # base busy" spending), so its stock stays untouched.
+    def test_hub_builds_allowed_freighter_instead_of_merlin_parts(self):
+        # Early phase: with no phase obligation and Merlin unpayable the hub
+        # does not buy Merlin parts, but it also does not idle: the allowed
+        # early freighter keeps the base slot.
+        from vgap_bot.military import is_early_freighter
+
         home = make_planet(Id=5, owner=1, colonists=20000, supplies=5000,
                            credits=50000, Nmined=5000, Tmined=5000,
                            Dmined=100, Mmined=5000, temp=50)
@@ -7915,8 +8002,15 @@ class ExpansionTests(unittest.TestCase):
         self.assertIsNotNone(goal)
         economy = plan_economy(world, alchemy=goal)
         plan = plan_military(world, economy, alchemy=goal)
-        self.assertEqual(plan.builds, [])
-        self.assertFalse(economy.bases[0].tech)
+        self.assertTrue(plan.builds, "the hub must not idle waiting for Merlin")
+        self.assertFalse(any(build.hull == 105 for build in plan.builds))
+        self.assertTrue(
+            all(is_early_freighter(build.hull, 1) for build in plan.builds),
+            [build.hull for build in plan.builds],
+        )
+        # No speculative Merlin engine/beam is bought or stored.
+        self.assertFalse(any(build.engine >= 7 for build in plan.builds))
+        self.assertFalse(any(build.beam >= 3 for build in plan.builds))
 
     def test_only_the_hub_orders_the_alchemy_hull(self):
         # Two bases at Htech 10 and no alchemy ship: without the hub limit
@@ -8118,25 +8212,30 @@ class AtomicTechP4Tests(unittest.TestCase):
             charged, _tech_cost(1, 7) + _tech_cost(1, 10)
         )
 
-    def test_freighter_without_enough_credits_buys_no_tech(self):
-        # Tech + hull + engine together must fit.  With only 5000 mc the
-        # 4800 mc of tech plus the 365 mc hull do not, so no tech order is
-        # emitted (a cheaper payable hull may still be built).
+    def test_freighter_without_enough_credits_buys_no_transwarp_tech(self):
+        # Tech + Transwarp engine + hull together must fit.  With only 5000 mc
+        # the 4800 mc of Etech 10 plus the hull do not, so the E10 drive is
+        # never bought for the requested freighter.  The early-phase rule says
+        # the base must not idle: it builds the payable Medium Freighter on a
+        # cheap drive instead.
         world = self._world()
         need = FreighterNeed(
             cargo=200, base_planet_id=5, target_planet_id=17,
             reason="no freighter", role="transport",
         )
         economy, plan = self._plan(world, 5000, freighter=need)
-        self.assertEqual(economy.bases[0].tech, {})
-        # A deferred HullBuild is a record, not an order: no hull16 command.
+        self.assertNotIn(0x29, economy.bases[0].tech)
+        # A deferred HullBuild is a record, not an order: no Transwarp
+        # freighter command.
         self.assertFalse(
-            any(b.hull == 16 and b.order_hull for b in plan.builds)
+            any(
+                b.hull == 16 and b.order_hull and b.engine == 9
+                for b in plan.builds
+            )
         )
-        self.assertTrue(
-            all(not b.order_hull for b in plan.builds if b.hull == 16)
-        )
-        self.assertEqual(economy.planet(5).cargo[CARGO_CREDITS], 5000)
+        self.assertTrue(plan.builds, "the base must not idle")
+        self.assertTrue(all(b.engine < 9 for b in plan.builds))
+        self.assertLess(economy.planet(5).cargo[CARGO_CREDITS], 5000)
 
     def test_first_wave_and_freighter_do_not_double_charge_etech(self):
         # Both phases are pending; the first wave wins the slot and pays
@@ -8500,7 +8599,9 @@ class CreditHaulTests(unittest.TestCase):
         base = make_planet(Id=1, owner=1, credits=100)
         base.base = make_base(1)
         rich = make_planet(Id=2, owner=1, credits=10_000)
-        ship = make_ship(7, hull=17, eleN=200, xShip=200, yShip=100)
+        # Full tank: the 100 ly leg must be payable at the turn-minimal
+        # warp (fuel policy: no turn-increasing slowdown).
+        ship = make_ship(7, hull=17, eleN=600, xShip=200, yShip=100)
         world = make_world(
             [base, rich],
             [ship],

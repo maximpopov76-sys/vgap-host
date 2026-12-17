@@ -1521,9 +1521,12 @@ class AlchemyHubBuildOrderTests(unittest.TestCase):
             turn=1,
         )
 
-    def test_idle_hub_does_not_stamp_a_cheap_hull(self):
-        # P4: with no first wave, freighter mission or terraformer need the
-        # idle hub keeps its credits instead of building a random hull.
+    def test_hub_builds_an_allowed_freighter_instead_of_idling(self):
+        # Early phase: with no first wave, freighter mission or terraformer
+        # need the hub does not freeze -- it builds an allowed colonisation
+        # freighter (never a random warship) while Merlin is unaffordable.
+        from vgap_bot.military import is_early_freighter
+
         world = self._world()
         goal = self._goal()
         settings = MilitarySettings()
@@ -1532,7 +1535,11 @@ class AlchemyHubBuildOrderTests(unittest.TestCase):
 
         _fill_alchemy_hub(world, economy, military, goal, settings)
 
-        self.assertEqual(military.builds, [])
+        self.assertTrue(military.builds, "the hub must not idle")
+        self.assertTrue(
+            all(is_early_freighter(b.hull, 3) for b in military.builds),
+            [b.hull for b in military.builds],
+        )
 
     def test_no_build_when_builds_are_disabled(self):
         world = self._world()

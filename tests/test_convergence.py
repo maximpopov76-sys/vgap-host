@@ -1472,8 +1472,10 @@ class G1ConvergenceIntegrationTests(unittest.TestCase):
 
     G1 is a live game directory, so the source is only read: every gate mode
     plans in its own temporary copy and the state books the planner writes
-    stay there.  One plan takes about a second, so the three plans are cached
-    on the class instead of being rebuilt by every test.
+    stay there.  One plan takes about a second, so the plans are cached on
+    the class instead of being rebuilt by every test.  The strict filtering
+    itself is checked on the warn plan with one injected violation (the
+    audit/gate pair is exercised directly).
     """
 
     plans: dict = {}
@@ -1483,7 +1485,7 @@ class G1ConvergenceIntegrationTests(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls._tmp.cleanup)
         root = Path(cls._tmp.name)
-        for mode in ("warn", "strict", "off"):
+        for mode in ("warn", "off"):
             game = root / mode
             shutil.copytree(G1, game)
             rst = parse_rst(game / "player1.rst")
@@ -1525,25 +1527,66 @@ class G1ConvergenceIntegrationTests(unittest.TestCase):
 
     def test_strict_drops_commands_and_marks_only_failed_proofs(self):
         warn = self.plan("warn")
-        strict = self.plan("strict")
-        self.assertLess(len(strict.commands), len(warn.commands))
+        # The real G1 plan no longer carries a violated command: the turn-65
+        # first-wave replacement that strict used to drop is gone by design.
+        # Inject one genuine violation instead -- a speed order for a ship
+        # with no planned task -- and run the real audit/gate on the G1 plan.
+        world = replace(
+            warn.world,
+            ships={
+                **warn.world.ships,
+                999: WorldShip(make_ship(999, hull=2, eng=7, eleN=100)),
+            },
+        )
+        plan = SimpleNamespace(
+            world=world,
+            economy=warn.economy,
+            military=warn.military,
+            expansion=warn.expansion,
+            commands=list(warn.commands),
+            decisions=list(warn.decisions),
+        )
+        bad = TrnCommand.words(0x02, 999, 5)
+        bad_decision = decision("ship", 999, 0x02, 5, reason="stray speed")
+        plan.commands.append(bad)
+        plan.decisions.append(bad_decision)
+        before = list(plan.commands)
+        convergence = audit_turn(plan, contracts={})
+        bad_proof = proof_for(
+            convergence, code=0x02, actor_kind="ship", actor_id=999
+        )
+        self.assertEqual(bad_proof.verdict, "fail")
+        bad_decision.inputs = {
+            "convergence": {
+                "verdict": bad_proof.verdict,
+                "meet_node": bad_proof.meet_node,
+                "top_path": list(bad_proof.top_path),
+                "bottom_path": list(bad_proof.bottom_path),
+                "violated": list(bad_proof.violated),
+                "reason": bad_proof.reason,
+            }
+        }
+        apply_gate(plan, convergence, mode="strict")
+        self.assertNotIn(bad, plan.commands)
+        self.assertEqual(plan.commands, before[:-1])
         rejected = [
-            decision
-            for decision in strict.decisions
-            if isinstance(decision.inputs, dict)
-            and decision.inputs.get("convergence_gate") == "rejected"
+            item
+            for item in plan.decisions
+            if isinstance(item.inputs, dict)
+            and item.inputs.get("convergence_gate") == "rejected"
         ]
-        self.assertTrue(rejected)
-        for decision in rejected:
-            self.assertTrue(decision.inputs.get("gate_reason"))
+        self.assertEqual(rejected, [bad_decision])
+        for item in rejected:
+            self.assertTrue(item.inputs.get("gate_reason"))
         failed = [
             proof
-            for proof in strict.convergence.proofs
+            for proof in convergence.proofs
             if proof.verdict == "fail"
         ]
+        self.assertTrue(failed)
         self.assertLessEqual(len(rejected), len(failed))
-        for decision in rejected:
-            proof = decision.inputs.get("convergence") or {}
+        for item in rejected:
+            proof = item.inputs.get("convergence") or {}
             self.assertEqual(proof.get("verdict"), "fail")
 
 

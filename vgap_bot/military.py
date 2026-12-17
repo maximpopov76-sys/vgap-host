@@ -1855,6 +1855,447 @@ def fuel_tank(ship: Ship) -> int:
     return spec.fuel if spec else 100
 
 
+def optimal_warp(distance) -> int:
+    """BIOS/E5 turn-minimal warp for *distance*.
+
+    ``argmin`` over ``W = 2..9`` of ``(ceil(D / W^2), W)``: the fewest
+    travel turns first, then the smallest warp.  Warp 1 is never chosen.
+    ``None`` or ``distance <= 1`` yield 0 (no move).
+    """
+    if distance is None:
+        return 0
+    try:
+        d = float(distance)
+    except (TypeError, ValueError):
+        return 0
+    if d <= 1:
+        return 0
+    best_turns: int | None = None
+    best_warp = 0
+    for warp in range(MIN_MOVING_WARP, 10):
+        turns = int(math.ceil(d / float(warp * warp)))
+        if best_turns is None or turns < best_turns:
+            best_turns = turns
+            best_warp = warp
+    return best_warp
+
+
+class RouteFuel(int):
+    """Required fuel load for one route, as an ``int`` total fuel level.
+
+    Subclasses ``int`` so legacy callers comparing the load with ``==`` keep
+    working, while the burn breakdown stays available as attributes.
+    """
+
+    def __new__(
+        cls,
+        load,
+        *,
+        burn_out: int = 0,
+        burn_back: int = 0,
+        round_trip: int | None = None,
+        forecast: int = 0,
+        turns: int = 0,
+        warp: int = 0,
+    ):
+        obj = super().__new__(cls, int(load))
+        obj.load = int(load)
+        obj.burn_out = int(burn_out)
+        obj.burn_back = int(burn_back)
+        obj.round_trip = (
+            int(round_trip) if round_trip is not None else int(burn_out) + int(burn_back)
+        )
+        obj.forecast = int(forecast)
+        obj.turns = int(turns)
+        obj.warp = int(warp)
+        return obj
+
+    @property
+    def required(self) -> int:
+        return int(self)
+
+    @property
+    def required_load(self) -> int:
+        return int(self)
+
+    @property
+    def target(self) -> int:
+        return int(self)
+
+    @property
+    def one_way(self) -> int:
+        return self.burn_out
+
+    def __iter__(self):
+        yield int(self)
+        yield self.burn_out
+        yield self.burn_back
+        yield self.round_trip
+        yield self.forecast
+        yield self.turns
+
+    def __len__(self) -> int:
+        return 6
+
+    def __getitem__(self, index):
+        return tuple(self)[index]
+
+    def __eq__(self, other):
+        if isinstance(other, RouteFuel):
+            return int(self) == int(other)
+        if isinstance(other, int) and not isinstance(other, bool):
+            return int(self) == other
+        if isinstance(other, (tuple, list)):
+            return tuple(self) == tuple(other)
+        return NotImplemented
+
+    def __hash__(self):
+        return int.__hash__(int(self))
+
+    def __repr__(self) -> str:
+        return (
+            f"RouteFuel(load={int(self)}, burn_out={self.burn_out}, "
+            f"burn_back={self.burn_back}, round_trip={self.round_trip}, "
+            f"forecast={self.forecast}, turns={self.turns}, warp={self.warp})"
+        )
+
+
+def route_fuel(ship, distance=None, warp=None, *args, **kwargs):
+    """Required fuel load for one route (PHost fuel formula, fixed point).
+
+    Returns a :class:`RouteFuel` (an ``int`` total fuel level to have on
+    board) carrying the burn breakdown.
+
+    Unknown/neutral target (the default when no target fuel data is given):
+    ``load = ceil(one_way_burn * 1.2)`` (at least the one-way burn).
+
+    Known planet target: ``round_trip = burn_out + burn_back`` (same
+    distance/warp unless return params are supplied); the fuel forecast at
+    arrival turn ``N`` is ``surface_fuel + mining_rate * turns``, capped by
+    ``core_reserve`` when provided; ``load = (round_trip - forecast) +
+    ceil(10 % of the positive need)``, but never less than the outbound leg
+    plus a 20 % reserve margin.  Fixed point accounts for the loaded fuel mass.
+    """
+    original_kwargs = dict(kwargs)
+    if distance is None and args:
+        distance = args[0]
+        args = args[1:]
+    if warp is None and args:
+        warp = args[0]
+        args = args[1:]
+
+    def kw(*names, default=None):
+        for name in names:
+            if name in kwargs:
+                return kwargs.pop(name)
+        return default
+
+    if distance is None:
+        distance = kw(
+            "distance",
+            "dist",
+            "d",
+            "distance_out",
+            "out_distance",
+            default=None,
+        )
+    if warp is None:
+        warp = kw("warp", "speed", "w", "warp_out", "out_warp", default=None)
+
+    return_distance = kw(
+        "return_distance",
+        "return_dist",
+        "back_distance",
+        "distance_back",
+        "return_d",
+        "back",
+        default=None,
+    )
+    if return_distance is None:
+        return_distance = distance
+    return_warp = kw(
+        "return_warp",
+        "return_speed",
+        "back_warp",
+        "warp_back",
+        "return_w",
+        default=None,
+    )
+    if return_warp is None:
+        return_warp = warp
+
+    planet = kw(
+        "planet",
+        "destination",
+        "target",
+        "dest",
+        "target_planet",
+        "target_obj",
+        "arrival_planet",
+        default=None,
+    )
+    surface_fuel = kw(
+        "surface_fuel",
+        "surface",
+        "surface_n",
+        "target_surface_fuel",
+        "arrival_surface",
+        "planet_surface_fuel",
+        default=None,
+    )
+    mining_rate = kw(
+        "mining_rate",
+        "mining",
+        "rate",
+        "planet_mining_rate",
+        default=None,
+    )
+    turns = kw(
+        "turns",
+        "turn",
+        "N",
+        "arrival_turn",
+        "arrival_turns",
+        "arrival_turn_count",
+        default=None,
+    )
+    core_reserve = kw(
+        "core_reserve",
+        "core",
+        "planet_core_reserve",
+        "core_cap",
+        "core_fuel",
+        default=None,
+    )
+
+    if planet is not None:
+        if surface_fuel is None:
+            try:
+                surface_fuel = planet.mined("N")
+            except Exception:
+                surface_fuel = getattr(planet, "surface_fuel", 0)
+        if mining_rate is None:
+            try:
+                mining_rate = fuel_mining_rate(planet)
+            except Exception:
+                mining_rate = getattr(planet, "mining_rate", 0)
+        if core_reserve is None:
+            try:
+                core_reserve = planet.ground("N")
+            except Exception:
+                core_reserve = getattr(planet, "core_reserve", None)
+
+    if surface_fuel is None:
+        surface_fuel = 0
+    if mining_rate is None:
+        mining_rate = 0
+
+    if turns is None:
+        try:
+            d = float(distance)
+            w = int(warp)
+            turns = int(math.ceil(d / float(w * w))) if w > 0 else 1
+        except Exception:
+            turns = 1
+    if not turns or turns < 1:
+        turns = 1
+
+    unknown = kw("unknown", "neutral", "is_unknown", "one_way", default=None)
+    known = kw("known", "known_target", "is_known", "has_target", default=None)
+    round_trip_flag = kw("round_trip", default=None)
+
+    has_target_info = any(
+        key in original_kwargs
+        for key in (
+            "surface_fuel",
+            "surface",
+            "surface_n",
+            "target_surface_fuel",
+            "arrival_surface",
+            "planet_surface_fuel",
+            "mining_rate",
+            "mining",
+            "rate",
+            "planet_mining_rate",
+            "turns",
+            "turn",
+            "N",
+            "arrival_turn",
+            "arrival_turns",
+            "arrival_turn_count",
+            "core_reserve",
+            "core",
+            "planet_core_reserve",
+            "core_cap",
+            "core_fuel",
+            "planet",
+            "destination",
+            "target",
+            "dest",
+            "target_planet",
+            "target_obj",
+            "arrival_planet",
+            "return_distance",
+            "return_dist",
+            "back_distance",
+            "distance_back",
+            "return_d",
+            "back",
+            "return_warp",
+            "return_speed",
+            "back_warp",
+            "warp_back",
+            "return_w",
+        )
+    )
+
+    if unknown is True:
+        known_bool = False
+    elif known is True or round_trip_flag is True:
+        known_bool = True
+    elif planet is not None:
+        known_bool = True
+    elif has_target_info:
+        known_bool = True
+    else:
+        known_bool = False
+
+    try:
+        ship_ele = int(ship.eleN)
+    except Exception:
+        ship_ele = 0
+    try:
+        tank = int(fuel_tank(ship))
+    except Exception:
+        tank = 100
+    try:
+        dist_out = float(distance)
+    except (TypeError, ValueError):
+        dist_out = 0.0
+    try:
+        warp_out = int(warp)
+    except (TypeError, ValueError):
+        warp_out = 0
+    try:
+        dist_back = float(return_distance)
+    except (TypeError, ValueError):
+        dist_back = dist_out
+    try:
+        warp_back = int(return_warp)
+    except (TypeError, ValueError):
+        warp_back = warp_out
+
+    if dist_out <= 0 or warp_out <= 0:
+        return RouteFuel(
+            max(0, min(ship_ele, tank)),
+            burn_out=0,
+            burn_back=0,
+            round_trip=0,
+            forecast=0,
+            turns=0,
+            warp=warp_out,
+        )
+
+    def burn(dist, wrp, extra):
+        try:
+            return int(fuel_usage(ship, dist, wrp, extra_fuel=extra))
+        except Exception:
+            return 0
+
+    outbound_turns = int(math.ceil(dist_out / float(warp_out * warp_out)))
+
+    if not known_bool:
+        load = max(0, ship_ele)
+        for _ in range(32):
+            extra = max(0, load - ship_ele)
+            one_way_burn = burn(dist_out, warp_out, extra)
+            candidate = one_way_burn
+            if one_way_burn > 0:
+                candidate = max(candidate, int(math.ceil(one_way_burn * 1.2)))
+            candidate = min(max(candidate, ship_ele), tank)
+            if candidate == load:
+                break
+            load = candidate
+        extra = max(0, load - ship_ele)
+        one_way_burn = burn(dist_out, warp_out, extra)
+        candidate = one_way_burn
+        if one_way_burn > 0:
+            candidate = max(candidate, int(math.ceil(one_way_burn * 1.2)))
+        candidate = min(max(candidate, ship_ele), tank)
+        load = candidate
+        return RouteFuel(
+            load,
+            burn_out=one_way_burn,
+            burn_back=0,
+            round_trip=one_way_burn,
+            forecast=0,
+            turns=outbound_turns,
+            warp=warp_out,
+        )
+
+    load = max(0, ship_ele)
+    surface = int(surface_fuel or 0)
+    rate = int(mining_rate or 0)
+    core = core_reserve
+    for _ in range(32):
+        extra = max(0, load - ship_ele)
+        burn_out = burn(dist_out, warp_out, extra)
+        burn_back = burn(dist_back, warp_back, extra)
+        round_trip = burn_out + burn_back
+        forecast = surface + rate * int(turns)
+        if core is not None:
+            try:
+                forecast = min(forecast, int(core))
+            except (TypeError, ValueError):
+                pass
+        if forecast < 0:
+            forecast = 0
+        need = round_trip - forecast
+        margin = int(math.ceil(burn_out * 0.2)) if burn_out > 0 else 0
+        minimum = max(burn_out, burn_out + margin)
+        if need > 0:
+            candidate = need + int(math.ceil(need * 0.1))
+        else:
+            candidate = minimum
+        candidate = max(candidate, minimum, burn_out)
+        candidate = min(max(candidate, ship_ele), tank)
+        if candidate == load:
+            break
+        load = candidate
+    extra = max(0, load - ship_ele)
+    burn_out = burn(dist_out, warp_out, extra)
+    burn_back = burn(dist_back, warp_back, extra)
+    round_trip = burn_out + burn_back
+    forecast = surface + rate * int(turns)
+    if core is not None:
+        try:
+            forecast = min(forecast, int(core))
+        except (TypeError, ValueError):
+            pass
+    if forecast < 0:
+        forecast = 0
+    need = round_trip - forecast
+    margin = int(math.ceil(burn_out * 0.2)) if burn_out > 0 else 0
+    minimum = max(burn_out, burn_out + margin)
+    if need > 0:
+        candidate = need + int(math.ceil(need * 0.1))
+    else:
+        candidate = minimum
+    candidate = max(candidate, minimum, burn_out)
+    candidate = min(max(candidate, ship_ele), tank)
+    load = candidate
+    return RouteFuel(
+        load,
+        burn_out=burn_out,
+        burn_back=burn_back,
+        round_trip=round_trip,
+        forecast=forecast,
+        turns=int(turns),
+        warp=warp_out,
+    )
+
+
+
 #: Neutronium a planet keeps for expansion.  Below this floor only an
 #: explicit paired load (ship cargo + planet cargo in the same turn) may
 #: spend it; the base refuel mission already used the same reserve.
@@ -1937,6 +2378,27 @@ FIRST_WAVE_MAX = 6
 #: Colonists a first-wave ship carries when its hold allows: every arrival
 #: drops exactly one, so this is also the number of planets it can claim.
 FIRST_WAVE_COLONISTS = 20
+
+#: Turns from the game start in which the one-time first wave may still be
+#: ordered.  The wave is an initial investment, not a standing replacement
+#: pool: after the window a dead scout is NOT rebuilt, even when the number of
+#: unoccupied planets would still ask for a full wave.  Without the cutoff
+#: every lost hull re-opened ``first_wave_need`` and the base re-ordered
+#: armed hulls forever instead of moving on to the phase-2 freighter.
+#: Ten turns leave room for the scout-drive tech and the 4-6 one-per-turn
+#: hulls.  The window is a plain turn number so the decision stays
+#: deterministic across runs (no hidden memory is needed to reproduce it).
+FIRST_WAVE_BUILD_WINDOW = 10
+
+#: Smallest hold that still helps a colony before the first alchemy ship.
+#: A 2 kt fuel skiff is not a colonisation freighter and must not win the
+#: "keep the base busy" slot over a real hold.
+EARLY_FREIGHTER_MIN_CARGO = 20
+
+
+def first_wave_window_open(world: World) -> bool:
+    """True while the initial first-wave build window is still open."""
+    return int(getattr(world, "turn", 0) or 0) <= FIRST_WAVE_BUILD_WINDOW
 
 #: Turns an interceptor may need to reach a contact (FIX-11).  A target
 #: farther than this is not an intercept: the raid lands before the ship
@@ -2230,25 +2692,30 @@ def _travel_warp(
         # ordered on an empty tank (PHost's formula can truncate to 0 for a
         # light ship, which would otherwise look like a free warp).
         return 0
-    best_warp = 0
-    best_turns: int | None = None
-    for warp in range(MIN_MOVING_WARP, 10):
-        turns = int(math.ceil(distance / float(warp * warp)))
-        if best_turns is None or turns < best_turns:
-            best_turns = turns
-            best_warp = warp
-        # Warps are visited in ascending order, so an equal turn count
-        # keeps the smaller (cheaper) warp already stored.
-    if best_warp <= 0:
+    best_turns = min(
+        int(math.ceil(distance / float(warp * warp)))
+        for warp in range(MIN_MOVING_WARP, 10)
+    )
+    # Only warps that achieve the minimum turn count are eligible: lowering
+    # the warp to save fuel is forbidden when it adds travel turns.
+    candidates = [
+        warp
+        for warp in range(MIN_MOVING_WARP, 10)
+        if int(math.ceil(distance / float(warp * warp))) == best_turns
+    ]
+    if not candidates:
         return 0
-    for warp in range(best_warp, MIN_MOVING_WARP - 1, -1):
+    affordable: list[int] = []
+    for warp in candidates:
         if one_way:
             usage = fuel_usage(ship, min(distance, warp * warp), warp)
         else:
             usage, _reserve = trip_fuel(ship, distance, warp)
         if usage <= fuel:
-            return warp
-    return 0
+            affordable.append(warp)
+    if not affordable:
+        return 0
+    return min(affordable)
 
 
 def _one_way_reach_warp(
@@ -3915,6 +4382,68 @@ def is_refinery_ship(ship) -> bool:
     ) or hull_has_function(ship.hull, FUNC_ADVANCED_REFINERY)
 
 
+def owns_alchemy_ship(world: World) -> bool:
+    """True once the empire owns an alchemy hull (the early phase is over)."""
+    return any(is_alchemy_ship(entry.ship) for entry in world.owned_ships)
+
+
+def expansion_early_phase(world: World) -> tuple[int, bool]:
+    """``(early_phase, merlin)`` for the expansion planner this turn.
+
+    The early colonisation policy follows the same phase gate as the build
+    planner:
+
+    * an alchemy hull is owned -> :data:`~vgap_bot.expansion.EARLY_PHASE_3`
+      with ``merlin=True`` (weak/empty worlds, nearest first, 100 mines);
+    * the initial first wave is still being built
+      (``first_wave_need(world) > 0``) -> legacy phase 1
+      (:data:`~vgap_bot.expansion.EARLY_PHASE_LEGACY`, one-colonist claims);
+    * otherwise (pre-Merlin, after phase 1) ->
+      :data:`~vgap_bot.expansion.EARLY_PHASE_2` (good native worlds, 100
+      factories then 50 mines).
+    """
+    if owns_alchemy_ship(world):
+        return expansion_rules.EARLY_PHASE_3, True
+    if first_wave_need(world) > 0:
+        return expansion_rules.EARLY_PHASE_LEGACY, False
+    return expansion_rules.EARLY_PHASE_2, False
+
+
+def is_early_freighter(hull_id: int, race: int = 0) -> bool:
+    """True for an unarmed cargo hull allowed before the first alchemy ship.
+
+    The phase-2 colonisation freighter: a real hold (at least
+    :data:`EARLY_FREIGHTER_MIN_CARGO` kt), at most 1000 kt and not the Large
+    Freighter class (1000+ hold or tech 6+, expert E7: small -> medium -> at
+    most 1000 kt).  Warships, terraformers and refinery/alchemy support hulls
+    are never phase-2 freighters.
+    """
+    hull = HULLS.get(hull_id)
+    if hull is None:
+        return False
+    if hull.weapon or hull.torp or hull.bays:
+        return False
+    if is_support_hull(hull_id, race) or is_terraformer(hull_id, race):
+        return False
+    if hull.tech >= 6:
+        return False
+    return (
+        EARLY_FREIGHTER_MIN_CARGO
+        <= hull.cargo
+        <= expansion_rules.LOGISTICS_CARGO
+    )
+
+
+def is_medium_freighter(hull_id: int, race: int = 0) -> bool:
+    """True for the Medium Freighter class: a 200..1000 kt early hold."""
+    hull = HULLS.get(hull_id)
+    return bool(
+        hull is not None
+        and is_early_freighter(hull_id, race)
+        and hull.cargo >= expansion_rules.TRANSPORT_CARGO
+    )
+
+
 def _choose_build(
     world: World,
     planet: WorldPlanet,
@@ -3936,9 +4465,11 @@ def _choose_build(
     keeping a ship slot free (expert rule E2).
 
     ``alchemy`` is the hard imperative: at its hub the support hull comes
-    before every other build, and the base saves (no warship) until the
-    parts can be paid.  Expansion freighters are still allowed because
-    they are cheap and do not touch the hull's duranium reserve.
+    before every other build.  Before the empire owns its first alchemy
+    hull the early phase gate applies: only the one-time first wave (in
+    :func:`plan_builds`) and unarmed colonisation freighters of at most
+    1000 kt may be ordered, and the hub keeps building them while Merlin
+    itself is not affordable instead of freezing the base.
     """
     base = world.base_at(planet.id)
     if base is None or base.buildhull:
@@ -3946,6 +4477,13 @@ def _choose_build(
 
     e_tech, h_tech, _w_tech, _t_tech = _effective_techs(base, techs)
     race = own_race(world)
+    # Early phase gate: the first alchemy hull marks the end of phase 1/2.
+    # Until it exists no warship, terraformer, refinery/support hull or Large
+    # Freighter may be ordered (the alchemy imperative hull is the one
+    # exception and is handled by its own branch below).
+    pre_merlin = not owns_alchemy_ship(world)
+    hub = _alchemy_hub(world)
+    at_hub = hub is not None and planet.id == hub.id
     war_rank: dict[int, int] = {}
     if profile is not None:
         for index, choice in enumerate(
@@ -3955,7 +4493,7 @@ def _choose_build(
     hub_imperative = (
         alchemy is not None
         and not alchemy.past_deadline
-        and planet.id == alchemy.hub_planet_id
+        and at_hub
     )
     preferred: list[tuple[float, HullSpec, int]] = []
     fallback: list[tuple[int, HullSpec, int]] = []
@@ -3967,6 +4505,14 @@ def _choose_build(
             # A terraformer hull is reserved for the big-need imperative in
             # plan_builds: it is never a generic scout, transport or warship
             # (C_TERRAFORMER_BIG_NEED).
+            continue
+        if pre_merlin and not is_early_freighter(hull_id, race):
+            # Early phase gate: before the first alchemy hull only the
+            # one-time first wave (plan_builds) and unarmed colonisation
+            # freighters are allowed.  Warships, support/refinery hulls,
+            # terraformers and the Large Freighter stay locked; the Merlin
+            # imperative is served by its own branch below, never by these
+            # generic candidate lists.
             continue
         # The hull must be in this race's truehull row; TRN orders address
         # it by its 1-based slot, not by the hull id.
@@ -3993,7 +4539,18 @@ def _choose_build(
             item[1].id,
         )
     )
-    fallback.sort(key=lambda item: (item[0], item[1].id))
+    if pre_merlin:
+        # Medium Freighter class first; a smaller hold only keeps the slot
+        # busy when no medium hull is legal yet.
+        fallback.sort(
+            key=lambda item: (
+                0 if is_medium_freighter(item[1].id, race) else 1,
+                item[0],
+                item[1].id,
+            )
+        )
+    else:
+        fallback.sort(key=lambda item: (item[0], item[1].id))
 
     available = {
         CARGO_T: _available(planet, economy, CARGO_T, planet.mined("T")),
@@ -4024,6 +4581,12 @@ def _choose_build(
                     composition,
                     cheapest=True,
                     techs=techs,
+                    # The alchemy ship is a fuel converter, not a fighter:
+                    # the cheapest drive and beam are enough and keep the
+                    # duranium/credits for the hull.  Explicit ids also stop
+                    # a stored E7/E9 or heavy beam from winning the pick.
+                    engine=1,
+                    beam=1,
                 )
                 if build is not None:
                     return replace(
@@ -4075,6 +4638,15 @@ def _choose_build(
             for hull_id in sorted(allowed)
             if not is_terraformer(hull_id, race)
         ]
+        if pre_merlin:
+            # Before Merlin the largest allowed hold is the Medium Freighter
+            # class: never the Large Freighter, a support hull or a warship
+            # with cargo space.
+            freighter_hulls = [
+                hull_id
+                for hull_id in freighter_hulls
+                if is_early_freighter(hull_id, race)
+            ]
         hull_id = expansion_rules.choose_freighter_hull(
             HULLS,
             freighter_hulls,
@@ -4093,67 +4665,74 @@ def _choose_build(
             if hull.tech > h_tech:
                 # The hull itself is not legal yet: still a deferral, with
                 # the drive rule in the reason (both missing levels are the
-                # reason why nothing was ordered).
-                return _deferred_build(
-                    base,
-                    planet,
-                    hull,
-                    slot,
-                    role=role,
-                    reason=(
-                        f"{freighter_need.reason}; deferred: hull tech "
-                        f"{hull.tech} is not available at Htech {h_tech}; "
-                        f"{drive}"
-                    ),
-                )
-            for candidate in _engine_candidates(engine):
-                build = _make_build(
-                    base,
-                    planet,
-                    hull,
-                    slot,
-                    available,
-                    composition,
-                    cheapest=True,
-                    techs=techs,
-                    engine=candidate,
-                )
-                if build is None:
-                    continue
-                note = drive
-                if candidate != engine:
-                    spec = ENGINES.get(candidate)
-                    name = spec.name if spec is not None else f"engine {candidate}"
-                    note = (
-                        f"{name} (engine tech {spec.tech if spec else '?'}): "
-                        f"the preferred drive is not payable this turn"
+                # reason why nothing was ordered).  Before Merlin the base
+                # must not freeze on it: the generic early-freighter
+                # fallback below builds what is legal now.
+                if not pre_merlin:
+                    return _deferred_build(
+                        base,
+                        planet,
+                        hull,
+                        slot,
+                        role=role,
+                        reason=(
+                            f"{freighter_need.reason}; deferred: hull tech "
+                            f"{hull.tech} is not available at Htech {h_tech}; "
+                            f"{drive}"
+                        ),
                     )
-                return replace(
-                    build,
-                    role=role,
-                    reason=f"{freighter_need.reason}; {note}",
-                    rule_refs=[
-                        "expert:E7",
-                        "heuristic:freighter-size",
-                        "mech:fuel",
-                        "heuristic:role-engine",
-                    ],
-                )
-            # No usable drive for the freighter: the order is deferred.  A
-            # transport without its engine-9 drive is never replaced by a
-            # different hull (user rule): that fallback built Medium
-            # Freighters on engine 7 under the name of the deferred
-            # freighter.  The deferred HullBuild emits no TRN command.
-            return _deferred_build(
-                base,
-                planet,
-                hull,
-                slot,
-                role=role,
-                reason=(
-                    f"{freighter_need.reason}; deferred: {drive}"
-                ),
-            )
+            else:
+                for candidate in _engine_candidates(engine):
+                    build = _make_build(
+                        base,
+                        planet,
+                        hull,
+                        slot,
+                        available,
+                        composition,
+                        cheapest=True,
+                        techs=techs,
+                        engine=candidate,
+                    )
+                    if build is None:
+                        continue
+                    note = drive
+                    if candidate != engine:
+                        spec = ENGINES.get(candidate)
+                        name = spec.name if spec is not None else f"engine {candidate}"
+                        note = (
+                            f"{name} (engine tech {spec.tech if spec else '?'}): "
+                            f"the preferred drive is not payable this turn"
+                        )
+                    return replace(
+                        build,
+                        role=role,
+                        reason=f"{freighter_need.reason}; {note}",
+                        rule_refs=[
+                            "expert:E7",
+                            "heuristic:freighter-size",
+                            "mech:fuel",
+                            "heuristic:role-engine",
+                        ],
+                    )
+                # No usable drive for the freighter: the order is deferred.  A
+                # transport without its engine-9 drive is never replaced by a
+                # different hull (user rule): that fallback built Medium
+                # Freighters on engine 7 under the name of the deferred
+                # freighter.  The deferred HullBuild emits no TRN command.
+                # Before Merlin the base keeps working on the allowed
+                # freighter fallback instead of freezing.
+                if not pre_merlin:
+                    return _deferred_build(
+                        base,
+                        planet,
+                        hull,
+                        slot,
+                        role=role,
+                        reason=(
+                            f"{freighter_need.reason}; deferred: {drive}"
+                        ),
+                    )
 
     # Support imperative (NOW-4/FIX-108): an alchemy ship per cluster at
     # the first legal opportunity, then a refinery under fuel scarcity.
@@ -4171,21 +4750,27 @@ def _choose_build(
         )
     )
     if (
+        pre_merlin
+        and support_hull is not None
+        and not hull_has_function(support_hull.id, FUNC_ALCHEMY, race)
+    ):
+        # Before the first alchemy hull a refinery/support ship is not part
+        # of the early phase: only the alchemy imperative itself is allowed.
+        support_hull = None
+    if (
         support_hull is not None
         and hull_has_function(support_hull.id, FUNC_ALCHEMY, race)
     ):
         # One alchemy ship, one base: without this every base at Htech 10
         # orders its own Merlin in the same turn (ten builds for one hull).
-        hub = _alchemy_hub(world)
         if hub is not None and planet.id != hub.id:
             support_hull = None
     if support_hull is not None:
         slot = hull_slot(race, support_hull.id)
-        kind = (
-            "Alchemy"
-            if hull_has_function(support_hull.id, FUNC_ALCHEMY, race)
-            else "Refinery"
+        is_alchemy_hull = hull_has_function(
+            support_hull.id, FUNC_ALCHEMY, race
         )
+        kind = "Alchemy" if is_alchemy_hull else "Refinery"
         build = (
             _make_build(
                 base,
@@ -4196,6 +4781,10 @@ def _choose_build(
                 composition,
                 cheapest=True,
                 techs=techs,
+                # Same rule as the hub imperative above: the alchemy hull
+                # takes the cheapest drive/beam (never a stored E7/E9).
+                engine=1 if is_alchemy_hull else None,
+                beam=1 if is_alchemy_hull else None,
             )
             if slot is not None
             else None
@@ -4218,25 +4807,17 @@ def _choose_build(
     # after first-wave need is satisfied. Do not block builds or save for it
     # inside _choose_build.
 
-    if support_hull is not None:
+    if not pre_merlin and support_hull is not None:
         # Save for it only at the hub base (other bases keep working)
         # and only while no freighter is urgently needed (a missing
         # freighter hull is built from the fallback list below instead
         # of parking the base for tens of turns, seed 201 races 4/5).
         # No turn deadline: abandoning the save at a fixed turn spent
         # the stockpile on warships and the support hull was never
-        # ordered at all.
-        hub = _alchemy_hub(world)
+        # ordered at all.  Before the first alchemy hull the hub must not
+        # freeze: it keeps building the allowed early freighter instead.
         if freighter_need is None and hub is not None and planet.id == hub.id:
             return None
-
-    if hub_imperative:
-        # P4: no speculative "keep the hub busy" hull and no speculative
-        # Merlin parts.  Phase obligations (first wave, freighter, big
-        # terraformer need) are served by plan_builds; a full Merlin is
-        # ordered above when it is legal and payable, otherwise the hub
-        # keeps its stock instead of slowly buying parts across turns.
-        return None
 
     # A fuel-starved fleet does not get another warship: the dry ships
     # already cannot move and the tanker queue is the bottleneck.  The
@@ -4442,6 +5023,10 @@ def _first_wave_build(
     base = world.base_at(planet.id)
     if base is None or base.buildhull:
         return None
+    if not first_wave_window_open(world):
+        # The wave is built once: outside the initial window no new
+        # first-wave hull is ordered (a lost scout is not replaced).
+        return None
     e_tech, h_tech, w_tech, t_tech = _effective_techs(base, techs)
     race = own_race(world)
     available = {
@@ -4628,7 +5213,10 @@ def _first_wave_build(
                 hull_checks,
             )
         )
-    candidates.sort()
+    # Armed first: the first wave is a group of cheap ARMED scout-colonizers
+    # (an unarmed cargo hull is only the fallback when the race has no legal
+    # armed hull), then price, mass and id break the tie.
+    candidates.sort(key=lambda item: (item[1], item[0], item[2], item[3]))
 
     def described(
         build: HullBuild,
@@ -4887,10 +5475,14 @@ def plan_builds(
     buys this turn; builds are priced against those effective levels
     (PHost buys tech before it builds, FIX-108).  ``first_wave_need`` is
     how many tiny scout-colonizers the early strategy still wants: while
-    it is positive one base per turn builds the cheapest such hull.
+    it is positive one base per turn builds the cheapest such hull.  The
+    wave is only built inside :data:`FIRST_WAVE_BUILD_WINDOW`; afterwards
+    the need is ignored, so a lost scout is never replaced.
     ``preferred_warship`` (playbook ``fleet.preferred_warship``) puts a hull
     whose name contains it first among the armed candidates; empty keeps the
-    classic order.
+    classic order.  Before the empire owns its first alchemy hull the build
+    list is limited to the first wave and unarmed colonisation freighters
+    (the early phase gate in :func:`_choose_build`).
     """
     if max_builds <= 0:
         return []
@@ -4899,6 +5491,10 @@ def plan_builds(
         return []
     allowed = buildable_hulls(world)
     builds: list[HullBuild] = []
+    # Early phase gate: before the first alchemy hull the build plan is
+    # limited to the one-time first wave and unarmed colonisation freighters
+    # (see _choose_build); the terraformer imperative stays locked.
+    pre_merlin = not owns_alchemy_ship(world)
     planets = world.owned_planets
     if alchemy is not None:
         # The imperative hub gets the (usually only) build slot first.
@@ -4906,7 +5502,11 @@ def plan_builds(
             planets,
             key=lambda planet: 0 if planet.id == alchemy.hub_planet_id else 1,
         )
-    wave_left = max(0, first_wave_need)
+    # The wave is built once: outside the initial window a caller-provided
+    # first_wave_need is ignored too, so no lost scout is replaced forever.
+    wave_left = (
+        max(0, first_wave_need) if first_wave_window_open(world) else 0
+    )
     for planet in planets:
         if len(builds) >= min(max_builds, slots):
             break
@@ -4942,17 +5542,24 @@ def plan_builds(
                 techs=techs,
                 profile=profile,
             )
-            # A deferred wave order emits no command: never let it replace a
-            # real hull the base could build this turn.
+            # A deferred wave order emits no command.  After Merlin it never
+            # replaces a real hull the base could build this turn; before
+            # Merlin the wave is the early obligation and owns the slot (the
+            # base would otherwise always prefer the freighter and never buy
+            # the scout drive the wave needs).
             if wave is not None and (
-                wave.order_hull or build is None or not build.order_hull
+                pre_merlin
+                or wave.order_hull
+                or build is None
+                or not build.order_hull
             ):
                 build = wave
                 wave_left -= 1
         # P3: terraformer only on big need, after first wave, and never
         # displacing critical scout/freighter/alchemy build. If not payable,
-        # do not hoard/block.
-        if wave_left <= 0 and freighter_need is None:
+        # do not hoard/block.  Before the first alchemy hull terraformers are
+        # locked (early phase gate).
+        if not pre_merlin and wave_left <= 0 and freighter_need is None:
             race = own_race(world)
             terra_hull = _terraformer_imperative(
                 world, planet, race, allowed,
@@ -6996,7 +7603,15 @@ def first_wave_size(world: World) -> int:
 
 
 def first_wave_need(world: World) -> int:
-    """How many first-wave hulls the base should still build."""
+    """How many first-wave hulls the base should still build.
+
+    The wave is ordered once: outside the initial build window
+    (:func:`first_wave_window_open`) the need is 0 even when scouts died, so
+    a lost hull is never replaced and the base moves on to the phase-2
+    freighter instead of re-ordering first-wave hulls forever.
+    """
+    if not first_wave_window_open(world):
+        return 0
     size = first_wave_size(world)
     if size <= 0:
         return 0
@@ -16797,6 +17412,7 @@ def plan_military(
     alchemy: AlchemyGoal | None = None,
     *,
     profile: hull_roles.HullProfile | None = None,
+    expansion_settings: "expansion_rules.ExpansionSettings | None" = None,
 ) -> MilitaryPlan:
     """Build the complete military plan for *world*.
 
@@ -16805,6 +17421,11 @@ def plan_military(
     expansion planner, the build planner and the tanker queue.  A game
     without a ship list keeps the built-in behaviour: the profile is
     simply ``None``.
+
+    ``expansion_settings`` are the caller's expansion knobs.  The two early
+    phase fields (``early_phase``/``merlin``) are always derived from the
+    world (first wave -> legacy, pre-Merlin -> phase 2, after Merlin ->
+    phase 3); every other field is preserved.
     """
     settings = settings or MilitarySettings()
     if not settings.enabled:
@@ -17111,9 +17732,16 @@ def plan_military(
         for ship_id, assignment in preliminary_assignments.items()
         if assignment.role == "support"
     }
+    early_phase, merlin = expansion_early_phase(world)
+    expansion_settings = replace(
+        expansion_settings or expansion_rules.ExpansionSettings(),
+        early_phase=early_phase,
+        merlin=merlin,
+    )
     expansion = expansion_rules.plan_expansion(
         world,
         economy,
+        settings=expansion_settings,
         scouts=scout_ids,
         hull_cargo=lambda hull: HULLS[hull].cargo if hull in HULLS else 0,
         reserved=sorted(expansion_reserved),
@@ -17746,8 +18374,10 @@ __all__ = [
     "FUEL_REQUIRED_MISSIONS",
     "FUEL_WAIT_LIMIT",
     "FIRST_WAVE_COLONISTS",
+    "FIRST_WAVE_BUILD_WINDOW",
     "FIRST_WAVE_MAX",
     "FIRST_WAVE_MIN",
+    "EARLY_FREIGHTER_MIN_CARGO",
     "HISS_MAX_PER_TARGET",
     "HISS_MIN_ARRIVAL_FUEL",
     "PINGPONG_STRIKE_LIMIT",
@@ -17835,6 +18465,7 @@ __all__ = [
     "drop_banned_scout_targets",
     "emergency_evac_tasks",
     "enemy_hulls",
+    "expansion_early_phase",
     "enforce_waypoint_limit",
     "escalate_fuel_waits",
     "evac_task_role",
@@ -17846,6 +18477,7 @@ __all__ = [
     "first_wave_need",
     "first_wave_size",
     "first_wave_tasks",
+    "first_wave_window_open",
     "hisss_candidates",
     "hisss_tasks",
     "hull_functions",
@@ -17858,7 +18490,9 @@ __all__ = [
     "intercept_reach",
     "is_carrier",
     "is_cloaker",
+    "is_early_freighter",
     "is_fighter_factory",
+    "is_medium_freighter",
     "is_support_hull",
     "is_terraformer",
     "known_target_owner",
@@ -17870,6 +18504,7 @@ __all__ = [
     "nearest_threat",
     "own_race",
     "own_race_candidates",
+    "owns_alchemy_ship",
     "plan_builds",
     "plan_campaigns",
     "plan_fuel_tankers",
@@ -17904,5 +18539,8 @@ __all__ = [
     "terraform_direction",
     "terraform_target",
     "trip_fuel",
+    "optimal_warp",
+    "RouteFuel",
+    "route_fuel",
     "waypoint_state_path",
 ]

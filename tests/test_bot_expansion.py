@@ -870,7 +870,8 @@ class CargoMissionTests(unittest.TestCase):
             (1100, 1000),
         )
         self.freighter = make_ship(
-            10, hull=16, xShip=1000, yShip=1000, eleN=50, fcode=b"999"
+            10, hull=16, eng=9, xShip=1000, yShip=1000, eleN=50,
+            fcode=b"999",
         )
         self.world = make_world(
             [self.home, self.target],
@@ -906,9 +907,9 @@ class CargoMissionTests(unittest.TestCase):
         self.assertEqual(task.waypoint, (1100, 1000))
         # The TRN waypoint is a delta from the ship, not an absolute point.
         self.assertEqual(task.waypoint_delta, (100, 0))
-        self.assertIn(0x10, task.load)  # the one claiming colonist
-        self.assertNotIn(0x0F, task.load)
-        self.assertNotIn(0x12, task.load)
+        self.assertIn(0x10, task.load)  # colonists
+        self.assertIn(0x0F, task.load)  # supplies of the phase-2 package
+        self.assertNotIn(0x12, task.load)  # phase 2 never loads credits
         self.assertTrue(
             any(ref == "expert:E7" for ref in task.rule_refs)
         )

@@ -2326,6 +2326,18 @@ TANKER_MIN_FUEL = 10
 #: built for the job, so the old cargo-only test excluded exactly it.
 TANKER_MIN_TANK = 50
 
+#: Contract roles that may lend a hull to the tanker pass.  A scout contract
+#: is a recon cycle (explore/sweep/fuel for itself), not a fuel-transfer job:
+#: taking that hull for a tanker pair makes the task violate the contract.
+#: ``other`` has no role-specific ban; a ship without a contract is free.
+TANKER_CONTRACT_ROLES = frozenset(
+    {
+        ship_contracts.ROLE_FREIGHTER,
+        ship_contracts.ROLE_ALCHEMY,
+        ship_contracts.ROLE_OTHER,
+    }
+)
+
 #: Reviews a tanker pair may go without closing the distance before the
 #: assignment is cancelled and the tanker is banned for a while.
 TANKER_STALL_LIMIT = 3
@@ -8029,6 +8041,7 @@ def idle_tasks(
     fuel_queue: dict[int, int] | None = None,
     scout_book: "ScoutBook | None" = None,
     parking_book: "ParkingBook | None" = None,
+    contracts=None,
 ) -> list[ShipTask]:
     """Make sure no ship is left in space without a useful job.
 
@@ -8065,7 +8078,22 @@ def idle_tasks(
     result: list[ShipTask] = []
     for entry in world.owned_ships:
         ship = entry.ship
-        if ship.ID in economy_ids or ship.ID in towed or ship.tow:
+        if ship.ID in economy_ids:
+            # The economy is using the hull's cargo this turn.  A contracted
+            # scout still owes its scout cycle: its contract is not turned
+            # into a cargo contract by a full hold, so it gets its own task
+            # too (the audit checks the contract against the ship task).
+            contract = None
+            if contracts is not None:
+                getter = getattr(contracts, "get", None)
+                contract = getter(ship.ID) if callable(getter) else None
+            contract_role = str(getattr(contract, "role", "") or "")
+            if contract_role not in (
+                ship_contracts.ROLE_FIRST_WAVE_SCOUT,
+                ship_contracts.ROLE_SCOUT,
+            ):
+                continue
+        if ship.ID in towed or ship.tow:
             continue
         if ship.mission in (MISSION_TOW, MISSION_CLOAK):
             continue
@@ -8321,7 +8349,11 @@ def idle_tasks(
                     enemy_owner,
                     engaged_only=True,
                 )
-                if combat is not None:
+                if (
+                    combat is not None
+                    and role.warship
+                    and not _is_support_role(role)
+                ):
                     garrison_mission = MISSION_KILL
                     task_target_id, task_enemy = combat
                     task_target_owner = known_target_owner(
@@ -8335,6 +8367,11 @@ def idle_tasks(
                     garrison_mission = MISSION_EXPLORE
                     garrison_note = (
                         "no contact at the planet: no primary enemy"
+                        if combat is None
+                        else (
+                            "the hull is not a combat ship: "
+                            "hold instead of attacking"
+                        )
                     )
                 result.append(
                     ShipTask(
@@ -8883,7 +8920,11 @@ def idle_tasks(
                     combat = combat_target(
                         world, ship, 0, enemy_owner, engaged_only=True
                     )
-                    if combat is not None and not _is_support_role(role):
+                    if (
+                        combat is not None
+                        and role.warship
+                        and not _is_support_role(role)
+                    ):
                         mission = MISSION_KILL
                         task_target_id, task_enemy = combat
                         task_target_owner = known_target_owner(
@@ -8899,20 +8940,31 @@ def idle_tasks(
                         mission = 0 if _is_support_role(role) else MISSION_EXPLORE
                         if _is_support_role(role):
                             task_role = "garrison"
+                        else:
+                            task_role = role.role
                         reason = (
                             f"idle: garrison planet #{here.id}: no reachable "
                             f"scout/logistics/patrol target on fuel {fuel}; "
                             + (
                                 "support hull holds station"
                                 if _is_support_role(role)
-                                else "no contact at the planet: no primary enemy"
+                                else (
+                                    "no contact at the planet: no primary enemy"
+                                    if combat is None
+                                    else "the hull is not a combat ship: hold "
+                                    "instead of attacking"
+                                )
                             )
                         )
             elif role.warship:
                 combat = combat_target(
                     world, ship, 0, enemy_owner, engaged_only=True
                 )
-                if combat is not None and not _is_support_role(role):
+                if (
+                    combat is not None
+                    and not _is_support_role(role)
+                    and role.role != "scout"
+                ):
                     mission = MISSION_KILL
                     task_target_id, task_enemy = combat
                     task_target_owner = known_target_owner(
@@ -8933,10 +8985,16 @@ def idle_tasks(
                         )
                     else:
                         mission = MISSION_EXPLORE
+                        task_role = role.role
                         reason = (
                             f"idle: no reachable destination on fuel {fuel} "
-                            "and no contact here: holding station without a "
-                            "primary enemy"
+                            + (
+                                "and no contact here: holding station "
+                                "without a primary enemy"
+                                if combat is None
+                                else "and the scout does not engage: "
+                                "explore instead"
+                            )
                         )
             else:
                 blocked = _sweep_blocked(
@@ -10931,6 +10989,24 @@ def plan_fuel_tankers(
         # An open assignment keeps its tanker: the trip may take many turns
         # and re-picking the nearest hull every turn would restart it.
         tanker_id = book.targets.get(receiver_id, 0)
+        if tanker_id:
+            contract = (
+                contracts.get(tanker_id) if contracts is not None else None
+            )
+            if (
+                contract is not None
+                and contract.role not in TANKER_CONTRACT_ROLES
+            ):
+                cancel_pair(
+                    tanker_id,
+                    receiver_id,
+                    "tanker contract does not allow the transfer",
+                )
+                book.tankers.pop(tanker_id, None)
+                book.targets.pop(receiver_id, None)
+                book.tanker_since.pop(tanker_id, None)
+                assigned.discard(tanker_id)
+                tanker_id = 0
         if tanker_id and tanker_id in world.ships and tanker_id in assigned:
             tanker = world.ships[tanker_id].ship
             plan = _tanker_delivery_plan(
@@ -10991,6 +11067,17 @@ def plan_fuel_tankers(
                     failures.append("tanker is under tow")
                     continue
                 role = role_by_id.get(tanker.ID)
+                contract = (
+                    contracts.get(tanker.ID)
+                    if contracts is not None
+                    else None
+                )
+                if (
+                    contract is not None
+                    and contract.role not in TANKER_CONTRACT_ROLES
+                ):
+                    failures.append("contract does not allow tanker duty")
+                    continue
                 if fuel_tank(tanker) < TANKER_MIN_TANK:
                     # 0x0B moves fuel between fuel tanks; a hull without a
                     # real tank cannot carry a delivery.
@@ -17049,6 +17136,30 @@ EVAC_ROLES_BY_CONTRACT = {
     ship_contracts.ROLE_ALCHEMY: "support",
 }
 
+#: Classified roles that are genuine combat ships: they stay with the combat
+#: branch instead of evacuating.  An armed *scout* is deliberately not in this
+#: set: the first-wave Outrider may carry one beam, but its legal answer to a
+#: stronger contact is to fly away and look for free planets (pre-Merlin
+#: warships are forbidden anyway).
+EVAC_COMBAT_ROLES = frozenset(
+    {"escort", "cruiser", "capital", "carrier", "minelayer"}
+)
+
+
+def evac_vulnerable(role: ShipRole) -> bool:
+    """True when *role* should get an emergency evacuation directive.
+
+    Only genuine combat roles are left to the combat branch.  Armed scouts
+    (the first-wave Outrider is classified ``scout``), armed
+    freighters/transports and support hulls are still vulnerable: their job
+    is exploration, cargo or a HULLFUNC mission, not a fleet engagement.
+    """
+    if role.role == "scout":
+        return True
+    if role.terraforms or role.is_alchemy or role.is_refinery:
+        return True
+    return role.role not in EVAC_COMBAT_ROLES
+
 
 def _is_evac_order(task) -> bool:
     """True for an evacuation directive (reason ``evac:`` or officer owner)."""
@@ -17120,6 +17231,7 @@ def _evac_destination(
     *,
     keep_target: int = 0,
     min_clearance: float = 0.0,
+    allow_unreachable: bool = False,
 ) -> tuple[WorldPlanet, tuple[int, int], int] | None:
     """Safest reachable own planet for one evacuation, or ``None``.
 
@@ -17128,6 +17240,11 @@ def _evac_destination(
     return): :func:`_travel_warp` with ``one_way=True``.  *min_clearance*
     additionally asks for a destination farther from the contact than the
     ship is now, so a precautionary recall is a real retreat.
+
+    With *allow_unreachable* (the last resort for an immobile threatened
+    ship with some fuel left) the safest planet is still returned, with
+    warp 0: the caller then issues an honest hold/avoid directive instead of
+    pretending the ship can retreat this turn.
     """
     origin = (ship.xShip, ship.yShip)
     floor = max(float(IMMEDIATE_SHIP_THREAT_DISTANCE), float(min_clearance))
@@ -17152,8 +17269,13 @@ def _evac_destination(
         # first hop: ``_one_way_reach_warp`` prices the full distance.
         warp = _one_way_reach_warp(ship, distance)
         if warp <= 0:
-            continue
-        turns = int(math.ceil(distance / float(max(1, warp * warp))))
+            if not allow_unreachable:
+                continue
+            # Ranked after every reachable flight; the hold key only breaks
+            # ties between the safe planets once nothing can be reached.
+            turns = 10**6
+        else:
+            turns = int(math.ceil(distance / float(max(1, warp * warp))))
         # Hub first (a starbase can refuel and unload), then the fastest
         # flight, then the safest destination, then the nearest, the most
         # populated and finally the id for a deterministic order.
@@ -17225,7 +17347,7 @@ def emergency_evac_tasks(
     for entry in sorted(world.owned_ships, key=lambda item: item.ship.ID):
         ship = entry.ship
         role = roles_by_id.get(ship.ID) or classify_ship(ship)
-        if role.warship:
+        if not evac_vulnerable(role):
             continue
         threat, distance = _nearest_immediate_threat(world, ship, immediate)
         if threat is None:
@@ -17252,18 +17374,32 @@ def emergency_evac_tasks(
     fixed: dict[int, tuple[WorldPlanet, tuple[int, int], int]] = {}
     for entry, role, threat, distance in threatened:
         old = previous.get(entry.ship.ID)
+        keep_target = old.target_id if old is not None else 0
         destination = _evac_destination(
             world,
             entry.ship,
             immediate,
             used,
-            keep_target=old.target_id if old is not None else 0,
+            keep_target=keep_target,
         )
+        if destination is None and entry.ship.eleN >= 1:
+            # No payable retreat.  With at least one kt of fuel a hold/avoid
+            # directive is still the honest evac answer: it keeps the target
+            # own world for the next turn instead of silently doing nothing.
+            destination = _evac_destination(
+                world,
+                entry.ship,
+                immediate,
+                used,
+                keep_target=keep_target,
+                allow_unreachable=True,
+            )
         if destination is None:
             continue
         chosen.append((entry, role, threat, distance))
         fixed[entry.ship.ID] = destination
-        used[destination[1]] = used.get(destination[1], 0) + 1
+        if destination[2] > 0:
+            used[destination[1]] = used.get(destination[1], 0) + 1
 
     # Precautionary recall: the contact presses an owned world but no ship can
     # answer from inside the band (nothing there, or every hull is dry).
@@ -17288,7 +17424,7 @@ def emergency_evac_tasks(
             ):
                 ship = entry.ship
                 role = roles_by_id.get(ship.ID) or classify_ship(ship)
-                if role.warship or ship.eleN < 1:
+                if not evac_vulnerable(role) or ship.eleN < 1:
                     continue
                 nearest: tuple[Threat, float] | None = None
                 for threat in immediate:
@@ -17365,12 +17501,24 @@ def emergency_evac_tasks(
             f"firepower {threat.firepower}) at "
             f"({threat.position[0]},{threat.position[1]})"
         )
-        destination_text = (
-            f"own {'hub' if planet.has_base else 'planet'} #{planet.id} at "
-            f"({position[0]},{position[1]}), {clearance:.1f} ly from the "
-            f"contact (> {IMMEDIATE_SHIP_THREAT_DISTANCE} is safe); one-way "
-            f"warp {warp} is payable with {max(0, ship.eleN)} kt"
-        )
+        if warp > 0:
+            destination_text = (
+                f"own {'hub' if planet.has_base else 'planet'} #{planet.id} "
+                f"at ({position[0]},{position[1]}), {clearance:.1f} ly from "
+                f"the contact (> {IMMEDIATE_SHIP_THREAT_DISTANCE} is safe); "
+                f"one-way warp {warp} is payable with {max(0, ship.eleN)} kt"
+            )
+            waypoint = position
+            action = "retreat to"
+        else:
+            destination_text = (
+                f"own {'hub' if planet.has_base else 'planet'} #{planet.id} "
+                f"at ({position[0]},{position[1]}), {clearance:.1f} ly from "
+                f"the contact; no payable retreat this turn with "
+                f"{max(0, ship.eleN)} kt: hold and avoid the contact"
+            )
+            waypoint = None
+            action = "hold/avoid toward"
         pressed_planet = precaution_planet.get(ship.ID)
         if pressed_planet is not None:
             reason = (
@@ -17384,14 +17532,14 @@ def emergency_evac_tasks(
         else:
             reason = (
                 f"evac: {contact}, {distance:.1f} ly from ship "
-                f"#{ship.ID}{where}; retreat to {destination_text}"
+                f"#{ship.ID}{where}; {action} {destination_text}"
             )
         result.append(
             ShipTask(
                 ship_id=ship.ID,
                 role=task_role,
                 mission=MISSION_EXPLORE,
-                waypoint=position,
+                waypoint=waypoint,
                 target_id=planet.id,
                 enemy=0,
                 speed=warp,
@@ -17855,6 +18003,7 @@ def plan_military(
         fuel_queue=fuel_queue,
         scout_book=scout_book,
         parking_book=parking_book,
+        contracts=contract_book,
     )
     if idle:
         idle_ids = {task.ship_id for task in idle}
@@ -18469,6 +18618,7 @@ __all__ = [
     "enforce_waypoint_limit",
     "escalate_fuel_waits",
     "evac_task_role",
+    "evac_vulnerable",
     "fuel_load_tasks",
     "fuel_reserve",
     "fuel_state_path",

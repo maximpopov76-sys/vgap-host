@@ -566,6 +566,47 @@ class EmergencyEvacTests(unittest.TestCase):
         self.assertIn("expert:emergency-evac", evac.rule_refs)
         self.assertIn("mech:threat-evidence", evac.rule_refs)
 
+    def test_armed_first_wave_scout_evacuates_instead_of_warship_skip(self):
+        # The first wave is an armed scout (one beam), not a fleet combat
+        # hull: it must fly away from a stronger contact, not be skipped by
+        # the ``warship`` property.
+        home = replace(
+            make_planet(1), position=(100, 100), base=make_base(1)
+        )
+        world = make_world(
+            planets=[home],
+            ships=[
+                make_ship(
+                    17, hull=1, eng=7, wbanks=1, eleN=100,
+                    xShip=150, yShip=100,
+                )
+            ],
+            targets=[make_target(100, owner=2, hull=1, x=190, y=100)],
+        )
+        roles = classify_fleet(entry.ship for entry in world.owned_ships)
+        self.assertTrue(roles[0].warship)  # armed scout by firepower
+        tasks = emergency_evac_tasks(
+            world, roles, assess_threats(world), []
+        )
+        self.assertEqual([task.ship_id for task in tasks], [17])
+        evac = tasks[0]
+        self.assertTrue(evac.reason.startswith("evac: "))
+        self.assertEqual(evac.owner, "emergency")
+        self.assertEqual(evac.load, {})
+        self.assertEqual(evac.unload, {})
+        self.assertEqual(evac.mission, MISSION_EXPLORE)
+        # The first-wave contract still accepts the temporary flight.
+        contract = ShipContract(
+            ship_id=17,
+            role=ROLE_FIRST_WAVE_SCOUT,
+            phase="recon",
+            owner="recon",
+            created_turn=1,
+            allowed_task_roles=("scout",),
+            allowed_missions=(MISSION_EXPLORE,),
+        )
+        self.assertTrue(contract_allows_task(contract, evac, {}, world))
+
     def test_no_threat_means_no_evacuation(self):
         self.assertEqual(self._evac(self._world(targets=False)), [])
 
@@ -5878,6 +5919,33 @@ class PrimaryEnemyTests(unittest.TestCase):
         self.assertNotEqual(tasks[0].mission, MISSION_KILL)
         self.assertEqual(tasks[0].enemy, 0)
         self.assertEqual(tasks[0].target_id, 0)
+
+    def test_freighter_garrison_never_gets_kill(self):
+        # A freighter is not a combat ship even when a contact sits at its
+        # planet: the garrison branch must not turn it into a killer (its
+        # contract forbids the combat mission).
+        home = make_planet(Id=5, owner=1)
+        ship = make_ship(1, hull=16, eleN=1, xShip=100, yShip=100)
+        world = make_world(
+            [home],
+            [ship],
+            targets=[make_target(100, owner=2, hull=2, x=120, y=100)],
+            target_positions={5: (100, 100)},
+        )
+        assignment = RoleAssignment(
+            ship_id=1,
+            role="garrison",
+            priority=50,
+            reason="test garrison",
+            target_id=5,
+        )
+        tasks = idle_tasks(
+            world,
+            assignments={1: assignment},
+            threats=assess_threats(world),
+        )
+        self.assertEqual(len(tasks), 1)
+        self.assertNotEqual(tasks[0].mission, MISSION_KILL)
 
     def test_campaign_kill_without_fuel_is_downgraded(self):
         ship = self._warship(eleN=0)

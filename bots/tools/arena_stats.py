@@ -653,9 +653,9 @@ def _line_length(node: dict) -> int:
 
 
 def _header_line(widths: list[int]) -> dict:
-    cells = [[{"text": TABLE_HEADER[0].rjust(widths[0]), "role": "muted"}]]
+    cells = [[{"text": TABLE_HEADER[0].center(widths[0]), "role": "muted"}]]
     for header, width in zip(TABLE_HEADER[1:], widths[1:]):
-        cells.append([{"text": " "}, {"text": header.rjust(width)}])
+        cells.append([{"text": header.center(width), "role": "muted"}])
     return {
         "type": "line",
         "kind": "header",

@@ -103,10 +103,10 @@ def metric_cells(node):
 
 
 def header_cells(node):
-    """Header labels, ignoring the muted single-space separators."""
+    """Header labels, one segment per column (no stray separators)."""
     return [
         segment["text"].strip()
-        for segment in node["segments"][1:]
+        for segment in node["segments"]
         if segment["text"].strip()
     ]
 

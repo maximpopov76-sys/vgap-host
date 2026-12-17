@@ -49,6 +49,40 @@ MIN_MOVING_WARP = 2
 #: E7: two turns at maximum warp.
 TWO_TURN_RADIUS = 2 * MAX_WARP * MAX_WARP
 
+#: Early-colonisation policy: colonist tax is zero below one million colonists
+#: (1_000_000).  The RST stores clans and one clan is 100 colonists, so the
+#: threshold is 10,000 clans -- the same guard as
+#: ``economy.MIN_TAXABLE_COLONIST_CLANS``.  Applies to the expansion
+#: planner's tax selection helpers.
+MIN_TAXABLE_COLONISTS = 10_000
+COLONIST_TAX_THRESHOLD = MIN_TAXABLE_COLONISTS
+EARLY_COLONIST_TAX_THRESHOLD = MIN_TAXABLE_COLONISTS
+ONE_MILLION_COLONISTS = MIN_TAXABLE_COLONISTS
+CTAX_ZERO_THRESHOLD = MIN_TAXABLE_COLONISTS
+
+#: Phase 2 (good natives): factories first, then mines.
+PHASE2_FACTORIES = 100
+PHASE2_MINES = 50
+PHASE2_MINES_AFTER_MERLIN = 100
+PHASE2_DEVELOPED_FACTORIES = PHASE2_FACTORIES
+PHASE2_DEVELOPED_MINES = PHASE2_MINES
+
+#: Phase 3 (bad natives / empty planet): load and development package.
+PHASE3_FACTORIES = 100
+PHASE3_MINES = 100
+PHASE3_SUPPLIES = 100
+PHASE3_COLONISTS = 100
+PHASE3_CREDITS = 700
+PHASE3_NO_IDLE_RETURN = True
+
+#: Early-colonisation policy of :class:`ExpansionSettings.early_phase`.
+#: ``LEGACY`` keeps the classic bootstrap; ``2`` is the pre-Merlin policy
+#: (good natives, colonists first); ``3`` is the post-Merlin policy (weak
+#: worlds, nearest first).
+EARLY_PHASE_LEGACY = 0
+EARLY_PHASE_2 = 2
+EARLY_PHASE_3 = 3
+
 #: Ship cargo orders (set the absolute value on board).
 SHIP_CARGO_FUEL = 0x0B
 SHIP_CARGO_T = 0x0C
@@ -157,6 +191,16 @@ class ExpansionSettings:
     route_state_name: str = ROUTE_STATE_NAME
     #: Score bonus of a colony that still needs supplies/colonists.
     develop_bonus: float = 60.0
+    #: Early-colonisation policy: :data:`EARLY_PHASE_LEGACY` (0) keeps the
+    #: classic bootstrap; :data:`EARLY_PHASE_2` (2) is the pre-Merlin policy
+    #: for good native worlds (100 factories then 50 mines, 25/75 cargo split
+    #: when the colony needs many colonists); :data:`EARLY_PHASE_3` (3) is
+    #: the post-Merlin policy for weak/empty worlds (100/100/700, nearest
+    #: first).  Any other value is treated as legacy.
+    early_phase: int = EARLY_PHASE_LEGACY
+    #: True when a Merlin (alchemy) hull already exists: after it phase 2
+    #: raises its mines goal from 50 to 100.
+    merlin: bool = False
 
 
 @dataclass(frozen=True)
@@ -804,8 +848,21 @@ def bootstrap_package(
     can fully fund it: its natives pay the bills.  A resource centre takes
     every credit the hub can spare; the route loop brings the rest on the
     next run.
+
+    With :attr:`ExpansionSettings.early_phase` set (2 pre-Merlin, 3 after)
+    the early-colonisation policy replaces this package:
+    :func:`early_colonisation_package`.
     """
     settings = settings or ExpansionSettings()
+    if early_phase(settings) != EARLY_PHASE_LEGACY:
+        return early_colonisation_package(
+            planet,
+            settings,
+            ship_cargo=ship_cargo,
+            colonists_available=colonists_available,
+            supplies_available=supplies_available,
+            credits_available=credits_available,
+        )
     role = colony_role(planet, settings)
     colonists_need, supplies_need, credits_need = bootstrap_need(
         planet, settings
@@ -875,12 +932,29 @@ def native_happiness_delta(planet: WorldPlanet, tax: int) -> float:
     )
 
 
+def colonist_tax_allowed(planet: WorldPlanet) -> bool:
+    """True when *planet* is large enough to tax colonists (>= 1M people)."""
+    return int(getattr(planet, "colonists", 0) or 0) >= MIN_TAXABLE_COLONISTS
+
+
+def early_colonist_phase(planet: WorldPlanet) -> bool:
+    """True below one million colonists, where Ctax stays 0."""
+    return int(getattr(planet, "colonists", 0) or 0) < MIN_TAXABLE_COLONISTS
+
+
+def colonist_tax_is_zero(planet: WorldPlanet) -> bool:
+    return early_colonist_phase(planet)
+
+
 def tax_rates(
     planet: WorldPlanet, *, income_limit: int | None = None
 ) -> tuple[int, int]:
     """(colonist, native) tax rates the happiness policy chooses."""
     settings = EconomySettings(tax_policy="balanced")
-    colonist = choose_colonist_tax(planet, settings, limit=income_limit)
+    if early_colonist_phase(planet):
+        colonist = 0
+    else:
+        colonist = choose_colonist_tax(planet, settings, limit=income_limit)
     native = choose_native_tax(
         planet, settings, limit=income_limit, colonist_tax=colonist
     )
@@ -895,6 +969,94 @@ def tax_potential(
     return planet_tax_income(
         planet, colonist, native, limit=income_limit
     )
+
+
+def is_very_good_tax_planet(
+    planet: WorldPlanet, *, income_limit: int | None = None
+) -> bool:
+    """VERY GOOD tax planet: potential >= 1000 mc/turn, no happiness loss."""
+    if tax_potential(planet, income_limit=income_limit) < 1000:
+        return False
+    colonist, native = tax_rates(planet, income_limit=income_limit)
+    if colonist_happiness_delta(planet, colonist) < 0:
+        return False
+    if planet.natives > 0 and planet.species != 5:
+        if native_happiness_delta(planet, native) < 0:
+            return False
+    return True
+
+
+# Aliases for the good-planet definition.
+is_good_tax_planet = is_very_good_tax_planet
+very_good_tax_planet = is_very_good_tax_planet
+is_very_good_planet = is_very_good_tax_planet
+good_tax_planet = is_very_good_tax_planet
+
+
+class TaxChoice(tuple):
+    """Result of :func:`best_tax_with_happy_floor`: (tax, income)."""
+
+    def __new__(
+        cls,
+        tax: int,
+        income: int,
+        *,
+        colonist_tax: int | None = None,
+        native_tax: int | None = None,
+    ):
+        obj = super().__new__(cls, (int(tax), int(income)))
+        obj.colonist_tax = int(tax) if colonist_tax is None else int(colonist_tax)
+        obj.native_tax = 0 if native_tax is None else int(native_tax)
+        obj.tax = obj[0]
+        obj.income = obj[1]
+        return obj
+
+    def __getitem__(self, index):
+        return super().__getitem__(index)
+
+
+def best_tax_with_happy_floor(
+    planet: WorldPlanet,
+    *,
+    happy_floor: float = -5.0,
+    native_floor: float = 0.0,
+    income_limit: int | None = None,
+) -> TaxChoice:
+    """Maximum sustainable tax with colonist happiness >= *happy_floor*.
+
+    Native happiness stays consistent (>= *native_floor*, default 0).  Returns
+    a :class:`TaxChoice` (tax, income) where ``tax`` is the colonist tax rate.
+    """
+    best_c = 0
+    for t in range(100, -1, -1):
+        if colonist_happiness_delta(planet, t) < happy_floor:
+            continue
+        if income_limit is not None and planet_tax_income(
+            planet, t, 0
+        ) > income_limit:
+            continue
+        best_c = t
+        break
+    best_n = 0
+    if getattr(planet, "natives", 0) > 0 and getattr(planet, "species", 0) != 5:
+        for t in range(100, -1, -1):
+            if native_happiness_delta(planet, t) < native_floor:
+                continue
+            if income_limit is not None and planet_tax_income(
+                planet, best_c, t
+            ) > income_limit:
+                continue
+            best_n = t
+            break
+    income = planet_tax_income(planet, best_c, best_n, limit=income_limit)
+    return TaxChoice(best_c, income, colonist_tax=best_c, native_tax=best_n)
+
+
+# Aliases for the tax-floor helper.
+best_tax_with_floor = best_tax_with_happy_floor
+max_tax_with_happy_floor = best_tax_with_happy_floor
+sustainable_tax = best_tax_with_happy_floor
+best_tax_floor = best_tax_with_happy_floor
 
 
 def is_developed(
@@ -927,7 +1089,14 @@ def is_developed(
         and native_happiness_delta(planet, native) < 0
     ):
         return False
-    return tax_potential(planet, income_limit=income_limit) > 0
+    potential = tax_potential(planet, income_limit=income_limit)
+    if potential > 0:
+        return True
+    # Early-phase colonies (colonist tax forced to 0) can still be developed
+    # when their structures and happiness are in place.
+    if early_colonist_phase(planet):
+        return True
+    return False
 
 
 def development_need(
@@ -1092,6 +1261,27 @@ ROLE_ENGINE_TECH: dict[str, int] = {
 #: Legacy engine id of the standard list's Quantum Drive 7.
 SCOUT_ENGINE = 7
 
+#: Early-colonisation engine policy (``vgap_bot.engine_policy``): the phase
+#: each engine role is ranked in.  Scouts and colonisers fly in phase 1, the
+#: cargo loop in phase 2, warships in phase 3.
+ENGINE_ROLE_PHASE: dict[str, int] = {
+    "scout": 1,
+    "colonizer": 1,
+    "transport": 2,
+    "logistics": 2,
+    "freighter": 2,
+    "tanker": 2,
+    "warship": 3,
+}
+
+#: Warp the early roles must reach: 9 is full speed and keeps the agreed
+#: picks (TList scout -> Quantum 7, PLIST scout -> Dimesexta 4, TList
+#: transport phase 2 -> Transwarp 9, PLIST transport phase 2 -> engine 7).
+ENGINE_REQUIRED_WARP = 9
+
+#: Roles the engine policy ranks; any other role keeps the old rule.
+ENGINE_POLICY_ROLES = tuple(ENGINE_ROLE_PHASE)
+
 
 def dominant_engine_role(
     role: str,
@@ -1120,6 +1310,37 @@ def dominant_engine_role(
     return role
 
 
+def engine_fuel_table(
+    engines: Mapping[int, object],
+    profile: hull_roles.HullProfile | None = None,
+    fuel: Mapping[int, Sequence[int]] | None = None,
+):
+    """Fuel table for the engine policy, or ``None`` when there is none.
+
+    An explicit *fuel* wins.  With a *profile* whose engine table is the one
+    being ranked, the profile's own fuel data is used (it describes exactly
+    these engines).  Otherwise the live ``ENGINE_FUEL`` of
+    :mod:`vgap_bot.military` is imported lazily: expansion is imported by
+    military, so a module-level import would be a cycle.
+    """
+    if fuel:
+        return fuel
+    if profile is not None and engines is profile.engines:
+        table = {
+            engine_id: spec.fuel
+            for engine_id, spec in profile.engines.items()
+            if getattr(spec, "fuel", ())
+        }
+        if table:
+            return table
+    try:
+        from . import military
+    except ImportError:  # pragma: no cover - military always exists
+        return None
+    table = getattr(military, "ENGINE_FUEL", None)
+    return table or None
+
+
 def choose_engine(
     engines: Mapping[int, object],
     tech: int,
@@ -1133,6 +1354,11 @@ def choose_engine(
     hull_class: str = "",
     hull_firepower: int = 0,
     profile: hull_roles.HullProfile | None = None,
+    fuel: Mapping[int, Sequence[int]] | None = None,
+    phase: int | str | None = None,
+    required_warp: int | None = None,
+    current_etech: int | None = None,
+    n_engines: int | None = None,
 ) -> int:
     """Engine for a new hull under the role rules, else the cheapest.
 
@@ -1146,6 +1372,18 @@ def choose_engine(
     Engine tech 1 (the starting drive) is never handed to such a role: a
     ship that cannot move is worse than no ship (user rule).  With a
     *profile* its recommendation breaks ties among the legal drives.
+
+    A role in :data:`ENGINE_POLICY_ROLES` is ranked by
+    :func:`vgap_bot.engine_policy.select_engine`: the role's phase
+    (:data:`ENGINE_ROLE_PHASE`, *phase* overrides it) and a required cruise
+    warp (*required_warp*, default :data:`ENGINE_REQUIRED_WARP` = 9) decide
+    which drives are eligible, and the cheapest entry cost among them wins.
+    The fuel table is *fuel* when given, else the profile's own table (when
+    the profile's engines are being ranked), else the live ``ENGINE_FUEL``
+    of :mod:`vgap_bot.military` (lazy import).  Without a fuel table the old
+    rule below ranks the role.  *current_etech* is the Etech the base has
+    now (defaults to *tech*) and *n_engines* the number of engines of the
+    hull (defaults to *hull_engines*); both only feed the entry cost.
 
     Without a role the old rule applies: engine :data:`SCOUT_ENGINE` for a
     light scout (mass <= :data:`LIGHT_SCOUT_MASS`), else the cheapest legal
@@ -1180,6 +1418,32 @@ def choose_engine(
         firepower=hull_firepower,
     )
     target = ROLE_ENGINE_TECH.get(wanted_role)
+    policy_phase = ENGINE_ROLE_PHASE.get(wanted_role)
+    if policy_phase is not None:
+        fuel_table = engine_fuel_table(engines, profile, fuel)
+        if fuel_table:
+            from . import engine_policy
+
+            max_tech = tech if target is None else min(tech, target)
+            selected = engine_policy.select_engine(
+                engines,
+                fuel_table,
+                max_tech,
+                policy_phase if phase is None else phase,
+                wanted_role,
+                required_warp=(
+                    ENGINE_REQUIRED_WARP
+                    if required_warp is None
+                    else required_warp
+                ),
+                current_etech=tech if current_etech is None else current_etech,
+                n_engines=(
+                    hull_engines if n_engines is None else n_engines
+                ) or 1,
+            )
+            # 0 means the tech or the warp floor allows no drive: the hull
+            # is deferred exactly like the old target rule below.
+            return int(selected) if selected > 0 else 0
     if target is not None:
         legal = [engine_id for engine_id in valid if engine_tech(engine_id) <= target]
         if not legal:
@@ -1450,28 +1714,61 @@ def plan_cargo(
                     f"({package.reason})"
                 )
             else:
-                # E10 step 1: claim a free world with a single colonist.  A
-                # ship that already carries colonists cannot make a minimal
-                # claim -- the colonize mission drops its whole load.
-                if ship.ship.col > 0:
-                    continue
-                colonists = min(
-                    settings.secure_colonists,
-                    free,
-                    max(
-                        0,
-                        home.colonists - settings.home_colonist_reserve,
-                    ),
-                )
-                if colonists <= 0:
-                    continue
-                supplies = 0
-                credits = 0
-                secure = True
-                reason = (
-                    f"secure planet #{target.planet_id} "
-                    f"({target.reason}): {colonists} colonist(s)"
-                )
+                early = early_phase(settings)
+                package = None
+                if early != EARLY_PHASE_LEGACY and target_planet is not None:
+                    package = early_colonisation_package(
+                        target_planet,
+                        settings,
+                        ship_cargo=free,
+                        colonists_available=max(
+                            0, home.colonists - settings.home_colonist_reserve
+                        ),
+                        supplies_available=max(
+                            0, home.supplies - settings.home_supply_reserve
+                        ),
+                        credits_available=max(
+                            0, home.credits - settings.home_credit_reserve
+                        ),
+                    )
+                if package is not None:
+                    # Early-colonisation policy: settle with the phase
+                    # package (phase 2 natives, phase 3 weak worlds) instead
+                    # of the minimal one-colonist claim.
+                    if package.empty:
+                        continue
+                    colonists = package.colonists
+                    supplies = package.supplies
+                    credits = package.credits
+                    secure = False
+                    reason = (
+                        f"settle planet #{target.planet_id} in phase "
+                        f"{early} ({package.reason})"
+                    )
+                else:
+                    # E10 step 1: claim a free world with a single colonist.
+                    # A ship that already carries colonists cannot make a
+                    # minimal claim -- the colonize mission drops its whole
+                    # load.
+                    if ship.ship.col > 0:
+                        continue
+                    colonists = min(
+                        settings.secure_colonists,
+                        free,
+                        max(
+                            0,
+                            home.colonists - settings.home_colonist_reserve,
+                        ),
+                    )
+                    if colonists <= 0:
+                        continue
+                    supplies = 0
+                    credits = 0
+                    secure = True
+                    reason = (
+                        f"secure planet #{target.planet_id} "
+                        f"({target.reason}): {colonists} colonist(s)"
+                    )
             mission = CargoMission(
                 ship_id=ship.id,
                 home_planet_id=home.id,
@@ -1781,7 +2078,7 @@ def plan_logistics(
         planet.id
         for planet in world.owned_planets
         if planet.id != home.id
-        and is_developed(planet, settings, income_limit=income_limit)
+        and phase_developed(planet, settings, income_limit=income_limit)
     }
     bootstrap: dict[int, tuple[int, int, int]] = {}
     for planet in world.owned_planets:
@@ -1843,6 +2140,24 @@ def plan_logistics(
             if home_position is not None and position is not None
             else 0.0
         )
+        phase = early_phase(settings)
+        if planet is not None and phase == EARLY_PHASE_3:
+            # Weak worlds: develop nearest-first (no idle trips).
+            return (
+                distance,
+                planet.factories + planet.mines,
+                -colony_value(planet),
+                planet_id,
+            )
+        if planet is not None and phase == EARLY_PHASE_2:
+            # Good natives first, then the best sustainable tax.
+            choice = best_tax_with_happy_floor(planet)
+            return (
+                0 if planet.natives > 0 else 1,
+                -choice.income,
+                distance,
+                planet_id,
+            )
         return (
             planet.factories + planet.mines if planet is not None else 0,
             -colony_value(planet) if planet is not None else 0.0,
@@ -2103,6 +2418,309 @@ def plan_expansion(
     )
 
 
+class CargoLoad(tuple):
+    """Cargo load tuple: (colonists, supplies, credits)."""
+
+    def __new__(cls, colonists, supplies, credits):
+        obj = super().__new__(
+            cls, (int(colonists), int(supplies), int(credits))
+        )
+        obj.colonists = obj[0]
+        obj.supplies = obj[1]
+        obj.credits = obj[2]
+        return obj
+
+
+def phase2_required_colonists(
+    planet: WorldPlanet, settings: ExpansionSettings | None = None
+) -> int:
+    """Colonists still missing to run 100 factories / 50 mines on *planet*.
+
+    The target is ``min(max(PHASE2_FACTORIES, PHASE2_MINES),
+    colonist_capacity)`` (100 on a temperate world), so a fresh planet needs
+    100 colonists and one that already carries 40 needs 60.  Never negative:
+    a colony at or above the target needs none.
+    """
+    settings = settings or ExpansionSettings()
+    wanted = max(PHASE2_FACTORIES, PHASE2_MINES)
+    wanted = max(
+        settings.develop_colonists_min,
+        min(settings.develop_colonists_max, wanted),
+    )
+    target = min(wanted, max(0, planet.colonist_capacity))
+    return max(0, target - planet.colonists)
+
+
+def phase2_cargo_load(
+    required_colonists: int, hold: int
+) -> CargoLoad:
+    """Phase-2 cargo rule (never loads credits, never more than *hold*).
+
+    * need <= 100 colonists: 100 supplies + 100 colonists (a growing colony);
+    * need > 75 % of the hold: 25 % supplies + 75 % colonists;
+    * otherwise the needed colonists and supplies for the rest of the hold.
+
+    The 100/100 load is capped by a small hold (colonists first, supplies
+    with what is left), so a 70 kt freighter never gets 200 kt of orders.
+    """
+    required = max(0, int(required_colonists))
+    hold = max(0, int(hold))
+    if hold <= 0:
+        return CargoLoad(0, 0, 0)
+    if required <= 100:
+        colonists = min(100, hold)
+        supplies = min(100, hold - colonists)
+        return CargoLoad(colonists, supplies, 0)
+    if required > (hold * 3) // 4:
+        colonists = (hold * 3) // 4
+        supplies = hold - colonists
+        return CargoLoad(colonists, supplies, 0)
+    colonists = min(required, hold)
+    supplies = max(0, hold - colonists)
+    return CargoLoad(colonists, supplies, 0)
+
+
+# Aliases for the phase-2 cargo rule.
+phase2_cargo = phase2_cargo_load
+phase2_load = phase2_cargo_load
+cargo_load_phase2 = phase2_cargo_load
+early_colonist_cargo = phase2_cargo_load
+
+
+def phase2_select_target(
+    candidates: Sequence, *, income_limit: int | None = None
+) -> object | None:
+    """Pick the candidate with best natives and max sustainable tax (floor -5)."""
+    if not candidates:
+        return None
+    ranked = sorted(
+        candidates,
+        key=lambda p: (
+            -int(getattr(p, "natives", 0) or 0),
+            -best_tax_with_happy_floor(
+                p, happy_floor=-5.0, income_limit=income_limit
+            ).income,
+            int(getattr(p, "id", getattr(p, "planet_id", 0)) or 0),
+        ),
+    )
+    return ranked[0]
+
+
+def phase2_targets(world: World, *, radius: float = TWO_TURN_RADIUS) -> list:
+    """Planets within two turns (radius) that are phase-2 targets."""
+    home = _home_planet(world)
+    home_position = None
+    if home is not None:
+        home_position = home.position or world.map.planet_position(home.id)
+    result = []
+    for planet in world.planets.values():
+        position = planet.position or world.map.planet_position(planet.id)
+        if home_position is not None and position is not None:
+            distance = world.map.distance(home_position, position)
+            if distance > radius:
+                continue
+        if getattr(planet, "owner", 0) not in (0, world.player):
+            continue
+        result.append(planet)
+    return result
+
+
+def phase2_development_package(
+    planet: WorldPlanet,
+    settings: ExpansionSettings | None = None,
+    **kwargs,
+) -> DevelopmentPackage:
+    """Development package for phase 2 (100 factories, then 50 mines)."""
+    settings = settings or ExpansionSettings()
+    hold = max(0, int(kwargs.get("ship_cargo", 1000)))
+    colonists_available = int(kwargs.get("colonists_available", 10**9))
+    supplies_available = int(kwargs.get("supplies_available", 10**9))
+    required = phase2_required_colonists(planet, settings)
+    colonists, supplies, _credits = phase2_cargo_load(required, hold)
+    room = max(0, planet.colonist_capacity - planet.colonists)
+    colonists = min(colonists, room, max(0, colonists_available))
+    supplies = min(
+        supplies, max(0, hold - colonists), max(0, supplies_available)
+    )
+    mines = PHASE2_MINES_AFTER_MERLIN if settings.merlin else PHASE2_MINES
+    return DevelopmentPackage(
+        colonists=colonists,
+        supplies=supplies,
+        credits=0,
+        factories_goal=PHASE2_FACTORIES,
+        mines_goal=mines,
+        grade=resource_grade(planet, settings),
+        reason=(
+            f"phase2: {PHASE2_FACTORIES} factories / {mines} mines -> "
+            f"{colonists} colonists, {supplies} supplies"
+        ),
+    )
+
+
+def phase3_cargo_load() -> CargoLoad:
+    """Phase-3 cargo rule: 100 supplies + 100 colonists + 700 credits."""
+    return CargoLoad(PHASE3_COLONISTS, PHASE3_SUPPLIES, PHASE3_CREDITS)
+
+
+# Aliases.
+phase3_cargo = phase3_cargo_load
+phase3_load = phase3_cargo_load
+cargo_load_phase3 = phase3_cargo_load
+
+
+def phase3_nearest_first(items, *, home_position=None) -> list:
+    """Sort weak planets/items nearest-first."""
+    indexed = list(enumerate(items))
+
+    def distance_of(item):
+        pos = None
+        if hasattr(item, "position"):
+            pos = item.position
+        elif isinstance(item, tuple) and len(item) >= 2:
+            pos = item[1]
+        if home_position is not None and pos is not None:
+            try:
+                return world_distance(home_position, pos)
+            except Exception:
+                pass
+        # fallback: try World.map? not available; use euclidean
+        if home_position is not None and pos is not None:
+            try:
+                dx = home_position[0] - pos[0]
+                dy = home_position[1] - pos[1]
+                return (dx * dx + dy * dy) ** 0.5
+            except Exception:
+                pass
+        return 0
+
+    def key(pair):
+        idx, item = pair
+        d = distance_of(item)
+        ident = getattr(item, "id", None)
+        if ident is None and hasattr(item, "planet_id"):
+            ident = item.planet_id
+        if ident is None:
+            ident = idx
+        return (d, ident, idx)
+
+    return [item for _, item in sorted(indexed, key=key)]
+
+
+def order_weak_planets(items, *, home_position=None) -> list:
+    return phase3_nearest_first(items, home_position=home_position)
+
+
+weak_planets_nearest_first = phase3_nearest_first
+phase3_development_order = phase3_nearest_first
+phase3_planet_order = phase3_nearest_first
+
+
+def early_phase(settings: ExpansionSettings | None = None) -> int:
+    """Early-colonisation phase of *settings* (0 when legacy/unknown)."""
+    phase = int(getattr(settings or ExpansionSettings(), "early_phase", 0) or 0)
+    if phase in (EARLY_PHASE_2, EARLY_PHASE_3):
+        return phase
+    return EARLY_PHASE_LEGACY
+
+
+def early_colonisation_package(
+    planet: WorldPlanet,
+    settings: ExpansionSettings | None = None,
+    *,
+    ship_cargo: int = 1000,
+    colonists_available: int = 10**9,
+    supplies_available: int = 10**9,
+    credits_available: int = 10**9,
+) -> DevelopmentPackage:
+    """Cargo of an early-colonisation run under :attr:`early_phase`.
+
+    Phase 2 (pre-Merlin, good natives): 100 factories then 50 mines (100
+    after Merlin); the cargo is :func:`phase2_cargo_load` -- 25 % supplies +
+    75 % colonists when the colony needs more than 75 % of the hold, 100/100
+    when it needs at most 100 colonists -- and never credits.
+    Phase 3 (post-Merlin, weak/empty worlds): 100 supplies + 100 colonists
+    + 700 credits for 100 factories and 100 mines.  A legacy phase keeps the
+    classic :func:`bootstrap_package` values.
+    """
+    settings = settings or ExpansionSettings()
+    phase = early_phase(settings)
+    hold = max(0, ship_cargo)
+    if phase == EARLY_PHASE_2:
+        return phase2_development_package(
+            planet,
+            settings,
+            ship_cargo=hold,
+            colonists_available=colonists_available,
+            supplies_available=supplies_available,
+        )
+    if phase == EARLY_PHASE_3:
+        colonists = min(PHASE3_COLONISTS, hold, max(0, colonists_available))
+        supplies = min(
+            PHASE3_SUPPLIES,
+            max(0, hold - colonists),
+            max(0, supplies_available),
+        )
+        credits = min(PHASE3_CREDITS, max(0, credits_available))
+        return DevelopmentPackage(
+            colonists=colonists,
+            supplies=supplies,
+            credits=credits,
+            factories_goal=PHASE3_FACTORIES,
+            mines_goal=PHASE3_MINES,
+            grade=resource_grade(planet, settings),
+            reason=(
+                f"phase3: {PHASE3_FACTORIES} factories / {PHASE3_MINES} "
+                f"mines -> {colonists} colonists, {supplies} supplies, "
+                f"{credits} mc"
+            ),
+        )
+    return bootstrap_package(
+        planet,
+        settings,
+        ship_cargo=hold,
+        colonists_available=colonists_available,
+        supplies_available=supplies_available,
+        credits_available=credits_available,
+    )
+
+
+def phase_developed(
+    planet: WorldPlanet,
+    settings: ExpansionSettings | None = None,
+    *,
+    income_limit: int | None = None,
+) -> bool:
+    """Developed criterion of the early phase (50-mine phase 2 included).
+
+    Phase 2 counts 100 factories + 50 mines (100 after Merlin) with a
+    non-negative happiness, so a good native world leaves the bootstrap loop
+    and starts producing money earlier than the 100/100 criterion.
+    Otherwise :func:`is_developed` decides.
+    """
+    settings = settings or ExpansionSettings()
+    if early_phase(settings) != EARLY_PHASE_2:
+        return is_developed(planet, settings, income_limit=income_limit)
+    mines = PHASE2_MINES_AFTER_MERLIN if settings.merlin else PHASE2_MINES
+    if planet.factories < PHASE2_FACTORIES or planet.mines < mines:
+        return False
+    colonist, native = tax_rates(planet, income_limit=income_limit)
+    if planet.colonists > 0 and colonist_happiness_delta(planet, colonist) < 0:
+        return False
+    if (
+        planet.natives > 0
+        and planet.species != 5
+        and native_happiness_delta(planet, native) < 0
+    ):
+        return False
+    return True
+
+
+def world_distance(a, b):
+    dx = a[0] - b[0]
+    dy = a[1] - b[1]
+    return (dx * dx + dy * dy) ** 0.5
+
+
 __all__ = [
     "BOVINOID_SPECIES",
     "BOOTSTRAP_CREDITS",
@@ -2172,4 +2790,63 @@ __all__ = [
     "tax_rates",
     "turns_at_warp",
     "warp_for_distance",
+    "MIN_TAXABLE_COLONISTS",
+    "COLONIST_TAX_THRESHOLD",
+    "EARLY_COLONIST_TAX_THRESHOLD",
+    "ONE_MILLION_COLONISTS",
+    "CTAX_ZERO_THRESHOLD",
+    "PHASE2_FACTORIES",
+    "PHASE2_MINES",
+    "PHASE2_MINES_AFTER_MERLIN",
+    "PHASE2_DEVELOPED_FACTORIES",
+    "PHASE2_DEVELOPED_MINES",
+    "PHASE3_FACTORIES",
+    "PHASE3_MINES",
+    "PHASE3_SUPPLIES",
+    "PHASE3_COLONISTS",
+    "PHASE3_CREDITS",
+    "PHASE3_NO_IDLE_RETURN",
+    "TaxChoice",
+    "CargoLoad",
+    "colonist_tax_allowed",
+    "early_colonist_phase",
+    "colonist_tax_is_zero",
+    "is_very_good_tax_planet",
+    "is_good_tax_planet",
+    "very_good_tax_planet",
+    "is_very_good_planet",
+    "good_tax_planet",
+    "best_tax_with_happy_floor",
+    "best_tax_with_floor",
+    "max_tax_with_happy_floor",
+    "sustainable_tax",
+    "best_tax_floor",
+    "phase2_required_colonists",
+    "phase2_cargo_load",
+    "phase2_cargo",
+    "phase2_load",
+    "cargo_load_phase2",
+    "early_colonist_cargo",
+    "phase2_select_target",
+    "phase2_targets",
+    "phase2_development_package",
+    "phase3_cargo_load",
+    "phase3_cargo",
+    "phase3_load",
+    "cargo_load_phase3",
+    "phase3_nearest_first",
+    "order_weak_planets",
+    "weak_planets_nearest_first",
+    "phase3_development_order",
+    "phase3_planet_order",
+    "ENGINE_ROLE_PHASE",
+    "ENGINE_REQUIRED_WARP",
+    "ENGINE_POLICY_ROLES",
+    "engine_fuel_table",
+    "EARLY_PHASE_LEGACY",
+    "EARLY_PHASE_2",
+    "EARLY_PHASE_3",
+    "early_phase",
+    "early_colonisation_package",
+    "phase_developed",
 ]

@@ -176,6 +176,45 @@ class ConfigTests(TempDirTest):
             "plist-22", arena.match_id(self._config(shiplist="PLIST 22"))
         )
 
+    def test_archive_id_defaults_to_match_id_and_accepts_a_probe_name(self):
+        config = self._config()
+        self.assertEqual(arena.archive_id(config), arena.match_id(config))
+        probe = self._config(archive_name="17_dec_001_50t_early_romulus")
+        self.assertEqual(
+            arena.archive_id(probe), "17_dec_001_50t_early_romulus"
+        )
+        # A probe name renames the archive, not the configuration identity.
+        self.assertEqual(arena.match_id(probe), arena.match_id(config))
+
+    def test_archive_name_is_one_safe_path_component(self):
+        for name in ("", "   ", ".", "..", "a/b", "a\\b", " a", "a\nb"):
+            with self.subTest(name=name):
+                with self.assertRaises(arena.MatchError):
+                    arena.validate_config(self._config(archive_name=name))
+        validated = arena.validate_config(
+            self._config(archive_name="17_dec_001_50t_early_romulus")
+        )
+        self.assertEqual(
+            validated.archive_name, "17_dec_001_50t_early_romulus"
+        )
+
+    def test_context_work_keeps_match_id_and_archive_uses_probe_name(self):
+        config = arena.validate_config(
+            self._config(
+                archive_name="17_dec_001_50t_early_romulus", vpa_replay=False
+            )
+        )
+        with mock.patch.object(arena, "fizz_path", return_value=FIZZ):
+            context = arena._create_context(config)
+        self.assertEqual(context.match_id, "17_dec_001_50t_early_romulus")
+        self.assertEqual(
+            context.archive,
+            config.out_dir / "17_dec_001_50t_early_romulus",
+        )
+        self.assertEqual(
+            context.work, config.work_dir / arena.match_id(config)
+        )
+
     def test_validate_resolves_paths_and_races(self):
         config = arena.validate_config(self._config(bot_races="1-3"))
         self.assertEqual(config.bot_races, (1, 2, 3))
@@ -269,6 +308,19 @@ class StateTests(TempDirTest):
         self.assertEqual(state["config"]["series_name"], "run-0004")
         match = arena.build_match_json(context, state, [], finished=False)
         self.assertEqual(match["series"], "run-0004")
+
+    def test_probe_name_is_the_match_identity_in_json_and_report(self):
+        context = self._context()
+        context.config.archive_name = "17_dec_001_50t_early_romulus"
+        context.match_id = "17_dec_001_50t_early_romulus"
+        context.archive = self.tmp / "out" / "17_dec_001_50t_early_romulus"
+        state = arena.new_state(context)
+        match = arena.build_match_json(context, state, [], finished=False)
+        self.assertEqual(match["match_id"], "17_dec_001_50t_early_romulus")
+        self.assertEqual(match["archive_dir"], str(context.archive))
+        report = arena.build_report(context, match)
+        self.assertIn("17_dec_001_50t_early_romulus", report)
+        self.assertIn("--archive-name 17_dec_001_50t_early_romulus", report)
 
     def test_reconcile_equal_turn(self):
         state = {"completed": 3}
@@ -1115,7 +1167,17 @@ class CliTests(TempDirTest):
         self.assertEqual(args.turns, 100)
         self.assertEqual(args.bot_races, "1-6")
         self.assertEqual(args.opponent, "romulus")
+        self.assertIsNone(args.archive_name)
         self.assertTrue(args.vpa_replay)
+
+    def test_archive_name_flag_reaches_the_config(self):
+        args = arena.build_parser().parse_args(
+            ["--archive-name", "17_dec_001_50t_early_romulus"]
+        )
+        self.assertEqual(
+            arena.config_from_args(args).archive_name,
+            "17_dec_001_50t_early_romulus",
+        )
 
     def test_config_from_args_flags(self):
         args = arena.build_parser().parse_args(

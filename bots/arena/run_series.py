@@ -16,6 +16,13 @@ CLI::
 
     python -m bots.arena.run_series --seeds 1001-1010 --turns 100
     python -m bots.arena.run_series --seeds 1001-1010 --no-reports
+    python -m bots.arena.run_series --seeds 1001 --series-id \
+        17_dec_001_50t_early_romulus
+
+With ``--series-id`` the match archives are named after it (probe
+convention): the id itself for one seed, ``<id>_s<seed>`` for several.  The
+scratch work directory keeps the derived match id.  Without ``--series-id``
+nothing changes.
 
 Standard library only.
 """
@@ -42,15 +49,16 @@ from bots.arena.run_match import (  # noqa: E402
     DEFAULT_WORK_DIR,
     MatchConfig,
     MatchError,
+    archive_id,
     compress_races,
     match_id,
     read_json,
     run_match,
     split_races,
+    validate_archive_name,
     validate_config,
     write_json,
 )
-from bots.tools.bot_metrics import parse_races  # noqa: E402
 
 __all__ = [
     "DEFAULT_SEEDS",
@@ -83,6 +91,11 @@ class SeriesConfig:
     series_id: str | None = None
     reports: bool = True
     retries: int = 1
+    #: Name the match archives after ``series_id`` (probe convention) instead
+    #: of the derived match id.  A single seed gets the series id verbatim,
+    #: several seeds get ``<series_id>_s<seed>``.  Panels opt out: their
+    #: archives are addressed by the stable match id.
+    probe_names: bool = True
     match: MatchConfig = field(default_factory=MatchConfig)
 
     def identifier(self) -> str:
@@ -94,6 +107,14 @@ class SeriesConfig:
             f"-{self.match.opponent}-r{self.bot_race_count}of{RACE_COUNT}"
         )
 
+    def archive_name(self, seed: int) -> str | None:
+        """Explicit archive name for one seed, or ``None`` for the match id."""
+        if not self.probe_names or not self.series_id:
+            return None
+        if len(self.seeds) == 1:
+            return validate_archive_name(self.series_id)
+        return validate_archive_name(f"{self.series_id}_s{seed}")
+
     def as_dict(self) -> dict:
         match = self.match.as_dict()
         match.pop("seed", None)
@@ -102,6 +123,7 @@ class SeriesConfig:
             "bot_race_count": self.bot_race_count,
             "reports": self.reports,
             "retries": self.retries,
+            "probe_names": self.probe_names,
             **match,
         }
 
@@ -318,6 +340,10 @@ def run_series(config: SeriesConfig, *, runner=None, log=print) -> dict:
     """Run every seed of the series and write its summary."""
     if not config.seeds:
         raise MatchError("no seeds selected")
+    # Probe archive names are user supplied: validate them before any
+    # directory (the series dir uses the same id) is created.
+    for seed in config.seeds:
+        config.archive_name(seed)
     # Self-play can put every race on the bot seat ("all against all");
     # against Romulus at least one race must stay for the opponent.
     maximum = RACE_COUNT if config.match.opponent == "self" else RACE_COUNT - 1
@@ -356,9 +382,13 @@ def run_series(config: SeriesConfig, *, runner=None, log=print) -> dict:
             seed=seed,
             bot_races=races,
             series_name=config.identifier(),
+            archive_name=config.archive_name(seed),
         )
-        identifier = match_id(match_config)
+        identifier = archive_id(match_config)
         archive = Path(match_config.out_dir) / identifier
+        # The scratch directory is always keyed by the match id, even when
+        # the archive is named after the probe.
+        work = Path(match_config.work_dir) / match_id(match_config)
         mp_races, opponent_races = split_races(races, match_config.opponent)
         if _archive_has_content(archive) and not match_config.force:
             log(f"skip {identifier}: archive already exists")
@@ -395,7 +425,6 @@ def run_series(config: SeriesConfig, *, runner=None, log=print) -> dict:
         except Exception as exc:  # noqa: BLE001 - one match must not stop a series
             exit_code, error = 2, f"{type(exc).__name__}: {exc}"
         saved = read_json(archive / "match.json")
-        work = Path(match_config.work_dir) / identifier
         if saved:
             _append_metrics(archive, seed, _metrics_history(config))
         digest_seconds = None

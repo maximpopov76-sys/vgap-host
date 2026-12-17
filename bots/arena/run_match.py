@@ -47,7 +47,10 @@ CLI
 
 ``--out`` is the *parent* of the archive directory; the match id is derived
 from seed, turns, opponent, race split and ship list, so the same command
-finds the same match again for ``--resume``.
+finds the same match again for ``--resume``.  ``--archive-name`` replaces the
+archive directory name (the probe convention, e.g.
+``17_dec_001_50t_early_romulus``) while the scratch work directory stays
+keyed by the match id.
 """
 
 from __future__ import annotations
@@ -100,6 +103,7 @@ __all__ = [
     "ALL_RACES",
     "BOT_SEAT_INPUT_FILES",
     "align_collected_tokens",
+    "archive_id",
     "archive_vpa_client",
     "DEFAULT_OUT_DIR",
     "DEFAULT_WORK_DIR",
@@ -132,6 +136,7 @@ __all__ = [
     "run_match",
     "split_races",
     "sync_client_game_data",
+    "validate_archive_name",
     "validate_config",
     "write_archive_analysis",
 ]
@@ -530,6 +535,10 @@ class MatchConfig:
     opponent: str = "romulus"
     #: Series identifier of the run this match belongs to (sidebar "run").
     series_name: str | None = None
+    #: Explicit archive directory name (the probe convention, e.g.
+    #: ``17_dec_001_50t_early_romulus``).  ``None`` keeps :func:`match_id`;
+    #: the scratch work directory is always keyed by the match id.
+    archive_name: str | None = None
     shiplist: str | None = None
     work_dir: Path = DEFAULT_WORK_DIR
     out_dir: Path = DEFAULT_OUT_DIR
@@ -553,6 +562,7 @@ class MatchConfig:
             "bot_races": list(self.bot_races),
             "opponent": self.opponent,
             "series_name": self.series_name,
+            "archive_name": self.archive_name,
             "shiplist": self.shiplist,
             "work_dir": str(self.work_dir),
             "out_dir": str(self.out_dir),
@@ -577,6 +587,8 @@ def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
         raise MatchError(f"opponent must be 'romulus' or 'self', got {config.opponent!r}")
     races = parse_races(config.bot_races)
     split_races(races, config.opponent)
+    if config.archive_name is not None:
+        config.archive_name = validate_archive_name(config.archive_name)
 
     work = Path(config.work_dir).expanduser().resolve()
     out = Path(config.out_dir).expanduser().resolve()
@@ -662,6 +674,46 @@ def match_id(config: MatchConfig) -> str:
         f"s{config.seed}-t{config.turns}-{config.opponent}"
         f"-r{compress_races(config.bot_races)}-{shiplist or 'std'}"
     )
+
+
+def validate_archive_name(name: str) -> str:
+    """Reject an archive name that is not one safe path component.
+
+    The archive name is user supplied (a probe name such as
+    ``17_dec_001_50t_early_romulus``), so it must never be able to escape
+    ``--out`` or collide with a parent/current directory.
+    """
+    if not isinstance(name, str):
+        raise MatchError(
+            f"archive name must be a string, got {type(name).__name__}"
+        )
+    if not name.strip():
+        raise MatchError("archive name must not be empty")
+    if name != name.strip():
+        raise MatchError(
+            f"archive name must not have surrounding whitespace: {name!r}"
+        )
+    if name in (".", "..") or "/" in name or "\\" in name or "\x00" in name:
+        raise MatchError(
+            f"archive name must be a single path component: {name!r}"
+        )
+    if any(ord(char) < 32 for char in name):
+        raise MatchError(
+            f"archive name must not contain control characters: {name!r}"
+        )
+    return name
+
+
+def archive_id(config: MatchConfig) -> str:
+    """Directory name of the archive: explicit probe name or match id.
+
+    ``archive_name`` only renames the durable archive; :func:`match_id` keeps
+    naming the scratch work directory and the configuration identity, so two
+    runs of the same configuration still find the same resume state.
+    """
+    if config.archive_name:
+        return validate_archive_name(config.archive_name)
+    return match_id(config)
 
 
 # ---------------------------------------------------------------------------
@@ -1840,6 +1892,11 @@ def build_report(context: MatchContext, match: dict) -> str:
         f"--bot-races {compress_races(context.mp_races)} "
         f"--opponent {match['opponent']}"
         + (f" --shiplist {match['shiplist']}" if match["shiplist"] else "")
+        + (
+            f" --archive-name {context.config.archive_name}"
+            if context.config.archive_name
+            else ""
+        )
         + " --resume",
         "```",
         "",
@@ -2079,9 +2136,12 @@ def sync_archive(
 # The match
 # ---------------------------------------------------------------------------
 def _create_context(config: MatchConfig) -> MatchContext:
+    # The work directory stays keyed by the configuration id: a probe name
+    # only renames the durable archive, so resume and dedup are unchanged.
     identifier = match_id(config)
+    archive_name = archive_id(config)
     work = Path(config.work_dir) / identifier
-    archive = Path(config.out_dir) / identifier
+    archive = Path(config.out_dir) / archive_name
     if (
         work == archive
         or work in archive.parents
@@ -2096,7 +2156,7 @@ def _create_context(config: MatchConfig) -> MatchContext:
     vpa_dir = Path(vpa_dir_raw).expanduser().resolve() if vpa_dir_raw else DEFAULT_VPA_DIR
     return MatchContext(
         config=config,
-        match_id=identifier,
+        match_id=archive_name,
         work=work,
         archive=archive,
         game=work / "game",
@@ -2398,7 +2458,7 @@ def run_match(
                         f"nothing to resume: {context.state_path} is missing"
                     )
                 saved = state.get("config", {})
-                for key in ("seed", "turns", "opponent"):
+                for key in ("seed", "turns", "opponent", "archive_name"):
                     if saved.get(key) != config.as_dict().get(key):
                         raise MatchError(
                             f"resume configuration mismatch for {key}: "
@@ -2519,6 +2579,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="parent directory of the archive (default arena/matches)",
     )
     parser.add_argument(
+        "--archive-name",
+        default=None,
+        help=(
+            "archive directory name instead of the derived match id "
+            "(probe convention, e.g. 17_dec_001_50t_early_romulus); the "
+            "scratch work directory stays keyed by the match id"
+        ),
+    )
+    parser.add_argument(
         "--work-dir",
         type=Path,
         default=None,
@@ -2568,6 +2637,7 @@ def config_from_args(args: argparse.Namespace) -> MatchConfig:
         turns=args.turns,
         bot_races=parse_races(args.bot_races),
         opponent=args.opponent,
+        archive_name=args.archive_name,
         shiplist=args.shiplist,
         work_dir=args.work_dir or DEFAULT_WORK_DIR,
         out_dir=args.out,

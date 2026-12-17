@@ -298,6 +298,9 @@ def series_config(config: PanelConfig) -> SeriesConfig:
         bot_race_count=config.bot_race_count,
         series_dir=config.series_out(),
         series_id=f"panel-{config.label}",
+        # A panel is not a probe: its archives keep the derived match id, so
+        # baseline/candidate directories stay addressable by match.json.
+        probe_names=False,
         reports=config.reports,
         retries=max(0, config.retries),
         match=match,

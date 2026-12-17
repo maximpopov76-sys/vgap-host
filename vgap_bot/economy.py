@@ -425,13 +425,29 @@ def _colonist_delta(planet: WorldPlanet, tax: int) -> float:
 
 
 def _native_delta(planet: WorldPlanet, tax: int) -> float:
-    """Expected NHAPPY change (PHost formula without native government)."""
+    """Expected NHAPPY change, PHost ``FORMULAS.DOC`` formula.
+
+    ``Trunc(5 + Native_gov_number/2 - Sqrt(Native_clans/10000)
+    - (Mines + Factories)/200 - Native_tax*0.85)``, plus 10 for Avian
+    natives.  ``Ngov`` is the government number from the planet record
+    (0/absent counts as 1, the weakest government).  PHost truncates the
+    final value, but this helper returns the raw value: requiring the raw
+    change to be ``>= 0`` is stricter than the truncation and guarantees
+    that a chosen tax never lowers native happiness.
+    """
+    government = max(1, planet.planet.Ngov)
+    avian = 10 if planet.species == 4 else 0
     return (
-        5
+        5 + government / 2 + avian
         - math.sqrt(max(0, planet.natives) / 10000)
         - (planet.mines + planet.factories) / 200
         - tax * 0.85
     )
+
+
+def native_happiness_delta(planet: WorldPlanet, tax: int) -> float:
+    """PHost NHAPPY change for *tax* (see :func:`_native_delta`)."""
+    return _native_delta(planet, tax)
 
 
 # ---------------------------------------------------------------------------
@@ -562,6 +578,20 @@ def colonist_tax_income(
     return (base * tax_rate + 50) // 100
 
 
+def native_tax_due(planet: WorldPlanet, tax: int) -> int:
+    """PHost ``Natives_due``: natives that can pay *tax*.
+
+    ``Round(Native_clans * Native_gov_number * Native_tax / 5000)``.  The
+    native tax income is limited by this value and by the number of
+    colonist clans on the planet, because PHost pays
+    ``Min(Colonist_clans, Natives_due)``.
+    """
+    if tax <= 0 or planet.natives <= 0 or planet.species == 5:
+        return 0
+    government = max(1, planet.planet.Ngov)
+    return (planet.natives * government * tax + 2500) // 5000
+
+
 def native_tax_income(
     planet: WorldPlanet, tax: int, *, tax_rate: int = 100
 ) -> int:
@@ -575,8 +605,7 @@ def native_tax_income(
         return 0
     if planet.native_happiness < 30:
         return 0
-    government = max(1, planet.planet.Ngov)
-    due = (planet.natives * government * tax + 2500) // 5000
+    due = native_tax_due(planet, tax)
     insectoid = 2 if planet.species == 6 else 1
     base = min(planet.colonists, due)
     return (base * insectoid * tax_rate + 50) // 100
@@ -865,15 +894,47 @@ def choose_native_tax(
     *colonist_tax* is the already chosen colonist rate: both taxes share
     the planet's ``MaxPlanetaryIncome`` cap, so natives are only taxed when
     they add income on top of the colonists (E8).
+
+    The target is the largest rate whose predicted NHAPPY change is at
+    least the policy margin.  ``growth`` and ``balanced`` use a margin of
+    **0** here (not the +2 colonist-growth margin): a native colony may be
+    taxed up to the point where happiness stops falling, which is the user
+    rule for rich native worlds.  ``max`` keeps its documented -1 margin
+    above ``happy_target``.  Because the target only depends on the current
+    structures and native population, it moves monotonically (structures
+    grow -> target falls, never bounces back up), so a rate is not raised
+    and dropped again on the next turns.
     """
     if planet.natives <= 0 or planet.species == 5:
         return 0
+    # Maximum-sustainable native tax needs a happiness budget we can trust:
+    # a strong native government (SPI 8/9) or an industrial native credit
+    # colony (100+ factories and mines) that has not reached the colonist
+    # tax threshold yet.  Young colonies with a weak government keep the
+    # classic happiness-margin policy -- the government term is not certain
+    # enough there and squeezing them at the maximum rate only costs
+    # happiness (the ladder's barely settled native worlds diverge).
+    aggressive = planet.planet.Ngov >= 8 or (
+        planet.factories >= 100
+        and planet.mines >= 100
+        and planet.colonists < MIN_TAXABLE_COLONIST_CLANS
+    )
     margin = tax_margin(
         settings.tax_policy,
         planet.native_happiness,
         happy_target=settings.happy_target,
     )
-    base_delta = _native_delta(planet, 0)
+    if aggressive:
+        margin = min(0.0, margin)
+        base_delta = _native_delta(planet, 0)
+    else:
+        # Legacy estimate: no government term, so a young colony is not
+        # squeezed on an uncertain government number.
+        base_delta = (
+            5
+            - math.sqrt(max(0, planet.natives) / 10000)
+            - (planet.mines + planet.factories) / 200
+        )
     target = _desired_tax(
         planet.planet.Ntax,
         base_delta,
@@ -899,6 +960,121 @@ def choose_native_tax(
         limit,
     )
     return _target_cap(target, settings.native_tax_target)
+
+
+def native_tax_colonist_target(
+    planet: WorldPlanet,
+    settings: EconomySettings | None = None,
+    *,
+    native_tax: int | None = None,
+    tax_rate: int = 100,
+    income_limit: int | None = None,
+) -> int:
+    """Colonist clans needed to saturate the native tax of *planet*.
+
+    PHost pays native tax on ``Min(Colonist_clans, Natives_due)``, so the
+    income stops growing once the colonist count reaches ``Natives_due``
+    (or the ``MaxPlanetaryIncome`` share when *income_limit* is given).
+    The result is bounded by :attr:`WorldPlanet.colonist_capacity` and is 0
+    when the natives cannot pay (none, amorphous, unhappy, tax 0).
+
+    This is the "how many colonists should logistics bring" number: for a
+    rich native world it is usually far above the 100-colonist bootstrap and
+    far below the climate capacity.
+    """
+    settings = settings or EconomySettings()
+    if planet.natives <= 0 or planet.species == 5:
+        return 0
+    if planet.native_happiness < 30:
+        return 0
+    tax = (
+        choose_native_tax(planet, settings, tax_rate=tax_rate)
+        if native_tax is None
+        else max(0, min(100, int(native_tax)))
+    )
+    due = native_tax_due(planet, tax)
+    if due <= 0:
+        return 0
+    if income_limit is not None and income_limit >= 0:
+        # Income is linear in the colonist count up to the cap; the exact
+        # PHost rounding can only make the ceiling one clan safer.
+        insectoid = 2 if planet.species == 6 else 1
+        per_clan = max(1, insectoid * max(1, tax_rate))
+        cap_clans = (max(0, income_limit) * 100 + per_clan - 1) // per_clan
+        due = min(due, cap_clans)
+    return min(max(0, planet.colonist_capacity), due)
+
+
+def native_tax_colonist_need(
+    planet: WorldPlanet,
+    settings: EconomySettings | None = None,
+    *,
+    native_tax: int | None = None,
+    tax_rate: int = 100,
+    income_limit: int | None = None,
+) -> int:
+    """Colonist clans still missing before native tax income saturates.
+
+    Zero once the colony has reached the colonist-tax threshold (10,000
+    clans / one million people): from there the colonist tax is the main
+    revenue and a freighter is better spent on the colony's industry than
+    on saturating a secondary native tax.
+    """
+    if planet.colonists >= MIN_TAXABLE_COLONIST_CLANS:
+        return 0
+    return max(
+        0,
+        native_tax_colonist_target(
+            planet,
+            settings,
+            native_tax=native_tax,
+            tax_rate=tax_rate,
+            income_limit=income_limit,
+        )
+        - planet.colonists,
+    )
+
+
+def native_tax_income_potential(
+    planet: WorldPlanet,
+    settings: EconomySettings | None = None,
+    *,
+    native_tax: int | None = None,
+    tax_rate: int = 100,
+    limit: int | None = None,
+) -> int:
+    """Native tax income at the saturation colonist target (MC/turn).
+
+    Uses the PHost ``Natives_due`` formula and the colonist target of
+    :func:`native_tax_colonist_target`, i.e. the income the planet can pay
+    once logistics has delivered enough colonists -- not merely what the
+    handful of colonists present today collect.  *limit* applies the
+    shared ``MaxPlanetaryIncome`` cap.
+    """
+    settings = settings or EconomySettings()
+    if planet.natives <= 0 or planet.species == 5:
+        return 0
+    if planet.native_happiness < 30:
+        return 0
+    tax = (
+        choose_native_tax(planet, settings, tax_rate=tax_rate, limit=limit)
+        if native_tax is None
+        else max(0, min(100, int(native_tax)))
+    )
+    due = native_tax_due(planet, tax)
+    target = native_tax_colonist_target(
+        planet,
+        settings,
+        native_tax=tax,
+        tax_rate=tax_rate,
+    )
+    if target <= 0 or due <= 0:
+        return 0
+    insectoid = 2 if planet.species == 6 else 1
+    income = (min(target, due) * insectoid * tax_rate + 50) // 100
+    if limit is not None:
+        income = min(income, max(0, limit))
+    return income
 
 
 # ---------------------------------------------------------------------------
@@ -1824,7 +2000,12 @@ __all__ = [
     "hisser_count",
     "hisser_gain",
     "max_planetary_income",
+    "native_happiness_delta",
+    "native_tax_colonist_need",
+    "native_tax_colonist_target",
+    "native_tax_due",
     "native_tax_income",
+    "native_tax_income_potential",
     "plan_base",
     "plan_economy",
     "plan_ships",

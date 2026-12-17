@@ -37,6 +37,10 @@ from .economy import (
     EconomySettings,
     choose_colonist_tax,
     choose_native_tax,
+    native_happiness_delta,
+    native_tax_colonist_need,
+    native_tax_colonist_target,
+    native_tax_income_potential,
     planet_tax_income,
     world_income_limit,
 )
@@ -662,7 +666,14 @@ def colonist_goal(
     *,
     mines: int | None = None,
 ) -> int:
-    """Colonists a colony needs to run its factories and mines (E10)."""
+    """Colonists a colony needs to run its factories and mines (E10).
+
+    A native tax base also needs enough colonists to saturate its native
+    tax income (``Min(Colonist_clans, Natives_due)``): the structural goal
+    is raised to :func:`vgap_bot.economy.native_tax_colonist_target`, still
+    bounded by the climate capacity.  Without natives the goal is exactly
+    the old ``develop_colonists_*`` one.
+    """
     settings = settings or ExpansionSettings()
     mines = mines_goal(planet, settings) if mines is None else mines
     wanted = max(settings.develop_factories, mines)
@@ -670,7 +681,8 @@ def colonist_goal(
         settings.develop_colonists_min,
         min(settings.develop_colonists_max, wanted),
     )
-    return min(max(1, planet.colonist_capacity), wanted)
+    capacity = max(1, planet.colonist_capacity)
+    return min(capacity, wanted)
 
 
 @dataclass(frozen=True)
@@ -922,14 +934,9 @@ def colonist_happiness_delta(planet: WorldPlanet, tax: int) -> float:
     )
 
 
-def native_happiness_delta(planet: WorldPlanet, tax: int) -> float:
-    """PHost NHAPPY change for *tax* (same formula as economy.py)."""
-    return (
-        5
-        - math.sqrt(max(0, planet.natives) / 10000)
-        - (planet.mines + planet.factories) / 200
-        - tax * 0.85
-    )
+# ``native_happiness_delta`` is imported from economy: one PHost formula
+# (including the native government number and the Avian bonus) for both
+# planners.
 
 
 def colonist_tax_allowed(planet: WorldPlanet) -> bool:
@@ -2257,6 +2264,15 @@ def plan_logistics(
                 colonist_need, _supply_need = development_need(
                     planet, settings
                 )
+                # A developed native credit colony keeps receiving colonists
+                # until its native tax income saturates: the bootstrap 100 is
+                # not the end of the run.
+                colonist_need = max(
+                    colonist_need,
+                    native_tax_colonist_need(
+                        planet, income_limit=income_limit
+                    ),
+                )
                 colonists = min(
                     max(0, free - supplies),
                     colonist_need,
@@ -2490,12 +2506,13 @@ early_colonist_cargo = phase2_cargo_load
 def phase2_select_target(
     candidates: Sequence, *, income_limit: int | None = None
 ) -> object | None:
-    """Pick the candidate with best natives and max sustainable tax (floor -5)."""
+    """Pick the best native credit centre (expected native tax first)."""
     if not candidates:
         return None
     ranked = sorted(
         candidates,
         key=lambda p: (
+            -native_tax_income_potential(p, limit=income_limit),
             -int(getattr(p, "natives", 0) or 0),
             -best_tax_with_happy_floor(
                 p, happy_floor=-5.0, income_limit=income_limit
@@ -2535,8 +2552,18 @@ def phase2_development_package(
     hold = max(0, int(kwargs.get("ship_cargo", 1000)))
     colonists_available = int(kwargs.get("colonists_available", 10**9))
     supplies_available = int(kwargs.get("supplies_available", 10**9))
-    required = phase2_required_colonists(planet, settings)
+    # The structural need (100 factories, then 50/100 mines) and the native
+    # tax saturation target are served by the same run: a rich native world
+    # keeps receiving colonist batches instead of stopping at the first 100.
+    required = max(
+        phase2_required_colonists(planet, settings),
+        native_tax_colonist_need(planet),
+    )
     colonists, supplies, _credits = phase2_cargo_load(required, hold)
+    if required <= 0:
+        # Nothing is missing: do not keep pouring colonists into a
+        # saturated native colony through the "need <= 100" rule.
+        colonists = 0
     room = max(0, planet.colonist_capacity - planet.colonists)
     colonists = min(colonists, room, max(0, colonists_available))
     supplies = min(
@@ -2660,6 +2687,17 @@ def early_colonisation_package(
             max(0, hold - colonists),
             max(0, supplies_available),
         )
+        # A native credit world keeps getting colonist batches up to its
+        # native tax saturation point, using the rest of the hold after the
+        # classic 100 supplies.  Phase 3 may still carry credits.
+        native_need = native_tax_colonist_need(planet)
+        if native_need > colonists:
+            extra = min(
+                native_need - colonists,
+                max(0, hold - colonists - supplies),
+                max(0, colonists_available - colonists),
+            )
+            colonists += extra
         credits = min(PHASE3_CREDITS, max(0, credits_available))
         return DevelopmentPackage(
             colonists=colonists,
@@ -2778,6 +2816,9 @@ __all__ = [
     "known_planet_positions",
     "mines_goal",
     "native_happiness_delta",
+    "native_tax_colonist_need",
+    "native_tax_colonist_target",
+    "native_tax_income_potential",
     "planet_target_score",
     "plan_cargo",
     "plan_coverage",

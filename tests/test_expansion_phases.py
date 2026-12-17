@@ -28,6 +28,7 @@ from vgap_bot.expansion import (
     early_colonist_phase,
     early_colonisation_package,
     is_very_good_tax_planet,
+    native_tax_colonist_target,
     order_weak_planets,
     phase2_cargo_load,
     phase2_development_package,
@@ -334,18 +335,21 @@ class EarlyPhasePolicyTests(unittest.TestCase):
         self.assertEqual(package.factories_goal, 100)
         self.assertEqual(package.mines_goal, 100)
 
-    def test_phase2_native_colony_gets_100_100(self):
-        # A native world that needs at most 100 colonists: 100 supplies +
-        # 100 colonists, never credits.
+    def test_phase2_native_colony_keeps_getting_colonists(self):
+        # A native world is a credit centre: the first 100 colonists are not
+        # the end.  It receives colonist batches up to the native-tax
+        # saturation target, never credits.
         planet = make_planet(
-            Id=1, pNum=1, natives=100_000, nrace=6, Ngov=5, temp=50
+            Id=1, pNum=1, natives=100_000, nrace=6, Ngov=8, temp=50
         )
         settings = ExpansionSettings(early_phase=EARLY_PHASE_2)
         package = early_colonisation_package(
             planet, settings, ship_cargo=1000
         )
-        self.assertEqual(package.colonists, 100)
-        self.assertEqual(package.supplies, 100)
+        target = native_tax_colonist_target(planet)
+        self.assertGreater(target, 100)
+        self.assertEqual(package.colonists, target)
+        self.assertGreater(package.supplies, 0)
         self.assertEqual(package.credits, 0)
         self.assertEqual(package.factories_goal, 100)
         self.assertEqual(package.mines_goal, 50)

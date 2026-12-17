@@ -639,7 +639,14 @@ class IncomeCapTests(unittest.TestCase):
             Nhappy=100,
         )
         settings = EconomySettings()
-        colonist = choose_colonist_tax(planet, settings, limit=5000)
+        # A colonist rate of 9 already makes 9000 MC on a million clans, so
+        # the shared 5000 MC cap leaves no room for the native tax.  (The
+        # old test used the colonist rate the policy picked -- 0 for a
+        # million colonists -- and expected natives to be zeroed by the old
+        # government-less native formula; with the PHost government term the
+        # natives do earn 300 MC, so the cap has to be filled honestly.)
+        colonist = 9
+        self.assertGreaterEqual(colonist_tax_income(planet, colonist), 5000)
         native = choose_native_tax(
             planet, settings, limit=5000, colonist_tax=colonist
         )

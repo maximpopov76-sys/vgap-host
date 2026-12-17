@@ -82,16 +82,26 @@
 проверяет результат. Реализацию (код, генераторы, тесты) пишут
 субагенты.
 
-На текущий момент в проекте подключена **ровно одна модель субагентов**:
+На текущий момент в проекте используется **приоритетный список бесплатных
+моделей субагентов** (выбор по бенчмарку 2026-12-17: 13 бесплатных Go/API,
+все 37/37, ранжирование по эффективности/компактности; платные не вызывать):
 
-```
-opencode-go/subq-savant-1.4-free   (SubQ Savant 1.4 Free)
-```
+1. `opencode-go/iceman-contributor-free` — primary
+2. `opencode/mimo-v2.6-flash-free`
+3. `opencode/deepseek-v4.1-flash-free`
+4. `opencode/iceman-free`
+5. `opencode/tidepool-alpha-free`
+6. `opencode/nemotron-3.5-lightning-free`
+7. `opencode-go/subq-savant-1.4-free`
+8. `opencode/subq-savant-1.4-free`
+9. `opencode/hy4-flash-free`
+10. `opencode/flint-v1.1-free`
+11. `opencode-go/beam-contributor` (free contributor, исключение без `free` в ID)
+12. `opencode/muse-ember-1.1-free`
+13. `opencode/nemotron-3.5-super-vl-free`
 
-Пока работаем только с ней; смена модели фиксируется в `PROCESS.md` §8
-и `STATUS.md`. Подробности процесса — `PROCESS.md` §8.
-(Смена 2026-12-09 по прямому указанию пользователя: возвращена
-`opencode-go/subq-savant-1.4-free`.)
+При недоступности primary берётся следующая по списку. Подробности процесса —
+`PROCESS.md` §8.
 
 ### 12. Поиск данных VGA Planets: сначала DOS_F
 
@@ -119,3 +129,4 @@ opencode-go/subq-savant-1.4-free   (SubQ Savant 1.4 Free)
 | 1.0 | 2026-12-07 | Первая редакция |
 | 1.1 | 2026-12-08 | Добавлена статья 11 «Оркестрация: код пишут субагенты» по прямому указанию пользователя; зафиксирована единственная модель субагентов `opencode-go/subq-savant-1.4-free` |
 | 1.2 | 2026-12-08 | Добавлена статья 12 «Поиск данных VGA Planets: сначала DOS_F» по прямому указанию пользователя; первая точка поиска — индекс-база `specs/dosf-index/` |
+| 1.3 | 2026-12-17 | Статья 11: одна модель субагентов заменена приоритетным списком бесплатных Go/API-моделей по бенчмарку (13 моделей, 37/37; primary — `opencode-go/iceman-contributor-free`) |

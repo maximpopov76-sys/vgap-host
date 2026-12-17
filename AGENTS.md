@@ -9,8 +9,24 @@
      связи ждать восстановления и продолжать, НЕ переключать оркестратор на
      SubQ (SubQ-оркестратор слаб); смена модели оркестратора — только по
      прямой директиве пользователя;
-   - единственная модель субагентов — `opencode-go/subq-savant-1.4-free`
-     (GO:subQ); SubQ работает только как субагент, другая модель не выбирается;
+   - модель субагентов выбирается по приоритетному списку бесплатных моделей
+     (платные не вызывать; бенчмарк 2026-12-17: 13 бесплатных Go/API, все
+     37/37, ранжирование по эффективности/компактности кода):
+     1. `opencode-go/iceman-contributor-free` — primary;
+     2. `opencode/mimo-v2.6-flash-free`;
+     3. `opencode/deepseek-v4.1-flash-free`;
+     4. `opencode/iceman-free`;
+     5. `opencode/tidepool-alpha-free`;
+     6. `opencode/nemotron-3.5-lightning-free`;
+     7. `opencode-go/subq-savant-1.4-free`;
+     8. `opencode/subq-savant-1.4-free`;
+     9. `opencode/hy4-flash-free`;
+     10. `opencode/flint-v1.1-free`;
+     11. `opencode-go/beam-contributor` (free contributor, исключение без `free` в ID);
+     12. `opencode/muse-ember-1.1-free`;
+     13. `opencode/nemotron-3.5-super-vl-free`.
+     При недоступности primary брать следующую по списку; субагент работает
+     только как субагент, не как оркестратор;
    - крупные задачи дробить на параллельные подзадачи с самодостаточными ТЗ,
      проверять результат и числа; работу без проверки не принимать;
    - правило действует в каждой сессии проекта; при старте сессии читать

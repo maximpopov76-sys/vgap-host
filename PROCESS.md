@@ -165,16 +165,26 @@ Read-only проверка `spec ↔ plan ↔ tasks`. Найденные кон�
 
 ### 8.1. Модель субагентов
 
-На текущий момент в проекте используется **ровно один субагент-модель**:
+На текущий момент используется **приоритетный список бесплатных моделей
+субагентов** (бенчмарк 2026-12-17: 13 бесплатных Go/API, все 37/37,
+ранжирование по эффективности/компактности; платные не вызывать):
 
-```
-opencode-go/subq-savant-1.4-free   (SubQ Savant 1.4 Free)
-```
+1. `opencode-go/iceman-contributor-free` — primary
+2. `opencode/mimo-v2.6-flash-free`
+3. `opencode/deepseek-v4.1-flash-free`
+4. `opencode/iceman-free`
+5. `opencode/tidepool-alpha-free`
+6. `opencode/nemotron-3.5-lightning-free`
+7. `opencode-go/subq-savant-1.4-free`
+8. `opencode/subq-savant-1.4-free`
+9. `opencode/hy4-flash-free`
+10. `opencode/flint-v1.1-free`
+11. `opencode-go/beam-contributor` (free contributor, исключение без `free` в ID)
+12. `opencode/muse-ember-1.1-free`
+13. `opencode/nemotron-3.5-super-vl-free`
 
-Других моделей для субагентов не подключено. Пока работаем только с ней;
-при смене модели это фиксируется здесь и в `STATUS.md`.
-(Смена 2026-12-09 по прямому указанию пользователя: возвращена
-`opencode-go/subq-savant-1.4-free`.)
+При недоступности primary берётся следующая по списку; смена фиксируется
+здесь и в `STATUS.md`.
 
 ### 8.2. Как устроена работа
 

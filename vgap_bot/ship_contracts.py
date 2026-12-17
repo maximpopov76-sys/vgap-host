@@ -617,6 +617,7 @@ class _TaskView:
     owner: str = ""
     pair_id: str = ""
     pair_role: str = ""
+    enemy: int = 0
 
     @property
     def has_cargo(self) -> bool:
@@ -639,6 +640,7 @@ def _task_view(task) -> _TaskView:
         speed=None if speed is None else _as_int(speed, 0),
         reason=_as_text(_task_get(task, "reason", "")).lower(),
         target_id=_as_int(_task_get(task, "target_id", 0), 0),
+        enemy=_as_int(_task_get(task, "enemy", 0), 0),
         load=_task_get(task, "load", None),
         unload=_task_get(task, "unload", None),
         planet_load=_task_get(task, "planet_load", None),
@@ -870,6 +872,23 @@ def _first_wave_cargo_cycle(view: _TaskView, role: str) -> bool:
     if _first_wave_fuel_cycle(view):
         return True
     reason = view.reason
+    # A scout may load only the fuel of its leg (0x0B + planet 0x19) and
+    # still fly mission 1: that is the same permitted hold use, not a cargo
+    # run.  Any other slot or an unload keeps it a violation.
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if (
+        not view.unload
+        and not view.tow
+        and load_keys is not None
+        and planet_keys is not None
+        and load_keys.issubset({SHIP_CARGO_FUEL})
+        and planet_keys.issubset({PLANET_CARGO_N})
+        and (load_keys or planet_keys)
+        and "fuel" in reason
+        and ("load" in reason or "margin" in reason or "warp" in reason)
+    ):
+        return True
     if reason.startswith("first wave"):
         return True
     if "beam up fuel" in reason or "drop 1 colonist" in reason:
@@ -1003,10 +1022,6 @@ def _first_wave_colonist_cycle(
     if view.tow or view.fuel_give is not None or view.fuel_target is not None:
         return False
     reason = view.reason
-    if "first wave" not in reason and "first-wave" not in reason:
-        return False
-    if "colon" not in reason:
-        return False
     load_keys = _cargo_slot_keys(view.load)
     planet_keys = _cargo_slot_keys(view.planet_load)
     unload_keys = _cargo_slot_keys(view.unload)
@@ -1018,31 +1033,103 @@ def _first_wave_colonist_cycle(
         return False
     if not unload_keys.issubset({SHIP_CARGO_COLONISTS}):
         return False
-    if view.mission == MISSION_GATHER_FUEL:
-        # The only colonist use of mission 11 is the one-colonist drop that
-        # turns into the fuel beam-up; a bare colonist load is a cargo run.
-        return (
-            unload_keys == {SHIP_CARGO_COLONISTS}
-            and "drop 1 colonist" in reason
+    if "first wave" in reason or "first-wave" in reason:
+        if "colon" not in reason:
+            return False
+        if view.mission == MISSION_GATHER_FUEL:
+            # The only colonist use of mission 11 is the one-colonist drop
+            # that turns into the fuel beam-up; a bare load is a cargo run.
+            return (
+                unload_keys == {SHIP_CARGO_COLONISTS}
+                and "drop 1 colonist" in reason
+            )
+        colonist_fields = bool(
+            load_keys & {SHIP_CARGO_COLONISTS}
+            or planet_keys & {PLANET_CARGO_COLONISTS}
         )
-    colonist_fields = bool(
-        load_keys & {SHIP_CARGO_COLONISTS}
-        or planet_keys & {PLANET_CARGO_COLONISTS}
-    )
-    if colonist_fields:
-        return "load" in reason and "colonists at" in reason
-    # The carry leg has no cargo fields: the hold was loaded earlier.  The
-    # reason names the colonists, but the ship record must confirm them.
-    if not ("carry" in reason and view.target_id > 0):
+        if colonist_fields:
+            return "load" in reason and "colonists at" in reason
+        # The carry leg has no cargo fields: the hold was loaded earlier.
+        # The reason names the colonists, the ship record must confirm them.
+        if not ("carry" in reason and view.target_id > 0):
+            return False
+        colonists = _ship_colonists(world, view.ship_id)
+        return colonists is not None and colonists > 0
+    # Without the first-wave wording only a real colony delivery passes: the
+    # scout lands colonists it actually carries on an own world (paired
+    # absolute 0x10 debit + 0x08 unload).  A foreign target, another cargo
+    # type or a ship without colonists stays a violation.
+    if view.mission != MISSION_EXPLORE:
         return False
+    if unload_keys != {SHIP_CARGO_COLONISTS}:
+        return False
+    if world is not None and view.target_id > 0:
+        try:
+            target = world.planet(view.target_id)
+        except Exception:  # noqa: BLE001 - a test double may lack planet()
+            target = None
+        if target is not None:
+            owner = _as_int(
+                getattr(target, "owner", getattr(target, "pNum", 0)), 0
+            )
+            player = _as_int(getattr(world, "player", 0), 0)
+            if owner not in (0, player):
+                # Colonists only go to a free world (claim) or our own
+                # colony (reinforcement), never to another race's planet.
+                return False
     colonists = _ship_colonists(world, view.ship_id)
-    return colonists is not None and colonists > 0
+    if colonists is None or colonists <= 0:
+        return False
+    return "unload" in reason and ("colon" in reason or "suppl" in reason)
+
+
+def _scout_intercept_cycle(view: _TaskView, role: str) -> bool:
+    """True for an armed scout's intercept of a visible enemy ship.
+
+    User rule: a scout that sees an enemy ship sets mission 8 (INTERCEPT)
+    and Primary Enemy (0x05) to the contact's race (owner).  The evidence
+    is the mission, a positive target and enemy, and a reason that names the
+    intercept and the contact.  The hold may only carry the leg fuel
+    (ship 0x0B + planet 0x19); a cargo run, an unload or a tow is not an
+    intercept.
+    """
+    if role not in ("scout", "first_wave_scout", "interceptor"):
+        return False
+    if view.mission != _MISSION_INTERCEPT:
+        return False
+    if view.target_id <= 0 or view.enemy <= 0:
+        return False
+    if (
+        view.tow
+        or view.unload
+        or view.fuel_give is not None
+        or view.fuel_target is not None
+    ):
+        return False
+    reason = view.reason
+    if "intercept" not in reason:
+        return False
+    if "enemy" not in reason and "contact" not in reason:
+        return False
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    if not load_keys.issubset({SHIP_CARGO_FUEL}):
+        return False
+    if not planet_keys.issubset({PLANET_CARGO_N}):
+        return False
+    return True
 
 
 def _first_wave_allows(
     contract: ShipContract, view: _TaskView, role: str, world=None
 ) -> bool:
     if _scout_hisss_allows(view, role):
+        return True
+    if _scout_intercept_cycle(view, role):
+        # A visible enemy turns an armed scout into a fighter: mission 8
+        # with the primary enemy is its legal answer, not a role change.
         return True
     if _first_wave_idle_refuel(view, role):
         return True
@@ -1113,7 +1200,10 @@ def _terraformer_allows(
         allowed = set(contract.allowed_task_roles) | {"support", "refuel", "garrison", "scout"}
         if role and role not in allowed:
             return False
-        return view.mission == MISSION_GATHER_FUEL
+        # Mission 1 is the travel leg of the same fuel operation (the hull
+        # may carry fuel for a long reposition); the evidence above already
+        # ruled out explore/colonize/cargo abuse.
+        return view.mission in (MISSION_GATHER_FUEL, MISSION_EXPLORE)
     allowed = set(contract.allowed_task_roles)
     if view.mission == 0:
         allowed.add("garrison")

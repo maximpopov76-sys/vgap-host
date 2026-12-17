@@ -1008,8 +1008,13 @@ class FuelTests(unittest.TestCase):
             planet_can_refuel(world, planet, fuelled, waive_reserve=True)
         )
         tasks = idle_tasks(world)
-        self.assertEqual(tasks[0].mission, MISSION_GATHER_FUEL)
-        self.assertIn("load fuel at 5", tasks[0].reason)
+        # At an own world the idle pass no longer beams fuel with mission 11:
+        # with no reachable leg it keeps a useful mission 1 hold, and it never
+        # loads a full tank blindly.
+        self.assertNotEqual(tasks[0].mission, MISSION_GATHER_FUEL)
+        self.assertEqual(tasks[0].mission, MISSION_EXPLORE)
+        self.assertEqual(tasks[0].load, {})
+        self.assertIn("mission-11", tasks[0].reason)
         # An explicit paired load may still spend the stock.
         self.assertTrue(planet_can_refuel(world, planet, paired_loads={5}))
         self.assertTrue(
@@ -1111,7 +1116,9 @@ class FuelSourceLoadTests(unittest.TestCase):
         world = make_world(
             [planet], [ship], target_positions={5: (100, 100)}
         )
-        tasks = fuel_load_tasks(world, idle_tasks(world))
+        # The idle pass no longer issues a mission-11 hold at an own world;
+        # fuel_load_tasks still pairs an explicit fuel hold with 0x0B/0x19.
+        tasks = fuel_load_tasks(world, [self._hold()])
         task = tasks[0]
         tank = HULLS[15].fuel
         self.assertEqual(task.mission, MISSION_GATHER_FUEL)
@@ -1129,7 +1136,7 @@ class FuelSourceLoadTests(unittest.TestCase):
         world = make_world(
             [planet], [ship], target_positions={5: (100, 100)}
         )
-        tasks = fuel_load_tasks(world, idle_tasks(world))
+        tasks = fuel_load_tasks(world, [self._hold()])
         task = tasks[0]
         self.assertEqual((task.pair_id, task.pair_role), ("", ""))
         self.assertIsNone(task.fuel_give)
@@ -4693,9 +4700,11 @@ class ShipContractIntegrationTests(unittest.TestCase):
             self.assertTrue(
                 by_ship[4].reason.startswith("first wave"), by_ship[4].reason
             )
-            # ... and so does the idle fuel load (mission 11) of a dry scout.
-            self.assertEqual(by_ship[5].mission, MISSION_GATHER_FUEL)
-            self.assertIn("idle: load fuel at 5", by_ship[5].reason)
+            # ... and so does the idle hold of the dry scout, now with a
+            # useful mission 1 instead of a mission-11 beam-up at home.
+            self.assertEqual(by_ship[5].mission, MISSION_EXPLORE)
+            self.assertEqual(by_ship[5].role, "scout")
+            self.assertNotIn("load fuel at 5", by_ship[5].reason)
 
     def test_recon_contract_roles_by_hull(self):
         # Only a genuinely light armed scout is a first-wave hull: a race-2
@@ -5200,12 +5209,14 @@ class FirstWaveBuildTests(unittest.TestCase):
         self.assertEqual(len(builds), 1)
         self.assertTrue(builds[0].order_hull)
 
-    def test_s6004_vpa_profile_picks_outrider_engine7(self):
+    def test_race1_profile_picks_outrider_engine7(self):
+        # Permanent repository fixture (the old s6004 archive was deleted by
+        # user directive): the standard DAT set still describes race 1's
+        # ship list, so the profile must pick the Outrider with engine 7 and
+        # the X-Ray Laser, exactly as the VPA profile did.
         world = self._world(etech=7)
         world.race = 1
-        profile = hull_roles.load_profile(
-            "arena/matches/s6004-t50-self-r1-11-std/vpa", use_cache=False
-        )
+        profile = hull_roles.load_profile("assets/specs", use_cache=False)
         builds = plan_builds(
             world,
             None,
@@ -7747,9 +7758,11 @@ class BaseMissionTests(unittest.TestCase):
         dry.eleN = 100
         self.assertEqual(refuel_base_ids(world), [])
 
-    def test_dry_ship_at_low_reserve_base_loads_instead_of_garrisoning(self):
-        # End to end: the 1000 kt reserve must not hold a dry ship.  The
-        # idle pass loads from the 500 kt world and the base runs mission 1.
+    def test_dry_ship_at_low_reserve_base_holds_without_mission11(self):
+        # End to end: the 1000 kt reserve must not hold a dry ship in a
+        # mission-11 beam-up at its own base.  With no reachable leg the idle
+        # pass keeps a useful mission 1 hold and never loads a full tank; the
+        # base still runs its unload mission.
         planet = make_planet(
             Id=5, owner=1, Nmined=500, colonists=5000, supplies=1000
         )
@@ -7763,9 +7776,10 @@ class BaseMissionTests(unittest.TestCase):
             world.rst.path = Path(tmp) / "player1.rst"
             plan = plan_military(world)
         task = next(task for task in plan.tasks if task.ship_id == 1)
-        self.assertEqual(task.mission, MISSION_GATHER_FUEL)
+        self.assertNotEqual(task.mission, MISSION_GATHER_FUEL)
+        self.assertEqual(task.mission, MISSION_EXPLORE)
         self.assertIsNone(task.waypoint)
-        self.assertIn("load fuel at 5", task.reason)
+        self.assertEqual(task.load, {})
         self.assertEqual(plan.refuel_bases, [])
         self.assertEqual(plan.unload_bases, [11])
 
@@ -8280,12 +8294,12 @@ class AtomicTechP4Tests(unittest.TestCase):
             charged, _tech_cost(1, 7) + _tech_cost(1, 10)
         )
 
-    def test_freighter_without_enough_credits_buys_no_transwarp_tech(self):
+    def test_freighter_without_enough_credits_defers_transwarp(self):
         # Tech + Transwarp engine + hull together must fit.  With only 5000 mc
         # the 4800 mc of Etech 10 plus the hull do not, so the E10 drive is
-        # never bought for the requested freighter.  The early-phase rule says
-        # the base must not idle: it builds the payable Medium Freighter on a
-        # cheap drive instead.
+        # never bought for the requested freighter.  A transport without its
+        # engine-10 drive is not built on a cheap/starting drive either: the
+        # plan keeps a deferred HullBuild record with the reason instead.
         world = self._world()
         need = FreighterNeed(
             cargo=200, base_planet_id=5, target_planet_id=17,
@@ -8293,17 +8307,17 @@ class AtomicTechP4Tests(unittest.TestCase):
         )
         economy, plan = self._plan(world, 5000, freighter=need)
         self.assertNotIn(0x29, economy.bases[0].tech)
-        # A deferred HullBuild is a record, not an order: no Transwarp
-        # freighter command.
-        self.assertFalse(
-            any(
-                b.hull == 16 and b.order_hull and b.engine == 9
-                for b in plan.builds
-            )
-        )
-        self.assertTrue(plan.builds, "the base must not idle")
-        self.assertTrue(all(b.engine < 9 for b in plan.builds))
-        self.assertLess(economy.planet(5).cargo[CARGO_CREDITS], 5000)
+        # A deferred HullBuild is a record, not an order: no freighter
+        # command at all (neither Transwarp nor a cheap drive).
+        self.assertFalse(any(b.hull == 16 and b.order_hull for b in plan.builds))
+        deferred = [
+            b for b in plan.builds if b.hull == 16 and not b.order_hull
+        ]
+        self.assertEqual(len(deferred), 1, plan.builds)
+        self.assertEqual(deferred[0].engine, 0)
+        self.assertIn("engine tech 10 is not available", deferred[0].reason)
+        # No tech and no credits are spent on a hull that is not ordered.
+        self.assertEqual(economy.planet(5).cargo[CARGO_CREDITS], 5000)
 
     def test_first_wave_and_freighter_do_not_double_charge_etech(self):
         # Both phases are pending; the first wave wins the slot and pays

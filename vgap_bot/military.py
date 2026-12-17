@@ -2480,6 +2480,12 @@ FIRST_WAVE_COLONISTS = 20
 #: deterministic across runs (no hidden memory is needed to reproduce it).
 FIRST_WAVE_BUILD_WINDOW = 10
 
+#: How far a visible enemy ship may be for a first-wave scout to intercept.
+#: A contact at the same position always counts.  Beyond this the chase only
+#: burns the wave's fuel and steals the hull from the empire's own jobs
+#: (e.g. a Lizard Hissssss), so the ordinary cycle continues.
+FIRST_WAVE_INTERCEPT_RANGE = 150
+
 #: Smallest hold that still helps a colony before the first alchemy ship.
 #: A 2 kt fuel skiff is not a colonisation freighter and must not win the
 #: "keep the base busy" slot over a real hold.
@@ -4755,22 +4761,21 @@ def _choose_build(
             if hull.tech > h_tech:
                 # The hull itself is not legal yet: still a deferral, with
                 # the drive rule in the reason (both missing levels are the
-                # reason why nothing was ordered).  Before Merlin the base
-                # must not freeze on it: the generic early-freighter
-                # fallback below builds what is legal now.
-                if not pre_merlin:
-                    return _deferred_build(
-                        base,
-                        planet,
-                        hull,
-                        slot,
-                        role=role,
-                        reason=(
-                            f"{freighter_need.reason}; deferred: hull tech "
-                            f"{hull.tech} is not available at Htech {h_tech}; "
-                            f"{drive}"
-                        ),
-                    )
+                # reason why nothing was ordered).  A different hull on the
+                # starting drive is not a substitute: a transport without
+                # its engine-10 drive is never built (user rule).
+                return _deferred_build(
+                    base,
+                    planet,
+                    hull,
+                    slot,
+                    role=role,
+                    reason=(
+                        f"{freighter_need.reason}; deferred: hull tech "
+                        f"{hull.tech} is not available at Htech {h_tech}; "
+                        f"{drive}"
+                    ),
+                )
             else:
                 for candidate in _engine_candidates(engine):
                     build = _make_build(
@@ -4808,21 +4813,18 @@ def _choose_build(
                 # No usable drive for the freighter: the order is deferred.  A
                 # transport without its engine-9 drive is never replaced by a
                 # different hull (user rule): that fallback built Medium
-                # Freighters on engine 7 under the name of the deferred
-                # freighter.  The deferred HullBuild emits no TRN command.
-                # Before Merlin the base keeps working on the allowed
-                # freighter fallback instead of freezing.
-                if not pre_merlin:
-                    return _deferred_build(
-                        base,
-                        planet,
-                        hull,
-                        slot,
-                        role=role,
-                        reason=(
-                            f"{freighter_need.reason}; deferred: {drive}"
-                        ),
-                    )
+                # Freighters on engine 7 (or the starting drive) under the
+                # name of the deferred freighter.  The deferred HullBuild
+                # emits no TRN command but keeps the reason in the plan, so
+                # the decision log still explains why the base saved.
+                return _deferred_build(
+                    base,
+                    planet,
+                    hull,
+                    slot,
+                    role=role,
+                    reason=f"{freighter_need.reason}; deferred: {drive}",
+                )
 
     # Support imperative (NOW-4/FIX-108): an alchemy ship per cluster at
     # the first legal opportunity, then a refinery under fuel scarcity.
@@ -5196,9 +5198,10 @@ def _first_wave_build(
                 reasons.append(
                     (
                         "C_FIRST_WAVE_HULL",
-                        "is armed beyond a light scout "
-                        f"(weapons {hull.weapon}, torpedoes {hull.torp}, "
-                        f"bays {hull.bays})",
+                        "first-wave light armed scout allows at most 1 beam "
+                        "and no torpedoes/bays; hull has "
+                        f"{hull.weapon} beam slot(s), "
+                        f"{hull.torp} torpedo tube(s), {hull.bays} bay(s)",
                     )
                 )
         slot = hull_slot(race, hull_id)
@@ -7776,6 +7779,400 @@ def _first_wave_target(
     return distance, planet_id, target
 
 
+def _first_wave_leg_fuel(
+    ship: Ship,
+    cargo_ship: Ship,
+    distance: float | None,
+    available_fuel: int,
+) -> tuple[int, int]:
+    """(warp, absolute fuel target) for one one-way first-wave leg.
+
+    The wave flies one way and beams fuel at the next planet, so only the
+    outbound burn plus the user rule's 20 % margin is loaded -- never a full
+    tank.  :func:`_one_way_fuel_target` is the fixed point that accounts for
+    the mass of the loaded fuel (and colonists); the warp is lowered until
+    the loaded ship can really pay for it with the fuel the hub can give.
+    """
+    tank = fuel_tank(ship)
+    if distance is None or distance <= 1:
+        return 0, ship.eleN
+    cap = min(tank, max(0, ship.eleN) + max(0, int(available_fuel)))
+    if cap < 1:
+        return 0, ship.eleN
+    ideal = expansion_rules.warp_for_distance(distance) or 9
+    for warp in range(min(9, ideal), MIN_MOVING_WARP - 1, -1):
+        target, usage, margin = _one_way_fuel_target(
+            cargo_ship, distance, warp, cap=tank
+        )
+        wanted = min(tank, max(ship.eleN, target, usage + margin))
+        if wanted > cap:
+            continue
+        burn = fuel_usage(
+            cargo_ship,
+            distance,
+            warp,
+            extra_fuel=max(0, wanted - ship.eleN),
+        )
+        if burn <= wanted:
+            return warp, wanted
+    return 0, ship.eleN
+
+
+def _first_wave_reserved_targets(
+    world: World, ship_ids, book: "ScoutBook"
+) -> dict[int, int]:
+    """Planet id -> first-wave ship id already claiming it.
+
+    A record's current target stays reserved while its ship is still flying
+    to it.  The old code only reserved targets of ships *outside* the active
+    id list, so a follower could take the leader's planet on the very turn
+    the leader dropped there and then copy its route.  A ship sitting in
+    orbit of an unowned planet reserves that planet too, even when its
+    record was lost.
+    """
+    reserved: dict[int, int] = {}
+    seen_ids = set(ship_ids)
+    for ship_id, record in book.entries.items():
+        entry = world.ships.get(ship_id)
+        if (
+            record.mode == "colonize"
+            and entry is not None
+            and _first_wave_hull(entry.ship)
+        ):
+            seen_ids.add(ship_id)
+    for ship_id in sorted(seen_ids):
+        record = book.entries.get(ship_id)
+        if (
+            record is not None
+            and record.mode == "colonize"
+            and record.target_id > 0
+        ):
+            reserved.setdefault(record.target_id, ship_id)
+        entry = world.ships.get(ship_id)
+        if entry is None:
+            continue
+        here = world.any_planet_at(entry.position)
+        if here is None:
+            continue
+        planet = world.planet(here)
+        if planet is None or planet.owner == 0:
+            reserved.setdefault(here, ship_id)
+    return reserved
+
+
+def _first_wave_dedupe_targets(
+    world: World, ships: list[Ship], book: "ScoutBook"
+) -> None:
+    """Drop duplicate targets among existing wave records.
+
+    Older state files can already have two ships on one planet (the old
+    sorted loop allowed it).  The nearest ship keeps the claim; the other
+    record is forgotten and the assignment pass gives it a free planet.
+    """
+    hulls = {ship.ID: ship for ship in ships}
+    for entry in world.owned_ships:
+        if entry.ship.ID in book.entries or _first_wave_hull(entry.ship):
+            hulls.setdefault(entry.ship.ID, entry.ship)
+    claims: dict[int, list[Ship]] = {}
+    for ship_id in sorted(hulls):
+        ship = hulls[ship_id]
+        record = book.entries.get(ship_id)
+        if (
+            record is not None
+            and record.mode == "colonize"
+            and record.target_id > 0
+            and record.target_position is not None
+        ):
+            claims.setdefault(record.target_id, []).append(ship)
+    for _target_id, claimants in sorted(claims.items()):
+        if len(claimants) <= 1:
+            continue
+        winner = min(
+            claimants,
+            key=lambda ship: (
+                world.map.distance(
+                    (ship.xShip, ship.yShip),
+                    book.entries[ship.ID].target_position,
+                ),
+                ship.ID,
+            ),
+        )
+        for ship in claimants:
+            if ship.ID != winner.ID:
+                book.forget(ship.ID)
+
+
+def _first_wave_plan_next_targets(
+    world: World,
+    ships: list[Ship],
+    book: "ScoutBook",
+    home_position: tuple[int, int],
+    reserved: dict[int, int],
+    directions: dict[int, tuple[int, int] | None] | None = None,
+) -> dict[int, tuple[int, tuple[int, int]]]:
+    """Reserve the planet every arriving ship will take next.
+
+    Planning all arrivals together keeps the result independent of the
+    order ships are processed in: a follower can never take the planet the
+    leader is about to visit because it is reserved before any ship moves.
+    """
+    direction_of = dict(directions or {})
+    pending: list[tuple[Ship, tuple[int, int]]] = []
+    for ship in ships:
+        record = book.entries.get(ship.ID)
+        if record is None or record.target_position is None:
+            continue
+        if record.direction is not None:
+            direction_of[ship.ID] = record.direction
+        if (
+            world.map.distance(
+                (ship.xShip, ship.yShip), record.target_position
+            )
+            <= 1
+        ):
+            pending.append((ship, record.target_position))
+    planned: dict[int, tuple[int, tuple[int, int]]] = {}
+    while pending:
+        proposals: dict[
+            int, list[tuple[Ship, tuple[int, int], tuple[int, int]]]
+        ] = {}
+        for ship, origin in pending:
+            choice = _first_wave_target(
+                world,
+                origin,
+                home_position,
+                direction_of.get(ship.ID),
+                exclude=book.visited | set(reserved),
+            )
+            if choice is None:
+                continue
+            _distance, planet_id, planet_position = choice
+            proposals.setdefault(planet_id, []).append(
+                (ship, origin, planet_position)
+            )
+        if not proposals:
+            break
+        assigned: set[int] = set()
+        for planet_id, candidates in sorted(proposals.items()):
+            ship, origin, planet_position = min(
+                candidates,
+                key=lambda item: (
+                    world.map.distance(item[1], item[2]),
+                    item[0].ID,
+                ),
+            )
+            planned[ship.ID] = (planet_id, planet_position)
+            reserved[planet_id] = ship.ID
+            assigned.add(ship.ID)
+        pending = [item for item in pending if item[0].ID not in assigned]
+    return planned
+
+
+def _first_wave_assign_targets(
+    world: World,
+    ships: list[Ship],
+    book: "ScoutBook",
+    home_position: tuple[int, int],
+    reserved: dict[int, int],
+    directions: dict[int, tuple[int, int] | None] | None = None,
+) -> None:
+    """Give every target-less wave ship a unique planet, order independent.
+
+    Every ship proposes its best planet under the sector preference; a
+    planet proposed by several ships goes to the nearest one (ship id only
+    breaks an exact distance tie).  Losers propose again without the taken
+    planet, so the result does not depend on the order the ids happen to be
+    processed in -- the old sorted loop let the earlier id take the leader's
+    current target and made one ship tail another for the whole match.
+    """
+    direction_of = dict(directions or {})
+    needing: list[Ship] = []
+    for ship in ships:
+        record = book.entries.get(ship.ID)
+        if record is not None and record.direction is not None:
+            direction_of[ship.ID] = record.direction
+        valid = (
+            record is not None
+            and record.mode == "colonize"
+            and record.target_id > 0
+            and record.target_position is not None
+            and (
+                world.planet(record.target_id) is None
+                or world.planet(record.target_id).owner == 0
+            )
+        )
+        if valid:
+            continue
+        if record is not None:
+            book.forget(ship.ID)
+        if ship.col > 0:
+            # A loaded ship already in orbit of a free world drops there,
+            # even when the scout memory was lost (new hull, reset state).
+            here_id = world.any_planet_at((ship.xShip, ship.yShip))
+            here_planet = world.planet(here_id) if here_id else None
+            if here_id is not None and (
+                here_planet is None or here_planet.owner == 0
+            ):
+                book.remember(
+                    ship.ID,
+                    here_id,
+                    (ship.xShip, ship.yShip),
+                    (ship.xShip, ship.yShip),
+                    world.turn,
+                    mode="colonize",
+                    direction=direction_of.get(ship.ID),
+                )
+                reserved.setdefault(here_id, ship.ID)
+                continue
+        needing.append(ship)
+    while needing:
+        proposals: dict[int, list[tuple[Ship, tuple[int, int]]]] = {}
+        for ship in needing:
+            choice = _first_wave_target(
+                world,
+                (ship.xShip, ship.yShip),
+                home_position,
+                direction_of.get(ship.ID),
+                exclude=book.visited | set(reserved),
+            )
+            if choice is None:
+                continue
+            _distance, planet_id, planet_position = choice
+            proposals.setdefault(planet_id, []).append(
+                (ship, planet_position)
+            )
+        if not proposals:
+            break
+        assigned: set[int] = set()
+        for planet_id, candidates in sorted(proposals.items()):
+            ship, planet_position = min(
+                candidates,
+                key=lambda item: (
+                    world.map.distance(
+                        (item[0].xShip, item[0].yShip), item[1]
+                    ),
+                    item[0].ID,
+                ),
+            )
+            book.remember(
+                ship.ID,
+                planet_id,
+                planet_position,
+                (ship.xShip, ship.yShip),
+                world.turn,
+                mode="colonize",
+                direction=direction_of.get(ship.ID),
+            )
+            reserved[planet_id] = ship.ID
+            assigned.add(ship.ID)
+        needing = [ship for ship in needing if ship.ID not in assigned]
+
+
+def _enemy_ship_contact(
+    world: World,
+    ship: Ship,
+    threats,
+    *,
+    max_distance: float | None = None,
+) -> tuple[Threat, float] | None:
+    """Nearest hostile *ship* contact from the RST targets, or ``None``.
+
+    Owner 0 and teammates are ignored.  A contact at the same position wins
+    over a merely near one; otherwise the nearest contact is taken, with the
+    target id as a deterministic tie-break.  *max_distance* drops contacts
+    that are too far to be caught (the same-position contact always stays).
+    """
+    position = (ship.xShip, ship.yShip)
+    best: tuple[tuple[int, float, int], Threat, float] | None = None
+    for threat in threats:
+        if threat.kind != "ship" or threat.position is None:
+            continue
+        owner = threat.owner
+        if owner == 0 or owner == ship.pNum or world.is_friendly(owner):
+            continue
+        distance = world.map.distance(position, threat.position)
+        if (
+            max_distance is not None
+            and distance > 1
+            and distance > max_distance
+        ):
+            continue
+        key = (0 if distance <= 1 else 1, distance, threat.target_id)
+        if best is None or key < best[0]:
+            best = (key, threat, distance)
+    return (best[1], best[2]) if best is not None else None
+
+
+def _intercept_task(
+    world: World,
+    ship: Ship,
+    threat: Threat,
+    distance: float,
+    *,
+    fuel_stock: dict[int, int] | None = None,
+    reason_prefix: str = "intercept",
+) -> ShipTask | None:
+    """Intercept one visible enemy ship and set the primary enemy.
+
+    User rule: a scout that sees an enemy ship sets mission 8 (INTERCEPT)
+    and Primary Enemy (0x05) to the contact's race (owner), then tries to
+    intercept/destroy/recapture it.  Only armed hulls get here; an unarmed
+    scout still evacuates.  Fuel for the leg is loaded only from the own
+    planet the ship orbits and only in the amount the route needs.
+    """
+    if threat.position is None:
+        return None
+    warp = _travel_warp(ship, distance, urgent=True, one_way=True)
+    load: dict[int, int] = {}
+    planet_load: dict[int, int] = {}
+    load_planet = 0
+    here = world.own_planet_at((ship.xShip, ship.yShip))
+    if (warp <= 0 or ship.eleN < fuel_tank(ship)) and here is not None:
+        available = (
+            fuel_stock.get(here.id, here.mined("N"))
+            if fuel_stock is not None
+            else here.mined("N")
+        )
+        planned_warp, fuel_target = _first_wave_leg_fuel(
+            ship, ship, distance, available
+        )
+        if planned_warp > 0:
+            warp = planned_warp
+            granted = min(max(0, fuel_target - ship.eleN), available)
+            if granted > 0:
+                load = {expansion_rules.SHIP_CARGO_FUEL: ship.eleN + granted}
+                planet_load = {PLANET_CARGO_N: available - granted}
+                load_planet = here.id
+                if fuel_stock is not None:
+                    fuel_stock[here.id] = available - granted
+    if warp <= 0 and distance > 1:
+        return None
+    waypoint = threat.position if distance > 1 else None
+    reason = (
+        f"{reason_prefix}: enemy {threat.race_name} ship "
+        f"#{threat.target_id} (owner {threat.owner}) at "
+        f"({threat.position[0]},{threat.position[1]}), {distance:.1f} ly "
+        f"from ship #{ship.ID}; user rule: a scout that sees an enemy ship "
+        f"sets mission 8 and primary enemy = contact owner"
+    )
+    return ShipTask(
+        ship_id=ship.ID,
+        role="scout",
+        mission=MISSION_INTERCEPT,
+        waypoint=waypoint,
+        target_id=threat.target_id,
+        enemy=threat.owner,
+        target_owner=threat.owner,
+        speed=warp,
+        reason=reason,
+        load=load,
+        planet_load=planet_load,
+        load_planet=load_planet,
+        fuel=max(0, ship.eleN),
+        rule_refs=("heuristic:intercept", "mech:combat", "expert:E1"),
+    )
+
+
 def _first_wave_cycle(
     world: World,
     ship: Ship,
@@ -7784,6 +8181,8 @@ def _first_wave_cycle(
     direction: tuple[int, int] | None,
     claimed: set[int],
     stock: dict[int, int] | None = None,
+    fuel_stock: dict[int, int] | None = None,
+    next_targets: dict[int, tuple[int, tuple[int, int]]] | None = None,
 ) -> ShipTask | None:
     """One turn of the scout-coloniser cycle: drop 1, beam fuel, move on."""
     position = (ship.xShip, ship.yShip)
@@ -7865,25 +8264,42 @@ def _first_wave_cycle(
             and target_planet.owner == world.player
         )
         book.note_scan(ship.ID, target_id)
-        nxt = _first_wave_target(
-            world,
-            target_position,
-            home_position,
-            direction,
-            exclude=book.visited | claimed,
+        planned = (
+            next_targets.pop(ship.ID, None)
+            if next_targets is not None
+            else None
         )
+        if planned is not None:
+            next_id, next_position = planned
+            nxt = (
+                world.map.distance(target_position, next_position),
+                next_id,
+                next_position,
+            )
+        else:
+            nxt = _first_wave_target(
+                world,
+                target_position,
+                home_position,
+                direction,
+                exclude=book.visited | claimed,
+            )
         if nxt is None:
             return ShipTask(
                 ship_id=ship.ID,
                 role="scout",
-                mission=MISSION_GATHER_FUEL,
+                mission=(MISSION_EXPLORE if paired else MISSION_GATHER_FUEL),
                 waypoint=None,
                 target_id=target_id,
                 enemy=0,
                 speed=0,
                 reason=(
                     f"first wave: drop 1 colonist at #{target_id}, "
-                    "beam up fuel (no next target)"
+                    + (
+                        "hold at own planet (no next target)"
+                        if paired
+                        else "beam up fuel (no next target)"
+                    )
                 ),
                 load=load,
                 load_planet=target_id if unload else 0,
@@ -7906,66 +8322,133 @@ def _first_wave_cycle(
             direction=direction,
         )
         claimed.add(next_id)
+        next_distance = world.map.distance(target_position, next_position)
         warp = _travel_warp(
-            ship,
-            world.map.distance(target_position, next_position),
-            urgent=False,
+            ship, next_distance, urgent=False, one_way=True
         )
+        planet_load: dict[int, int] = {}
+        if paired and target_planet is not None:
+            # At an own planet a mission-11 beam-up is not allowed: load the
+            # fuel for the next leg as a paired cargo transfer (0x0B/0x19)
+            # and keep flying with mission 1.
+            available_fuel = target_planet.mined("N")
+            loaded_ship = _loaded_virtual_ship(
+                ship,
+                (
+                    {expansion_rules.SHIP_CARGO_COLONISTS: remaining}
+                    if remaining > 0
+                    else None
+                ),
+            )
+            planned_warp, fuel_target = _first_wave_leg_fuel(
+                ship, loaded_ship, next_distance, available_fuel
+            )
+            if planned_warp > 0:
+                warp = planned_warp
+            granted = min(max(0, fuel_target - ship.eleN), available_fuel)
+            if granted > 0:
+                load[expansion_rules.SHIP_CARGO_FUEL] = ship.eleN + granted
+                planet_load[PLANET_CARGO_N] = available_fuel - granted
         return ShipTask(
             ship_id=ship.ID,
             role="scout",
-            mission=MISSION_GATHER_FUEL,
+            mission=(MISSION_EXPLORE if paired else MISSION_GATHER_FUEL),
             waypoint=next_position if warp > 0 else None,
             target_id=target_id,
             enemy=0,
             speed=warp,
             reason=(
                 f"first wave: drop 1 colonist at #{target_id}, "
-                f"beam up fuel, next planet #{next_id} "
-                f"({remaining} colonists left)"
+                + (
+                    "load fuel for the next leg"
+                    if paired
+                    else "beam up fuel"
+                )
+                + f", next planet #{next_id} ({remaining} colonists left)"
             ),
             load=load,
             load_planet=target_id if unload else 0,
             unload=unload,
             paired_unload=paired,
+            planet_load=planet_load,
             rule_refs=("expert:E7", "heuristic:first-wave", "mech:fuel"),
         )
 
     # Loading at home: take the whole hold (at least 20 when it fits), one
-    # colonist per planet.  Nothing is ever sent back home afterwards.
+    # colonist per planet, plus only the fuel the next leg really needs
+    # (route burn + 20 %, never a full tank).  A dry, freshly built hull is
+    # dispatched in this same turn instead of spending it on mission 11.
     here = world.own_planet_at(position)
-    if ship.col <= 0 and here is not None and here.id == home.id:
+    at_home = here is not None and here.id == home.id
+    taken = 0
+    colonists_left = 0
+    if at_home and ship.col <= 0:
         available = (
             stock.get(here.id, here.colonists)
             if stock is not None
             else here.colonists
         )
         taken = min(capacity, max(0, available - 1))
-        warp = _travel_warp(ship, distance, urgent=False)
-        if taken > 0 and warp > 0:
-            if stock is not None:
-                stock[here.id] = available - taken
-            return ShipTask(
-                ship_id=ship.ID,
-                role="scout",
-                mission=MISSION_EXPLORE,
-                waypoint=target_position,
-                target_id=target_id,
-                enemy=0,
-                speed=warp,
-                reason=(
-                    f"first wave: load {taken} colonists at #{here.id} "
-                    f"({taken} planets), fly to #{target_id}"
-                ),
-                load={expansion_rules.SHIP_CARGO_COLONISTS: taken},
-                planet_load={PLANET_CARGO_COLONISTS: available - taken},
-                load_planet=here.id,
-                rule_refs=("expert:E7", "heuristic:first-wave"),
-            )
+        colonists_left = available - taken
+        if stock is not None:
+            stock[here.id] = colonists_left
 
-    warp = _travel_warp(ship, distance, urgent=False)
+    load: dict[int, int] = {}
+    planet_load: dict[int, int] = {}
+    if taken > 0:
+        load[expansion_rules.SHIP_CARGO_COLONISTS] = taken
+        planet_load[PLANET_CARGO_COLONISTS] = colonists_left
+    loaded_ship = _loaded_virtual_ship(
+        ship,
+        (
+            {expansion_rules.SHIP_CARGO_COLONISTS: taken}
+            if taken > 0
+            else None
+        ),
+    )
+    warp = _travel_warp(ship, distance, urgent=False, one_way=True)
+    if here is not None:
+        available_fuel = (
+            fuel_stock.get(here.id, here.mined("N"))
+            if fuel_stock is not None
+            else here.mined("N")
+        )
+        planned_warp, fuel_target = _first_wave_leg_fuel(
+            ship, loaded_ship, distance, available_fuel
+        )
+        if planned_warp > 0:
+            warp = planned_warp
+        granted = min(max(0, fuel_target - ship.eleN), available_fuel)
+        if granted > 0:
+            load[expansion_rules.SHIP_CARGO_FUEL] = ship.eleN + granted
+            planet_load[PLANET_CARGO_N] = available_fuel - granted
+            if fuel_stock is not None:
+                fuel_stock[here.id] = available_fuel - granted
+            actual = ship.eleN + granted
+            probe = replace(loaded_ship, eleN=actual)
+            affordable = _travel_warp(
+                probe, distance, urgent=True, one_way=True
+            )
+            warp = min(warp, affordable) if affordable > 0 else 0
     if warp <= 0:
         return None
+    if load:
+        fuel_loaded = (
+            load.get(expansion_rules.SHIP_CARGO_FUEL, ship.eleN) - ship.eleN
+        )
+        parts = []
+        if taken > 0:
+            parts.append(f"{taken} colonists ({taken} planets)")
+        if fuel_loaded > 0:
+            parts.append(f"{fuel_loaded} kt fuel")
+        detail = (
+            f"load {' and '.join(parts)} at #{here.id}, fly to #{target_id}"
+        )
+    else:
+        detail = (
+            f"carry {ship.col} colonists to planet #{target_id} "
+            "(1 per planet)"
+        )
     return ShipTask(
         ship_id=ship.ID,
         role="scout",
@@ -7974,10 +8457,10 @@ def _first_wave_cycle(
         target_id=target_id,
         enemy=0,
         speed=warp,
-        reason=(
-            f"first wave: carry {ship.col} colonists to planet #{target_id} "
-            "(1 per planet)"
-        ),
+        reason=f"first wave: {detail}",
+        load=load,
+        planet_load=planet_load,
+        load_planet=here.id if load else 0,
         rule_refs=("expert:E7", "heuristic:first-wave"),
     )
 
@@ -7987,15 +8470,21 @@ def first_wave_tasks(
     *,
     scout_book: "ScoutBook | None" = None,
     ship_ids: list[int] | tuple[int, ...] | None = None,
+    threats=None,
 ) -> list[ShipTask]:
     """Tasks of the tiny scout-colonizer wave (4-6 ships, four sectors).
 
     Every ship gets a sector direction from home and keeps it in the
     scout book together with its target.  The cycle is the user rule:
-    load a hold of colonists, fly to the nearest unoccupied planet, drop
-    exactly one colonist, set mission 11 (beam up fuel) and move on to
-    the next planet in the same turn.  Ships with an empty hold keep
-    scouting outward instead of flying home.
+    load a hold of colonists and only the fuel of the next leg, fly to the
+    nearest unoccupied planet, drop exactly one colonist, set mission 11
+    (beam up fuel) at a neutral world and move on to the next planet in the
+    same turn.  Ships with an empty hold keep scouting outward instead of
+    flying home.  A visible enemy ship turns an armed wave scout into an
+    intercept (mission 8, primary enemy = contact owner).
+
+    Targets are claimed before any ship moves: each first-wave ship keeps
+    a unique planet, so no follower can copy the route of the leader.
     """
     if scout_book is None:
         return []
@@ -8011,16 +8500,54 @@ def first_wave_tasks(
     )
     if not ids:
         return []
-    claimed = {
-        record.target_id
-        for ship_id, record in scout_book.entries.items()
-        if record.mode == "colonize" and ship_id not in ids
-    }
+    if threats is None:
+        threats = assess_threats(world)
+    ships = [
+        world.ships[ship_id].ship
+        for ship_id in sorted(ids)
+        if ship_id in world.ships
+        and world.ships[ship_id].owner == world.player
+    ]
+    if not ships:
+        return []
+    home_position = home.position or world.map.planet_position(home.id)
+    if home_position is None:
+        return []
+    directions: dict[int, tuple[int, int] | None] = {}
+    for index, ship in enumerate(sorted(ships, key=lambda entry: entry.ID)):
+        record = scout_book.entries.get(ship.ID)
+        directions[ship.ID] = (
+            record.direction
+            if record is not None and record.direction is not None
+            else _direction_vector(index, len(ships))
+        )
+    _first_wave_dedupe_targets(world, ships, scout_book)
+    reserved = _first_wave_reserved_targets(world, ids, scout_book)
+    next_targets = _first_wave_plan_next_targets(
+        world,
+        ships,
+        scout_book,
+        home_position,
+        reserved,
+        directions=directions,
+    )
+    _first_wave_assign_targets(
+        world,
+        ships,
+        scout_book,
+        home_position,
+        reserved,
+        directions=directions,
+    )
+    claimed = set(reserved)
     # Several ships may load colonists from the same world in one turn:
     # each absolute planet-cargo order must already include the earlier
-    # loads (the last order wins in the host).
+    # loads (the last order wins in the host).  The same counter protects
+    # the hub's neutronium across the fuel loads of this turn.
     stock = {planet.id: planet.colonists for planet in world.owned_planets}
+    fuel_stock = {planet.id: planet.mined("N") for planet in world.owned_planets}
     tasks: list[ShipTask] = []
+    roles = {role.ship_id: role for role in classify_fleet(ships)}
     for index, ship_id in enumerate(sorted(ids)):
         entry = world.ships.get(ship_id)
         if entry is None or entry.owner != world.player:
@@ -8034,8 +8561,39 @@ def first_wave_tasks(
         )
         if record is not None and record.direction is None:
             record.direction = direction
+        role = roles.get(ship_id) or classify_ship(ship)
+        contact = (
+            _enemy_ship_contact(
+                world,
+                ship,
+                threats,
+                max_distance=FIRST_WAVE_INTERCEPT_RANGE,
+            )
+            if role.firepower > 0
+            else None
+        )
+        if contact is not None:
+            threat, contact_distance = contact
+            task = _intercept_task(
+                world,
+                ship,
+                threat,
+                contact_distance,
+                fuel_stock=fuel_stock,
+            )
+            if task is not None:
+                tasks.append(task)
+                continue
         task = _first_wave_cycle(
-            world, ship, scout_book, home, direction, claimed, stock
+            world,
+            ship,
+            scout_book,
+            home,
+            direction,
+            claimed,
+            stock,
+            fuel_stock,
+            next_targets,
         )
         if task is not None:
             tasks.append(task)
@@ -8194,6 +8752,27 @@ def idle_tasks(
                 MISSION_TOW,
                 MISSION_COLONIZE,
             ) or bool(getattr(current, "unload", None))
+            if (
+                current.mission == MISSION_INTERCEPT
+                and current.enemy
+                and current.target_id
+            ):
+                # A stationary intercept is deliberate only while the enemy
+                # target really is here: then mission 8 + primary enemy is the
+                # user-required answer and must not be replaced by an idle move.
+                contact = next(
+                    (
+                        threat
+                        for threat in threats
+                        if threat.target_id == current.target_id
+                        and threat.position is not None
+                    ),
+                    None,
+                )
+                if contact is not None and world.map.distance(
+                    (ship.xShip, ship.yShip), contact.position
+                ) <= 1:
+                    deliberate = True
             if current.mission == MISSION_GATHER_FUEL:
                 here = world.own_planet_at((ship.xShip, ship.yShip))
                 loading = here is not None and planet_can_refuel(
@@ -8215,7 +8794,14 @@ def idle_tasks(
         tank = fuel_tank(ship)
         fuel = max(0, ship.eleN)
 
-        # A dry ship sitting on its own fuelled planet loads fuel first.
+        # A dry ship sitting on its own fuelled planet plans the turn with
+        # the fuel it can load instead of wasting it on a mission-11 beam-up.
+        # The cargo transfer (0x0B/0x19) is attached below in the amount the
+        # chosen leg needs -- never a full tank.
+        refuel_here: WorldPlanet | None = None
+        refuel_available = 0
+        original_fuel = ship.eleN
+        original_ship = ship
         if (
             fuel < 1
             and here is not None
@@ -8227,24 +8813,12 @@ def idle_tasks(
                 waive_reserve=True,
             )
         ):
-            task_role = (
-                "support"
-                if (_is_support_role(role) or role.is_alchemy or role.is_refinery)
-                else role.role
-            )
-            result.append(
-                ShipTask(
-                    ship_id=ship.ID,
-                    role=task_role,
-                    mission=MISSION_GATHER_FUEL,
-                    waypoint=None,
-                    target_id=0,
-                    enemy=0,
-                    speed=0,
-                    reason=f"idle: load fuel at {here.id}",
-                )
-            )
-            continue
+            refuel_available = max(0, here.mined("N"))
+            loaded = min(tank, refuel_available)
+            if loaded > 0:
+                refuel_here = here
+                ship = replace(ship, eleN=loaded)
+                fuel = loaded
         # Dry ship on a non-own planet: beam up fuel instead of sensor sweep.
         if fuel < 1:
             planet_here = None
@@ -8451,10 +9025,27 @@ def idle_tasks(
                             "hold instead of attacking"
                         )
                     )
+                garrison_role = role.role
+                contract = (
+                    contracts.get(ship.ID) if contracts is not None else None
+                )
+                if (
+                    str(getattr(contract, "role", "") or "")
+                    in (
+                        ship_contracts.ROLE_FIRST_WAVE_SCOUT,
+                        ship_contracts.ROLE_SCOUT,
+                    )
+                    and _first_wave_hull(ship)
+                    and garrison_role
+                    in ("freighter", "transport", "logistics", "colonizer")
+                ):
+                    # The contract says this light hull is a scout: a hold
+                    # is a scout task, not a freighter cargo run.
+                    garrison_role = "scout"
                 result.append(
                     ShipTask(
                         ship_id=ship.ID,
-                        role=role.role,
+                        role=garrison_role,
                         mission=garrison_mission,
                         waypoint=None,
                         target_id=task_target_id,
@@ -8552,6 +9143,7 @@ def idle_tasks(
             if assignment.role == "refuel":
                 if (
                     here is not None
+                    and refuel_here is None
                     and planet_can_refuel(
                         world,
                         here,
@@ -8840,6 +9432,7 @@ def idle_tasks(
         if (
             warp > 0
             and here is not None
+            and refuel_here is None
             and planet_can_refuel(
                 world,
                 here,
@@ -8885,6 +9478,7 @@ def idle_tasks(
                     low_fuel_hop = (source[2], hop, source[1].id, source[0])
             if (
                 here is not None
+                and refuel_here is None
                 and planet_can_refuel(
                     world,
                     here,
@@ -9124,10 +9718,85 @@ def idle_tasks(
             task_target_owner = 0
             reason = f"{reason}; combat target not confirmed: explore instead"
 
+        load: dict[int, int] = {}
+        planet_load: dict[int, int] = {}
+        load_planet = 0
+        if refuel_here is not None:
+            if warp > 0 and destination is not None:
+                leg = world.map.distance(position, destination)
+                target, usage, margin = _one_way_fuel_target(
+                    original_ship, leg, warp, cap=tank
+                )
+                wanted = min(tank, max(original_fuel, target, usage + margin))
+                granted = min(
+                    max(0, wanted - original_fuel), refuel_available
+                )
+                if granted > 0:
+                    actual = original_fuel + granted
+                    affordable = _travel_warp(
+                        replace(original_ship, eleN=actual),
+                        leg,
+                        urgent=True,
+                        one_way=True,
+                    )
+                    if affordable > 0:
+                        warp = min(warp, affordable)
+                        load = {expansion_rules.SHIP_CARGO_FUEL: actual}
+                        planet_load = {
+                            PLANET_CARGO_N: refuel_available - granted
+                        }
+                        load_planet = refuel_here.id
+                        reason = (
+                            f"{reason}; load {granted} kt fuel at "
+                            f"#{refuel_here.id} (route {int(leg)} ly at "
+                            f"warp {warp}, not a full tank)"
+                        )
+                    else:
+                        warp = 0
+                        destination = None
+            if warp <= 0:
+                destination = None
+                if mission == MISSION_GATHER_FUEL:
+                    mission = MISSION_EXPLORE
+                reason = (
+                    f"{reason}; no payable leg from #{refuel_here.id}: "
+                    "hold with mission 1 instead of a mission-11 beam-up"
+                )
+        if warp > 0 and mission == 0:
+            # A ship that really moves this turn is not on a hold: keep the
+            # mission consistent with the speed/waypoint (a moving support
+            # hull is refuelling for its leg, not garrisoning).
+            mission = MISSION_EXPLORE
+            if role.terraforms or _is_support_role(role):
+                task_role = "support"
+            elif _first_wave_hull(ship):
+                task_role = "scout"
+        final_role = task_role or (
+            "support" if role.terraforms else role.role
+        )
+        contract_role = ""
+        if contracts is not None:
+            getter = getattr(contracts, "get", None)
+            contract = getter(ship.ID) if callable(getter) else None
+            contract_role = str(getattr(contract, "role", "") or "")
+        if (
+            contract_role
+            in (
+                ship_contracts.ROLE_FIRST_WAVE_SCOUT,
+                ship_contracts.ROLE_SCOUT,
+            )
+            and _first_wave_hull(ship)
+            and final_role
+            in ("freighter", "transport", "logistics", "colonizer")
+        ):
+            # The contract says this light hull is a scout: a hold or a
+            # colony leg is a scout task, not a freighter cargo run.  The
+            # cargo checks of the contract still judge the hold itself.
+            final_role = "scout"
         result.append(
             ShipTask(
                 ship_id=ship.ID,
-                role=task_role or ("support" if role.terraforms else role.role),
+                role=final_role,
                 mission=mission,
                 waypoint=destination,
                 target_id=task_target_id,
@@ -9139,6 +9808,9 @@ def idle_tasks(
                 speed=warp,
                 reason=reason,
                 target_owner=task_target_owner,
+                load=load,
+                planet_load=planet_load,
+                load_planet=load_planet,
             )
         )
     return result
@@ -9620,6 +10292,12 @@ def expansion_tasks(
         if recall.ship_id in used or recall.ship_id not in world.ships:
             continue
         if expansion_blocked(recall.ship_id):
+            continue
+        assignment = (assignments or {}).get(recall.ship_id)
+        if assignment is not None and assignment.role == "scout":
+            # A hull assigned to scout work must not be recalled as a
+            # freighter: the scout contract allows scout tasks only, and the
+            # sector route below is the real job.
             continue
         ship = world.ships[recall.ship_id].ship
         load_planet = getattr(recall, "load_planet_id", 0) or 0
@@ -17480,6 +18158,16 @@ def emergency_evac_tasks(
     previous = {
         task.ship_id: task for task in tasks if _is_evac_order(task)
     }
+    # An armed scout that already answers a visible enemy with mission 8 and
+    # a primary enemy keeps that intercept: the user rule wants the fight,
+    # not a retreat, and an evacuation order would overwrite it.
+    intercept_ids = {
+        task.ship_id
+        for task in tasks
+        if getattr(task, "mission", 0) == MISSION_INTERCEPT
+        and getattr(task, "enemy", 0) > 0
+        and getattr(task, "target_id", 0) > 0
+    }
 
     # Force evaluation instead of the binary "warship" skip: how much power
     # the contacts bring against what we have inside the same band.
@@ -17492,6 +18180,8 @@ def emergency_evac_tasks(
     threatened: list[tuple[WorldShip, ShipRole, Threat, float]] = []
     for entry in sorted(world.owned_ships, key=lambda item: item.ship.ID):
         ship = entry.ship
+        if ship.ID in intercept_ids:
+            continue
         role = roles_by_id.get(ship.ID) or classify_ship(ship)
         threat, distance = _nearest_immediate_threat(world, ship, immediate)
         if threat is None:
@@ -17571,6 +18261,8 @@ def emergency_evac_tasks(
                 world.owned_ships, key=lambda item: item.ship.ID
             ):
                 ship = entry.ship
+                if ship.ID in intercept_ids:
+                    continue
                 role = roles_by_id.get(ship.ID) or classify_ship(ship)
                 if not evac_vulnerable(role) or ship.eleN < 1:
                     continue
@@ -18021,9 +18713,23 @@ def plan_military(
     # allocator re-decides with the mission known (a severe local threat
     # still beats the cargo run at its step 4, and ``expansion_blocked``
     # remains as the safety net).
+    # A hull under a scout contract must not be pulled into a cargo run by
+    # expansion: the contract allows scout work only, and the allocator may
+    # still label the loaded hull "logistics".  Coverage scouts keep their
+    # route (scout_ids); every other contracted scout is reserved from cargo.
+    scout_contract_ids = {
+        ship_id
+        for ship_id, contract in contract_book.ships.items()
+        if contract.role
+        in (
+            ship_contracts.ROLE_FIRST_WAVE_SCOUT,
+            ship_contracts.ROLE_SCOUT,
+        )
+        and ship_id in world.ships
+    }
     expansion_reserved = set(support_ids) | set(hisss_keep) | set(
         first_wave_ids
-    ) | {
+    ) | (scout_contract_ids - set(scout_ids)) | {
         ship_id
         for ship_id, assignment in preliminary_assignments.items()
         if assignment.role == "support"
@@ -18107,7 +18813,10 @@ def plan_military(
     # Its arriving tasks carry an unload, which the idle pass treats as
     # deliberate and never replaces.
     wave_tasks = first_wave_tasks(
-        world, scout_book=scout_book, ship_ids=first_wave_ids
+        world,
+        scout_book=scout_book,
+        ship_ids=first_wave_ids,
+        threats=threats,
     )
     if wave_tasks:
         tasks.extend(wave_tasks)

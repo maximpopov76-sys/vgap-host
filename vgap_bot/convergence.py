@@ -420,6 +420,33 @@ def _contract_ships(contracts: Any) -> dict:
     return result
 
 
+def _contract_ship_owned(world: Any, contract: Any) -> bool:
+    """True when the contract's ship is still an owned ship this turn.
+
+    The contract book is persistent; a destroyed ship keeps its old entry
+    forever.  Such a contract is not an active obligation -- requiring a task
+    for a ship that no longer exists would fail every later turn.  A partial
+    plan without ship records keeps the contract (nothing can be proven).
+    """
+    if world is None:
+        return True
+    ships = _get(world, "ships", None)
+    if not ships:
+        # A partial plan without ship records cannot prove the contract dead.
+        return True
+    ship_id = _as_int(_get(contract, "ship_id", 0))
+    if ship_id <= 0:
+        return False
+    entry = _ship_entry(world, ship_id)
+    if entry is None:
+        return False
+    record = _ship_record(entry)
+    owner = _as_int(
+        _get(record, "pNum", _get(entry, "owner", 0))
+    )
+    return owner == _as_int(_get(world, "player", 0))
+
+
 def _contract_for(contracts: Any, ship_id: int) -> Any:
     ships = _contract_ships(contracts)
     if not ships:
@@ -927,6 +954,28 @@ def _tasks_for_ship(tasks: list, ship_id: int) -> list:
     ]
 
 
+def _one_task_per_ship(tasks: list) -> list:
+    """The effective task of every ship: the first planned one wins.
+
+    Plans can carry several candidate records for one hull (a military
+    task plus an expansion route/recall the planner did not command this
+    turn).  Judging every candidate as if it were an order double-counts
+    one ship and can flag a leg that was never written.  The order of
+    ``_collect_tasks`` is the planner precedence (military, missions,
+    recalls, routes), matching the one-task-per-ship rule.
+    """
+    seen: set[int] = set()
+    result: list = []
+    for task in tasks:
+        ship_id = _as_int(_get(task, "ship_id", 0))
+        if ship_id and ship_id in seen:
+            continue
+        if ship_id:
+            seen.add(ship_id)
+        result.append(task)
+    return result
+
+
 def _has_threat_evidence(military: Any, world: Any = None) -> bool:
     """Threat/contact evidence for the emergency branch.
 
@@ -941,17 +990,64 @@ def _has_threat_evidence(military: Any, world: Any = None) -> bool:
     return False
 
 
-def _defense_required(military: Any, phase: str) -> bool:
-    """P4 is active/required: serious threat or combat task outside recon.
+def _combat_task_justified(task: Any, world: Any = None) -> bool:
+    """A combat task with real enemy evidence, not a rogue combat order.
+
+    Mission 4/8 needs a positive target and primary enemy and a scout/
+    intercept reason.  When the world can resolve the target, its owner
+    must be the primary enemy.  A task without target/enemy -- or a combat
+    label on an unrelated hull -- stays unjustified, so P4 is not opened by
+    it and its own ascent still fails as an orphan.
+    """
+    if _task_mission(task) not in (4, 8):
+        return False
+    target_id = _as_int(_get(task, "target_id", 0))
+    enemy = _as_int(_get(task, "enemy", 0))
+    if target_id <= 0 or enemy <= 0:
+        return False
+    if _as_int(_get(task, "tow", 0)) > 0:
+        return False
+    role = _task_role(task)
+    reason = _task_reason(task)
+    if not (
+        role in SCOUT_ROLES
+        or "first wave" in reason
+        or "first-wave" in reason
+        or reason.startswith("intercept")
+    ):
+        return False
+    if world is not None:
+        planet = _planet_by_id(world, target_id)
+        if planet is not None:
+            return _planet_owner(planet) == enemy
+        entry = _ship_entry(world, target_id)
+        if entry is not None:
+            record = _ship_record(entry)
+            owner = _as_int(
+                _get(record, "pNum", _get(entry, "owner", 0))
+            )
+            return owner == enemy
+    return "enemy" in reason or "contact" in reason
+
+
+def _defense_required(
+    military: Any, phase: str, world: Any = None
+) -> bool:
+    """P4 is active/required: serious threat or justified combat task.
 
     Mirrors ``derive_obligations`` so base_defense and other defense commands
-    ascend to P4 only when the defense branch is actually required this turn.
+    ascend to P4 only when the defense branch is actually required this
+    turn.  A justified scout intercept is a real defense response in every
+    phase (the user rule sends a scout that sees an enemy into mission 8
+    with the primary enemy); a rogue combat order still does not open P4.
     """
     threats = _items(_get(military, "threats", None))
     serious_threats = [threat for threat in threats if _needs_defense(threat)]
     tasks = _items(_get(military, "tasks", None))
-    combat_tasks = [task for task in tasks if _is_combat_task(task)]
-    return bool(serious_threats) or (bool(combat_tasks) and phase != PHASE_RECON)
+    combat_tasks = [
+        task for task in tasks if _combat_task_justified(task, world)
+    ]
+    return bool(serious_threats) or bool(combat_tasks)
 
 
 def _has_armed_threat(military: Any) -> bool:
@@ -1209,7 +1305,7 @@ def derive_obligations(
         _as_int(_get(ship, "ship_id", 0)) for ship in economy_ships
     }
     assignments = _get(military, "assignments", {}) or {}
-    all_tasks = tasks + missions + recalls + routes
+    all_tasks = _one_task_per_ship(tasks + missions + recalls + routes)
     contract_map = _contract_ships(contracts)
     obligations: list[dict] = []
 
@@ -1267,6 +1363,7 @@ def derive_obligations(
         contract
         for contract in contract_map.values()
         if _lower(_get(contract, "role", "")) in SCOUT_ROLES
+        and _contract_ship_owned(world, contract)
     ]
     scout_tasks = [
         task
@@ -1356,15 +1453,22 @@ def derive_obligations(
         for task in all_tasks
     )
     big_need_ids = {_planet_id(planet) for planet in big_need}
-    terra_work = any(
+    build_terra_work = any(
         _is_terraform_build(build, world)
         and _terraform_target_id(build) in big_need_ids
         for build in builds
-    ) or any(
+    )
+    task_terra_work = any(
         _is_terraform_task(task)
         and _terraform_task_target_id(world, task) in big_need_ids
         for task in all_tasks
     )
+    terra_work = build_terra_work or task_terra_work
+    # A base builds one hull per turn: when this turn already orders a
+    # terraformer for one big-need direction, the other directions are
+    # queued for the next turns, not an unmet obligation.  A terraformer
+    # already flying (task) keeps the branch active (it is real work now).
+    queued_by_build = build_terra_work and not task_terra_work
     obligations.append(
         _obligation(
             "P2.terraformer_big_need",
@@ -1373,8 +1477,10 @@ def derive_obligations(
             deferred=(
                 terra_required
                 and not terra_fulfilled
-                and not terra_work
-                and (phase == PHASE_RECON or higher_work)
+                and (
+                    queued_by_build
+                    or (not terra_work and (phase == PHASE_RECON or higher_work))
+                )
             ),
             reason=(
                 "big need covered: " + ", ".join(sorted(need_directions))
@@ -1382,6 +1488,11 @@ def derive_obligations(
                 else (
                     "uncovered big need: "
                     + ", ".join(sorted(need_directions - covered))
+                    + (
+                        " (a terraformer build is queued this turn)"
+                        if terra_required and queued_by_build
+                        else ""
+                    )
                     if terra_required
                     else "no owned planet needs terraforming"
                 )
@@ -1395,6 +1506,7 @@ def derive_obligations(
         contract
         for contract in contract_map.values()
         if _lower(_get(contract, "role", "")) == "freighter"
+        and _contract_ship_owned(world, contract)
     ]
     freighter_tasks = [task for task in all_tasks if _is_freighter_task(task)]
     # The logistics branch is active whenever there is freighter/logistics
@@ -1458,7 +1570,7 @@ def derive_obligations(
     evac_response = bool(valid_evac) and _immediate_threat(military)
     # Recon without a threat has no mandate for combat adventures; a combat
     # task there must ascend to an inactive P4 branch and fail.
-    defense_required = _defense_required(military, phase)
+    defense_required = _defense_required(military, phase, world)
     defense_fulfilled = (
         not serious_threats
         or bool(combat_tasks or warship_builds)
@@ -1497,23 +1609,40 @@ def derive_obligations(
         and _immediate_threat(military)
         and bool(planets or _owned(world, "owned_ships"))
     )
+    # An armed scout that intercepts the visible enemy (mission 8 with a real
+    # target and primary enemy) answers the emergency as well: the user rule
+    # asks for the fight, not a retreat.  A rogue intercept without evidence
+    # does not count.
+    intercept_response = any(
+        _combat_task_justified(task, world)
+        and _task_mission(task) == 8
+        for task in tasks
+    )
     obligations.append(
         _obligation(
             "X.emergency_evac",
             required=emergency_required,
-            fulfilled=bool(valid_evac) or not emergency_required,
+            fulfilled=(
+                bool(valid_evac)
+                or intercept_response
+                or not emergency_required
+            ),
             deferred=not emergency_required,
             reason=(
                 f"{len(valid_evac)} evacuation task(s) answer an immediate "
                 "threat"
                 if emergency_required and valid_evac
                 else (
-                    "immediate threat but no valid evacuation directive"
-                    if emergency_required
+                    "immediate threat answered by an armed intercept"
+                    if emergency_required and intercept_response
                     else (
-                        "no immediate threat for the current contact(s)"
-                        if evidence
-                        else "no threat evidence"
+                        "immediate threat but no valid evacuation directive"
+                        if emergency_required
+                        else (
+                            "no immediate threat for the current contact(s)"
+                            if evidence
+                            else "no threat evidence"
+                        )
                     )
                 )
             ),
@@ -2163,7 +2292,7 @@ def _ascend(
             meet = "E.bookkeeping"
             top_tail = "E.bookkeeping"
         elif code == CMD_BASE_DEFENSE:
-            if _defense_required(military, phase):
+            if _defense_required(military, phase, world):
                 meet = "P4.fleet_defense"
             else:
                 meet = "P1.home_economy"

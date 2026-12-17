@@ -15,6 +15,7 @@ import unittest
 
 from vgap_bot.expansion import ExpansionPlan, LogisticsRoute
 from vgap_bot.military import (
+    HULLS,
     MISSION_EXPLORE,
     MISSION_GATHER_FUEL,
     MISSION_INTERCEPT,
@@ -150,8 +151,13 @@ class SituationAllocatorTests(unittest.TestCase):
 
         plan = plan_military(world)
         task = next(task for task in plan.tasks if task.ship_id == 1)
-        self.assertEqual(task.mission, MISSION_GATHER_FUEL)
+        # A mission-11 beam-up is only legal at a neutral/unowned world.  At
+        # home the refuel role now keeps a useful mission 1 hold (and loads
+        # fuel only for a real leg), never a full tank.
+        self.assertNotEqual(task.mission, MISSION_GATHER_FUEL)
+        self.assertEqual(task.mission, MISSION_EXPLORE)
         self.assertEqual(task.assigned_role, "refuel")
+        self.assertNotEqual(task.load.get(0x0B, 0), HULLS[1].fuel)
 
     def test_low_fuel_warship_reserves_the_last_neutronium(self):
         # Below the reserve a dry non-expansion ship must not drink the

@@ -78,6 +78,9 @@ def first_wave_fixture():
     ship = make_ship(
         1,
         hull=1,
+        # Fast engine: the 200-300 ly wave legs must be payable at the
+        # turn-minimal warp (fuel policy: no slowdown to save fuel).
+        eng=9,
         xShip=home_position[0],
         yShip=home_position[1],
         eleN=300,
@@ -661,8 +664,8 @@ class EnsureContractsTest(unittest.TestCase):
         )
         home.position = home_position
         ship = make_ship(
-            1, hull=1, xShip=home_position[0], yShip=home_position[1],
-            eleN=300, col=0,
+            1, hull=1, eng=9, xShip=home_position[0],
+            yShip=home_position[1], eleN=300, col=0,
         )
         world = make_world(
             [home], [ship], target_positions={5: home_position, **targets}

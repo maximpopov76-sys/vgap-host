@@ -774,7 +774,7 @@ def _mission11_fuel_only(view: _TaskView) -> bool:
     give/target field, or an explicit fuel load order.  An empty mission-11
     hold with no fuel evidence is not accepted (it would be a general pass).
     """
-    if view.mission != MISSION_GATHER_FUEL:
+    if view.mission not in (MISSION_GATHER_FUEL, MISSION_EXPLORE):
         return False
     if view.tow or view.unload:
         return False

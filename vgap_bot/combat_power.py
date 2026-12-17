@@ -146,10 +146,10 @@ def _spec_tech(spec: Any) -> int:
 def _spec_attack(spec: Any, *, torpedo: bool = False) -> float:
     """kill + damage of one component.
 
-    Beam specs carry ``kill``/``expl``.  Torpedo specs may carry either
-    ``kill``/``damage`` (a future parser) or ``kill``/``expl`` (the current
-    :class:`vgap_bot.military.ComponentSpec`), so the damage field falls back
-    to ``expl``.
+    Beam specs carry ``kill``/``expl``.  Torpedo specs carry ``kill``/
+    ``damage`` (:class:`vgap_bot.military.ComponentSpec` parses both from
+    ``torpspec.dat``); a spec without a ``damage`` field falls back to
+    ``expl``.
     """
     kill = float(getattr(spec, "kill", 0) or 0)
     if torpedo:

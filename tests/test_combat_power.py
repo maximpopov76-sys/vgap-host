@@ -1,10 +1,10 @@
 """Tests for the combat power estimate.
 
 The hull and beam tables come from the real ``assets/specs`` files through the
-:mod:`vgap_bot.military` readers.  Torpedo specs are passed manually: the
-current ``torpspec.dat`` parser does not keep ``kill``/``damage`` yet, so the
-tests exercise both accepted shapes (``kill``/``damage`` and
-``kill``/``expl``).
+:mod:`vgap_bot.military` readers.  Torpedo specs are still passed manually in
+the rating tests so both accepted shapes stay covered (``kill``/``damage`` and
+``kill``/``expl``); ``torpspec.dat`` now also keeps ``kill``/``damage`` (see
+``tests/test_combat_integration.py``).
 """
 
 from __future__ import annotations

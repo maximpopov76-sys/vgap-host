@@ -621,23 +621,50 @@ def _planet_owner(planet: Any) -> int:
     return _as_int(_get(planet, "owner", _get(planet, "pNum", 0)))
 
 
+def _threat_strength(threat: Any) -> float:
+    """Combat strength of a contact: ``strength`` when set, else firepower.
+
+    Mirrors :func:`vgap_bot.military.threat_strength`: an old Threat record
+    or a test double without the field keeps its firepower estimate, and an
+    unarmed contact is strength 0.
+    """
+    try:
+        strength = float(_get(threat, "strength", 0) or 0)
+    except (TypeError, ValueError):
+        strength = 0.0
+    if strength > 0:
+        return strength
+    return float(max(0, _as_int(_get(threat, "firepower", 0))))
+
+
+def _strength_band(strength: float) -> int:
+    """Base severity band of a strength (same bands as the military planner)."""
+    try:
+        from .military import strength_severity
+
+        return int(strength_severity(strength))
+    except Exception:  # noqa: BLE001 - partial import keeps the audit going
+        return 0
+
+
 def _needs_defense(threat: Any) -> bool:
     """True for a contact that really warrants a combat response.
 
-    ``assess_threats`` gives every contact a severity from firepower and
-    distance.  An unarmed freighter close by is still not a military threat:
-    it has no firepower to hurt a ship or a base.  An armed contact at
-    severity 2+ or an enemy planet near an owned world does warrant one.
+    ``assess_threats`` gives every contact a severity from combat strength
+    and distance.  An unarmed freighter close by is still not a military
+    threat: strength 0 means nothing that can hurt a ship or a base.  An
+    armed contact at severity 2+, a strength in the serious bands, or an
+    enemy planet near an owned world does warrant one.
     """
     severity = _as_int(_get(threat, "severity", 0))
-    firepower = _as_int(_get(threat, "firepower", 0))
+    strength = _threat_strength(threat)
     distance = _get(threat, "distance", None)
     kind = _lower(_get(threat, "kind", ""))
     if kind == "planet" and distance is not None and float(distance) <= 100:
         return True
-    if firepower <= 0:
+    if strength <= 0:
         return False
-    return severity >= 2
+    return severity >= 2 or _strength_band(strength) >= 2
 
 
 def _big_need(planet: Any) -> bool:
@@ -928,9 +955,9 @@ def _defense_required(military: Any, phase: str) -> bool:
 
 
 def _has_armed_threat(military: Any) -> bool:
-    """True when at least one contact can actually shoot (firepower > 0)."""
+    """True when at least one contact can actually shoot (strength > 0)."""
     return any(
-        _as_int(_get(threat, "firepower", 0)) > 0
+        _threat_strength(threat) > 0
         for threat in _items(_get(military, "threats", None))
     )
 
@@ -998,7 +1025,7 @@ def _immediate_threat(military: Any) -> bool:
         kind = _lower(_get(threat, "kind", ""))
         # An unarmed contact cannot hurt an owned ship or planet: it is a
         # contact to watch, not an evacuation trigger.
-        if kind != "planet" and _as_int(_get(threat, "firepower", 0)) <= 0:
+        if kind != "planet" and _threat_strength(threat) <= 0:
             continue
         limit = (
             IMMEDIATE_PLANET_THREAT_DISTANCE

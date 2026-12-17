@@ -54,6 +54,7 @@ from .economy import (
     hisser_gain,
     world_income_limit,
 )
+from . import combat_power
 from . import expansion as expansion_rules
 from . import hull_roles
 from . import ship_contracts
@@ -523,9 +524,10 @@ class ComponentSpec:
     """One engine, beam or torpedo launcher type.
 
     ``kill``/``expl`` are the combat properties of a beam from
-    ``beamspec.dat`` (killing power and explosion chance); they stay 0 for
-    engines/torpedoes and for the built-in fallback list, which only carries
-    the price and mineral data.
+    ``beamspec.dat`` (killing power and explosion chance).  Torpedoes from
+    ``torpspec.dat`` carry ``kill``/``damage`` instead (``expl`` stays 0).
+    All of them stay 0 for engines and for the built-in fallback list, which
+    only carries the price and mineral data.
     """
 
     id: int
@@ -537,6 +539,7 @@ class ComponentSpec:
     m: int
     kill: int = 0
     expl: int = 0
+    damage: int = 0
 
 
 #: Engine drives: id, name, tech, mc, T, D, M.
@@ -756,7 +759,15 @@ def _read_torps(path: Path) -> tuple[dict[int, ComponentSpec], dict[int, int]]:
             struct.unpack_from("<9H", record, 20)
         )
         torps[index + 1] = ComponentSpec(
-            index + 1, _ship_name(record[:20]), tech, tube_cost, trit, dura, moly
+            index + 1,
+            _ship_name(record[:20]),
+            tech,
+            tube_cost,
+            trit,
+            dura,
+            moly,
+            kill=_kill,
+            damage=_damage,
         )
         mass[index + 1] = weight
     return torps, mass
@@ -1143,7 +1154,13 @@ def _empty_logistics_ship(world: World, ship_id: int) -> bool:
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Threat:
-    """One enemy contact from the RST target section."""
+    """One enemy contact from the RST target section.
+
+    ``firepower`` is the Romulus-style hull number kept for backward
+    compatibility; ``strength`` is the comparable combat power from
+    :func:`vgap_bot.combat_power.ship_power` (0.0 when unknown, so an old
+    caller constructing a Threat keeps working).
+    """
 
     target_id: int
     owner: int
@@ -1154,6 +1171,7 @@ class Threat:
     position: tuple[int, int] | None
     distance: float | None
     severity: int
+    strength: float = 0.0
 
     @property
     def race_name(self) -> str:
@@ -1176,16 +1194,69 @@ def _nearest_own_distance(world: World, position: tuple[int, int]) -> float | No
     return min(distances) if distances else None
 
 
+#: Base severity bands of a combat strength (combat-v1 power units), strongest
+#: first: (threshold, severity).  A first-wave armed scout (~0.8) has no base
+#: band and reaches "serious" only through the distance modifiers, exactly
+#: like the old firepower rule did for a 1-gun hull.
+STRENGTH_SEVERITY_BANDS: tuple[tuple[float, int], ...] = (
+    (25.0, 3),
+    (8.0, 2),
+    (2.0, 1),
+)
+
+
+def strength_severity(strength: float) -> int:
+    """Base severity of a combat strength (0 for an unarmed contact)."""
+    try:
+        value = float(strength)
+    except (TypeError, ValueError):
+        value = 0.0
+    for threshold, severity in STRENGTH_SEVERITY_BANDS:
+        if value >= threshold:
+            return severity
+    return 0
+
+
+def hull_strength(hull: int, firepower: int | None = None) -> float:
+    """Combat strength of a hull, with the hull firepower as fallback.
+
+    The real rating is :func:`vgap_bot.combat_power.ship_power`.  A ship list
+    without combat values (the built-in fallback tables carry no beam/torpedo
+    kill) or an unknown hull would rate 0 even when the hull is armed, so the
+    Romulus-style firepower is used then.  The same fallback is applied to
+    both sides of a force comparison, never to one side only.
+    """
+    strength = combat_power.ship_power(hull) if hull > 0 else 0.0
+    if strength > 0:
+        return strength
+    if firepower is None:
+        spec = HULLS.get(hull)
+        firepower = spec.firepower if spec is not None else 0
+    return float(max(0, int(firepower or 0)))
+
+
+def threat_strength(threat) -> float:
+    """Combat strength of a contact: ``strength``, else its firepower.
+
+    Older Threat records (and test doubles) have no ``strength`` field or a
+    zero one; the firepower estimate keeps them working.
+    """
+    strength = float(getattr(threat, "strength", 0.0) or 0.0)
+    if strength > 0:
+        return strength
+    return float(max(0, int(getattr(threat, "firepower", 0) or 0)))
+
+
 def _threat_severity(
-    firepower: int, distance: float | None, kind: str
+    firepower: int,
+    distance: float | None,
+    kind: str,
+    strength: float | None = None,
 ) -> int:
-    severity = 0
-    if firepower >= 6:
-        severity = 1
-    if firepower >= 14:
-        severity = 2
-    if firepower >= 24:
-        severity = 3
+    power = float(strength or 0.0)
+    if power <= 0:
+        power = float(firepower or 0)
+    severity = strength_severity(power)
     if distance is not None:
         if distance <= 250:
             severity = min(3, severity + 1)
@@ -1229,6 +1300,9 @@ def assess_threats(world: World) -> list[Threat]:
         )
         kind = "planet" if target.hull == 0 else "ship"
         firepower = HULLS[target.hull].firepower if target.hull in HULLS else 4
+        # A planet contact has no hull rating: its firepower estimate (the
+        # defences it may carry) is the fallback strength.
+        strength = hull_strength(target.hull, firepower)
         # FIX-15: the owner of the contact names the race.  Hull inference
         # only fills in a contact whose owner is unknown (race 0): a
         # captured hull said "Federation" while the ship belonged to the
@@ -1252,7 +1326,8 @@ def assess_threats(world: World) -> list[Threat]:
                 firepower=firepower,
                 position=position,
                 distance=distance,
-                severity=_threat_severity(firepower, distance, kind),
+                severity=_threat_severity(firepower, distance, kind, strength),
+                strength=strength,
             )
         )
     threats.sort(
@@ -1290,7 +1365,10 @@ def immediate_threats(threats) -> list[Threat]:
     for threat in threats:
         if threat.position is None or threat.distance is None:
             continue
-        if threat.kind != "planet" and threat.firepower <= 0:
+        # An unarmed contact cannot hurt an owned ship: strength 0 with no
+        # firepower fallback is a freighter to watch, not an evac trigger.
+        # A planet contact may be unarmed -- its defences are the threat.
+        if threat.kind != "planet" and threat_strength(threat) <= 0:
             continue
         limit = (
             IMMEDIATE_PLANET_THREAT_DISTANCE
@@ -15856,7 +15934,7 @@ def _local_threat(world: World, threats, position: tuple[int, int]):
             best = threat
             best_distance = distance
             best_severity = _threat_severity(
-                threat.firepower, distance, threat.kind
+                threat.firepower, distance, threat.kind, threat.strength
             )
     return best, best_distance, best_severity
 
@@ -17168,6 +17246,63 @@ def _is_evac_order(task) -> bool:
     return reason.startswith("evac:") or owner == "emergency"
 
 
+def _ship_combat_strength(ship: Ship, role: ShipRole | None = None) -> float:
+    """Combat strength of one owned ship (hull rating, firepower fallback)."""
+    firepower = (
+        role.firepower
+        if role is not None
+        else ship.wbanks + 2 * ship.tube + 3 * ship.bays
+    )
+    return hull_strength(ship.hull, firepower)
+
+
+def _local_defense_power(world: World, immediate) -> float:
+    """Own combat power inside the immediate-threat area (not the empire).
+
+    Sums the strength of every owned ship that is itself inside the
+    immediate band of a contact plus the defensive estimate of every owned
+    planet the contacts press.  That is the force that can actually answer
+    this threat this turn; ships elsewhere are not part of the engagement.
+    """
+    total = 0.0
+    for entry in world.owned_ships:
+        threat, _distance = _nearest_immediate_threat(
+            world, entry.ship, immediate
+        )
+        if threat is not None:
+            total += _ship_combat_strength(entry.ship)
+    for planet in world.owned_planets:
+        point = _known_planet_position(world, planet)
+        if point is None:
+            continue
+        if any(
+            threat.position is not None
+            and world.map.distance(point, threat.position)
+            <= IMMEDIATE_PLANET_THREAT_DISTANCE
+            for threat in immediate
+        ):
+            total += combat_power.threat_power(planet)
+    return total
+
+
+def evac_stays_with_fleet(
+    role: ShipRole, strength: float, decision: str
+) -> bool:
+    """True for a real combat ship the local force can defend with.
+
+    A ``defend`` decision leaves genuine combat roles (escort/cruiser/
+    capital/carrier/minelayer) to the combat branch while their own strength
+    is meaningful.  Every other ship -- non-combat hulls, scouts and weak
+    warships -- is still evacuated, and an ``avoid``/``evac`` decision gives
+    the directive to every threatened ship.
+    """
+    return (
+        decision == "defend"
+        and role.role in EVAC_COMBAT_ROLES
+        and float(strength) > 0
+    )
+
+
 def evac_task_role(role: ShipRole, contract=None) -> str:
     """Task role of an evacuation that stays compatible with the contract."""
     contract_role = str(getattr(contract, "role", "") or "")
@@ -17307,12 +17442,15 @@ def emergency_evac_tasks(
     """Evacuate vulnerable ships away from an immediate armed threat.
 
     The officer directive of ``ATTENTION.md`` §8-9: when an armed hostile
-    contact is within :data:`IMMEDIATE_SHIP_THREAT_DISTANCE` of an unarmed /
-    non-combat ship, the ship is sent to a safe own planet instead of its
-    ordinary job.  Warships are left to the combat branch, ships already out
-    of the band are untouched, and the destination must be more than the ship
-    band away from every immediate contact and reachable with the fuel on
-    board (one-way PHost burn).
+    contact is within :data:`IMMEDIATE_SHIP_THREAT_DISTANCE` of a ship, the
+    local force is compared with the contact's combat power
+    (:func:`vgap_bot.combat_power.evac_decision`).  A ``defend`` decision
+    leaves genuine combat hulls to the combat branch; vulnerable ships --
+    including armed scouts and weak warships -- are sent to a safe own
+    planet instead of their ordinary job when the ratio is not clearly ours.
+    Ships already out of the band are untouched, and the destination must be
+    more than the ship band away from every immediate contact and reachable
+    with the fuel on board (one-way PHost burn).
 
     When the contact presses an owned world and no ship is inside the band,
     the nearest mobile vulnerable ship is recalled as a precaution to a
@@ -17343,14 +17481,24 @@ def emergency_evac_tasks(
         task.ship_id: task for task in tasks if _is_evac_order(task)
     }
 
+    # Force evaluation instead of the binary "warship" skip: how much power
+    # the contacts bring against what we have inside the same band.
+    enemy_strength = sum(threat_strength(threat) for threat in immediate)
+    friendly_power = _local_defense_power(world, immediate)
+    force_decision = combat_power.evac_decision(
+        friendly_power, enemy_strength
+    )
+
     threatened: list[tuple[WorldShip, ShipRole, Threat, float]] = []
     for entry in sorted(world.owned_ships, key=lambda item: item.ship.ID):
         ship = entry.ship
         role = roles_by_id.get(ship.ID) or classify_ship(ship)
-        if not evac_vulnerable(role):
-            continue
         threat, distance = _nearest_immediate_threat(world, ship, immediate)
         if threat is None:
+            continue
+        if evac_stays_with_fleet(
+            role, _ship_combat_strength(ship, role), force_decision
+        ):
             continue
         threatened.append((entry, role, threat, distance))
 

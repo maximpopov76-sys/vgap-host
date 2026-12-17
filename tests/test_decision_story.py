@@ -155,6 +155,81 @@ class DecisionStoryTests(unittest.TestCase):
         self.assertIn("0.0 ly", enemy[0]["message"])
         self.assertIn("OUTRIDER", enemy[0]["message"])
 
+    def test_enemy_contact_ignored_skips_allies(self):
+        recs = [
+            _rec(9, 1, "decision", "ship", 37, 0x02, "speed", 7,
+                 summary="scout #37: warp 7", reason="fly",
+                 inputs={"assigned_role": "colonizer",
+                         "situation": {"at_own_planet": False}}),
+            _rec(9, 1, "decision", "ship", 37, 0x04, "mission", 11,
+                 summary="scout #37: mission 11", reason="beam up fuel",
+                 inputs={"assigned_role": "colonizer",
+                         "situation": {"at_own_planet": False}}),
+        ]
+        rst_store = FakeRstStore({
+            (9, 1): _rst(
+                ships=[_ship(37, x=2282, y=2454, warp=8, mission=11, fuel=194)],
+                targets=[
+                    _target(156, owner=5, x=2282, y=2454, name="OUTRIDER CLASS SCOUT"),
+                    _target(200, owner=6, x=2290, y=2454, name="QUIETUS"),
+                ],
+            ),
+        })
+        # without allies the foreign owner is reported (old behaviour)
+        plain = decision_story.detect_flags(recs, race=1, rst_store=rst_store)
+        plain_enemy = [f for f in plain if f["code"] == "enemy_contact_ignored"]
+        self.assertEqual(len(plain_enemy), 1)
+        self.assertIn("#156", plain_enemy[0]["message"])
+        # race 1 is on the mp team {1,2,5,7,9}: owner 5 is friendly
+        flags = decision_story.detect_flags(
+            recs, race=1, rst_store=rst_store, allies={2, 5, 7, 9}
+        )
+        enemy = [f for f in flags if f["code"] == "enemy_contact_ignored"]
+        self.assertEqual(len(enemy), 1)
+        self.assertIn("#200", enemy[0]["message"])
+        self.assertIn("QUIETUS", enemy[0]["message"])
+        self.assertNotIn("#156", enemy[0]["message"])
+
+    def test_load_race_allies_from_match_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            archive = Path(td) / "archive"
+            archive.mkdir()
+            (archive / "match.json").write_text(
+                json.dumps(
+                    {
+                        "races": {
+                            "mp": [1, 2, 5, 7, 9],
+                            "opponent": [3, 4, 6, 8, 10, 11],
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                decision_story.load_race_allies(archive, 1), {2, 5, 7, 9}
+            )
+            self.assertEqual(
+                decision_story.load_race_allies(archive, 6), {3, 4, 8, 10, 11}
+            )
+            # source may be a nested logs/decisions dir: search parents
+            nested = archive / "logs" / "decisions" / "mp"
+            nested.mkdir(parents=True)
+            self.assertEqual(
+                decision_story.load_race_allies(nested, 1), {2, 5, 7, 9}
+            )
+
+    def test_load_race_allies_missing_or_malformed(self):
+        with tempfile.TemporaryDirectory() as td:
+            self.assertEqual(decision_story.load_race_allies(Path(td), 1), set())
+            archive = Path(td) / "bad"
+            archive.mkdir()
+            (archive / "match.json").write_text("{not json", encoding="utf-8")
+            self.assertEqual(decision_story.load_race_allies(archive, 1), set())
+            (archive / "match.json").write_text(
+                json.dumps({"races": {"mp": "oops"}}), encoding="utf-8"
+            )
+            self.assertEqual(decision_story.load_race_allies(archive, 1), set())
+
     def test_flag_native_tax_zero_streak(self):
         recs = []
         for turn in range(7, 11):

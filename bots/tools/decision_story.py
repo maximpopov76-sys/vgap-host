@@ -38,6 +38,7 @@ from bots.tools.race_reports import (  # noqa: E402
 __all__ = [
     "build_story",
     "detect_flags",
+    "load_race_allies",
     "load_records_for_race",
     "main",
     "render_race_story",
@@ -333,6 +334,53 @@ def load_records_for_race(source: Path, race: int, *, tmp_root: Path | None = No
     root = _resolve_decisions_root(source, tmp_root)
     records, errors, files = load_race(root, race)
     return records, errors, files, root
+
+
+def _find_match_json(source: Path, max_parents: int = 4) -> Path | None:
+    """Locate ``match.json`` in *source* or a few parent directories."""
+    source = Path(source)
+    base = source.parent if source.is_file() else source
+    candidates = [base, *base.parents][: max_parents + 1]
+    for directory in candidates:
+        candidate = directory / "match.json"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def load_race_allies(source: Path, race: int) -> set[int]:
+    """Races allied with *race* according to the archive ``match.json``.
+
+    Arena matches run several bot races on one team, so contacts owned by a
+    teammate must not be reported as ignored enemies.  ``races`` maps a seat
+    group (``mp``/``opponent``/...) to its race numbers: every other race in
+    the same group is an ally.  Missing or malformed ``match.json`` yields an
+    empty set (old behaviour: only the current race is treated as friendly).
+    """
+    match_path = _find_match_json(Path(source))
+    if match_path is None:
+        return set()
+    try:
+        data = json.loads(match_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    if not isinstance(data, dict):
+        return set()
+    races = data.get("races")
+    if not isinstance(races, dict):
+        return set()
+    race = int(race)
+    for seats in races.values():
+        if not isinstance(seats, (list, tuple)):
+            continue
+        try:
+            seat_races = {int(seat) for seat in seats}
+        except (TypeError, ValueError):
+            continue
+        if race in seat_races:
+            seat_races.discard(race)
+            return seat_races
+    return set()
 
 
 def _played_races_safe(source: Path, tmp_root: Path) -> tuple[int, ...]:
@@ -819,9 +867,16 @@ def detect_flags(
     race: int,
     rst_store: RstStore | None = None,
     all_records: bool = False,
+    allies: set[int] | list[int] | tuple[int, ...] | None = None,
 ) -> list[dict]:
-    """Aggregated, filtered diagnostic episodes (no scoring)."""
+    """Aggregated, filtered diagnostic episodes (no scoring).
+
+    ``allies`` are friendly races of the same team: their ships/planets are
+    never reported as ignored enemy contacts.
+    """
     blocks = group_by_turn_actor(records)
+    ally_races = {int(ally) for ally in (allies or ())}
+    ally_races.discard(int(race))
 
     turn_ship_targets: dict[int, list[dict]] = defaultdict(list)
     planet_tax_history: dict[int, list[tuple[int, int]]] = defaultdict(list)
@@ -947,7 +1002,7 @@ def detect_flags(
             nearby = []
             for target in getattr(before_rst, "targets", []):
                 owner = _as_int(getattr(target, "owner", 0), 0)
-                if owner == race or owner == 0:
+                if owner == race or owner == 0 or owner in ally_races:
                     continue
                 if not _target_is_armed(target):
                     continue
@@ -1922,11 +1977,18 @@ def render_race_story(
     include_all: bool = False,
     verbose: bool = False,
     max_turn: int | None = None,
+    allies: set[int] | list[int] | tuple[int, ...] | None = None,
 ) -> str:
     files = files or []
     errors = errors or []
     detail = bool(verbose or include_all)
-    flags = detect_flags(records, race=race, rst_store=rst_store, all_records=include_all)
+    flags = detect_flags(
+        records,
+        race=race,
+        rst_store=rst_store,
+        all_records=include_all,
+        allies=allies,
+    )
 
     filtered = []
     for record in records:
@@ -2099,7 +2161,13 @@ def build_story(
     verbose: bool = False,
     max_turn: int | None = None,
     tmp_root: Path | None = None,
+    allies: dict[int, set[int]] | None = None,
 ) -> list[Path]:
+    """Render stories for the given races.
+
+    ``allies`` optionally overrides the teammate races loaded from
+    ``match.json`` per race (``{race: {ally, ...}}``).
+    """
     source = Path(source)
     tmp_root = (
         Path(tmp_root)
@@ -2129,6 +2197,9 @@ def build_story(
         if not records and not files:
             print(f"race {race}: no decision logs, skipped")
             continue
+        race_allies = (allies or {}).get(race)
+        if race_allies is None:
+            race_allies = load_race_allies(source, race)
         text = render_race_story(
             source,
             race,
@@ -2139,10 +2210,13 @@ def build_story(
             include_all=include_all,
             verbose=verbose,
             max_turn=max_turn,
+            allies=race_allies,
         )
         out = target / f"race{race}.story.md"
         out.write_text(text, encoding="utf-8")
-        flags = detect_flags(records, race=race, rst_store=rst_store)
+        flags = detect_flags(
+            records, race=race, rst_store=rst_store, allies=race_allies
+        )
         counts = Counter(flag["code"] for flag in flags)
         top = ", ".join(
             f"{code}={count}"

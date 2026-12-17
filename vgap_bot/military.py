@@ -8712,6 +8712,9 @@ def idle_tasks(
         enemy_owner = threats[0].owner
 
     result: list[ShipTask] = []
+    # First-wave stops that the idle pass would otherwise replace with a
+    # stationary hold: dropping a colonist and beaming fuel is real work.
+    wave_holds: dict[int, ShipTask] = {}
     for entry in world.owned_ships:
         ship = entry.ship
         if ship.ID in economy_ids:
@@ -8781,8 +8784,21 @@ def idle_tasks(
                     ship,
                     paired_loads=paired_loads,
                 )
-                # Waiting for fuel is only deliberate when the tank is empty
-                # or the ship can actually load where it is.
+                # A first-wave stop is real work even at a neutral world
+                # that cannot refuel it: it drops one colonist and beams up
+                # the next leg's fuel (mission 11).  Only the wave's own
+                # markers count here -- a generic fuel-load hold must keep
+                # the tank rule below.  The fallback below may still move
+                # the ship, but a stationary idle hold must not replace it.
+                reason = str(getattr(current, "reason", "") or "")
+                if (
+                    "heuristic:first-wave"
+                    in (getattr(current, "rule_refs", ()) or ())
+                    or reason.startswith("first wave:")
+                ):
+                    wave_holds[ship.ID] = current
+                # Waiting for fuel is only deliberate when the tank is
+                # empty or the ship can actually load where it is.
                 deliberate = ship.eleN < 1 or loading
             if deliberate and (
                 not mission_needs_fuel(current.mission) or ship.eleN >= 1
@@ -9813,6 +9829,19 @@ def idle_tasks(
                 load_planet=load_planet,
             )
         )
+    if wave_holds:
+        # Drop a stationary fallback for a wave ship: the wave stop already
+        # in the task list still drops its colonist and beams the fuel it is
+        # standing on.  A fallback that moves the ship keeps precedence.
+        result = [
+            task
+            for task in result
+            if not (
+                task.ship_id in wave_holds
+                and task.waypoint is None
+                and task.speed == 0
+            )
+        ]
     return result
 
 
@@ -10014,6 +10043,7 @@ def expansion_tasks(
     builds=(),
     reserved: set[int] | None = None,
     assignments: dict[int, RoleAssignment] | None = None,
+    contracts=None,
 ) -> list[ShipTask]:
     """Turn an :class:`ExpansionPlan` into ship tasks.
 
@@ -10299,6 +10329,16 @@ def expansion_tasks(
             # freighter: the scout contract allows scout tasks only, and the
             # sector route below is the real job.
             continue
+        if contracts is not None:
+            contract = contracts.get(recall.ship_id)
+            if contract is not None and contract.role in (
+                ship_contracts.ROLE_FIRST_WAVE_SCOUT,
+                ship_contracts.ROLE_SCOUT,
+            ):
+                # The assignment may disagree (colonizer/logistics), but the
+                # contract is the persistent commitment: a scout is never
+                # recalled for a freighter run.
+                continue
         ship = world.ships[recall.ship_id].ship
         load_planet = getattr(recall, "load_planet_id", 0) or 0
         source = world.planet(load_planet) if load_planet else None
@@ -15394,6 +15434,7 @@ def _rotation_task(
             rally is not None
             and rally_distance is not None
             and reachable(rally_distance)
+            and _hold_role_allowed(contract, "escort")
         ):
             return move(
                 rally,
@@ -15402,19 +15443,23 @@ def _rotation_task(
                 role="escort",
             )
         # Another own world: round-robin, never the one under the ship.
-        points = _owned_points(world)
-        for offset in range(len(points)):
-            planet_id, point = points[(record.rotations + offset) % len(points)]
-            if here is not None and planet_id == here.id:
-                continue
-            distance = world.map.distance(position, point)
-            if distance > 1 and reachable(distance):
-                return move(
-                    point,
-                    MISSION_EXPLORE,
-                    f"parked {turns} turns: rotate to defend planet #{planet_id}",
-                    role="defender",
-                )
+        if contract is None or _hold_role_allowed(contract, "defender"):
+            points = _owned_points(world)
+            for offset in range(len(points)):
+                planet_id, point = points[
+                    (record.rotations + offset) % len(points)
+                ]
+                if here is not None and planet_id == here.id:
+                    continue
+                distance = world.map.distance(position, point)
+                if distance > 1 and reachable(distance):
+                    return move(
+                        point,
+                        MISSION_EXPLORE,
+                        f"parked {turns} turns: rotate to defend planet "
+                        f"#{planet_id}",
+                        role="defender",
+                    )
     if fuel < tank:
         source = _nearest_fuel_planet(world, position, ship=ship)
         if source is not None:
@@ -18210,6 +18255,10 @@ def emergency_evac_tasks(
     # as an answer.
     chosen: list[tuple[WorldShip, ShipRole, Threat, float]] = []
     fixed: dict[int, tuple[WorldPlanet, tuple[int, int], int]] = {}
+    # A dry armed ship in the immediate band cannot retreat, but it can
+    # still be the one that answers the contact: mission 8 with the primary
+    # enemy is the user-required answer, not a silent idle hold.
+    stand_holds: list[tuple[WorldShip, ShipRole, Threat, float]] = []
     for entry, role, threat, distance in threatened:
         old = previous.get(entry.ship.ID)
         keep_target = old.target_id if old is not None else 0
@@ -18233,6 +18282,13 @@ def emergency_evac_tasks(
                 allow_unreachable=True,
             )
         if destination is None:
+            if (
+                entry.ship.eleN < 1
+                and role.firepower > 0
+                and threat.position is not None
+                and distance <= IMMEDIATE_SHIP_THREAT_DISTANCE
+            ):
+                stand_holds.append((entry, role, threat, distance))
             continue
         chosen.append((entry, role, threat, distance))
         fixed[entry.ship.ID] = destination
@@ -18318,7 +18374,7 @@ def emergency_evac_tasks(
                         break
                 break
     threatened = chosen
-    if not threatened:
+    if not threatened and not stand_holds:
         return []
 
     result: list[ShipTask] = []
@@ -18388,6 +18444,40 @@ def emergency_evac_tasks(
                 fuel=max(0, ship.eleN),
                 owner="emergency",
                 rule_refs=("expert:emergency-evac", "mech:threat-evidence"),
+            )
+        )
+    for entry, role, threat, distance in stand_holds:
+        ship = entry.ship
+        contract = contracts_by_id.get(ship.ID)
+        task_role = evac_task_role(role, contract)
+        hull = HULLS.get(threat.hull)
+        hull_name = hull.name if hull is not None else f"hull {threat.hull}"
+        result.append(
+            ShipTask(
+                ship_id=ship.ID,
+                role=task_role,
+                mission=MISSION_INTERCEPT,
+                waypoint=None,
+                target_id=threat.target_id,
+                enemy=threat.owner,
+                target_owner=threat.owner,
+                speed=0,
+                reason=(
+                    f"intercept: emergency hold against contact "
+                    f"#{threat.target_id} ({threat.race_name} {hull_name}, "
+                    f"firepower {threat.firepower}) at "
+                    f"({threat.position[0]},{threat.position[1]}), "
+                    f"{distance:.1f} ly from ship #{ship.ID}; no fuel for a "
+                    f"retreat with {max(0, ship.eleN)} kt: hold orbit with "
+                    f"primary enemy {threat.owner}"
+                ),
+                assigned_role=task_role,
+                fuel=max(0, ship.eleN),
+                rule_refs=(
+                    "expert:emergency-evac",
+                    "heuristic:scout-intercept",
+                    "mech:threat-evidence",
+                ),
             )
         )
     return result
@@ -19092,7 +19182,7 @@ def plan_military(
     # refunds) and the hull builds paid in this same turn.
     expansion_ship_tasks = expansion_tasks(
         world, expansion, economy, builds, reserved=hisss_keep,
-        assignments=assignments,
+        assignments=assignments, contracts=contract_book,
     )
     if expansion_ship_tasks:
         expansion_ids = {task.ship_id for task in expansion_ship_tasks}

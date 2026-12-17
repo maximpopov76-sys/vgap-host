@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from tests.test_bot_military import make_planet, make_ship, make_world
@@ -1133,6 +1134,131 @@ class ScoutContractTest(unittest.TestCase):
         }
         for label, task in accepted.items():
             self.assertTrue(contract_allows_task(contract, task), label)
+
+    def test_scout_contract_allows_first_wave_arrival_stop(self):
+        # A persistent scout keeps the wave's drop-one/beam-fuel stop: the
+        # colonist unload is the proof, the next planet is out of range.
+        contract = self._contract()
+        book = self._book()
+        task = make_task(
+            ship_id=1,
+            role="scout",
+            mission=MISSION_GATHER_FUEL,
+            target_id=205,
+            load={0x10: 39},
+            unload={"Col": 1},
+            load_planet=205,
+            reason=(
+                "first wave: drop 1 colonist at #205, beam up fuel, "
+                "next planet #340 (39 colonists left)"
+            ),
+        )
+        self.assertTrue(contract_allows_task(contract, task))
+        kept, violations = filter_tasks_by_contracts(
+            None, [task], {}, book, PHASE_COLONIZATION
+        )
+        self.assertEqual(kept, [task])
+        self.assertEqual(violations, [])
+
+    def test_scout_dry_receiver_fuel_pair_is_allowed(self):
+        # The tanker pass completes the dry wait with a fuel_target: the
+        # receiver must survive, otherwise the giver's paired order is left
+        # unmatched.
+        contract = self._contract()
+        book = self._book()
+        receiver = make_task(
+            ship_id=1,
+            role="scout",
+            mission=MISSION_GATHER_FUEL,
+            owner="tanker",
+            pair_id="P176-362",
+            pair_role="receiver",
+            fuel_target=12,
+            reason="dry: tanker #176 hands 11 kt fuel over",
+        )
+        assignments = {
+            1: military.RoleAssignment(
+                ship_id=1, role="scout", priority=1, reason="dry in space"
+            )
+        }
+        self.assertTrue(contract_allows_task(contract, receiver, assignments))
+        kept, violations = filter_tasks_by_contracts(
+            None, [receiver], assignments, book, PHASE_COLONIZATION
+        )
+        self.assertEqual(kept, [receiver])
+        self.assertEqual(violations, [])
+
+        # The receiver allowance is not a general mission-11 pass.
+        rejected = [
+            make_task(
+                ship_id=1,
+                role="scout",
+                mission=MISSION_GATHER_FUEL,
+                pair_role="receiver",
+                fuel_target=12,
+                unload={"Col": 1},
+                reason="dry: tanker #176 hands 11 kt fuel over",
+            ),
+            make_task(
+                ship_id=1,
+                role="scout",
+                mission=MISSION_GATHER_FUEL,
+                pair_role="receiver",
+                fuel_target=12,
+                load={0x10: 100},
+                reason="dry: tanker #176 hands 11 kt fuel over",
+            ),
+            make_task(
+                ship_id=1,
+                role="scout",
+                mission=MISSION_GATHER_FUEL,
+                pair_role="receiver",
+                fuel_target=12,
+                tow=7,
+                reason="dry: tanker #176 hands 11 kt fuel over",
+            ),
+            make_task(
+                ship_id=1,
+                role="scout",
+                mission=MISSION_GATHER_FUEL,
+                pair_role="receiver",
+                fuel_target=12,
+                reason="tanker hands fuel over; haul cargo",
+            ),
+        ]
+        for task in rejected:
+            self.assertFalse(contract_allows_task(contract, task), task)
+
+    def test_scout_one_way_fuel_flight_to_own_source_is_allowed(self):
+        # A parked low-fuel scout rotating one-way to an own fuel source is
+        # support travel, not a cargo run.
+        contract = self._contract()
+        planet = make_planet(Id=331, owner=1, Nmined=5000)
+        ship = make_ship(1, hull=1, eleN=12, xShip=100, yShip=100)
+        world = make_world(
+            [planet], [ship], target_positions={331: (100, 100)}
+        )
+        task = make_task(
+            ship_id=1,
+            role="refuel",
+            mission=MISSION_GATHER_FUEL,
+            target_id=331,
+            waypoint=(100, 100),
+            speed=7,
+            reason=(
+                "parked 10 turns: rotate to fuel source #331 one-way at "
+                "warp 7 (assigned role: refuel)"
+            ),
+        )
+        self.assertTrue(contract_allows_task(contract, task, {}, world))
+        # A foreign "source" is not a refuel stop, and a cargo unload is
+        # never part of the fuel flight.
+        foreign = make_planet(Id=331, owner=2, Nmined=5000)
+        world.planets[331] = foreign
+        self.assertFalse(contract_allows_task(contract, task, {}, world))
+        world.planets[331] = planet
+        cargo = replace(task, unload={"Col": 1})
+        self.assertFalse(contract_allows_task(contract, cargo, {}, world))
 
     def test_scout_sensor_sweep_is_allowed_but_colonizer_mission5_is_not(self):
         contract = self._contract()

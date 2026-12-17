@@ -194,6 +194,85 @@ class FirstWaveDispatchTests(unittest.TestCase):
         idle = idle_tasks(world, tasks=wave, scout_book=book, threats=())
         self.assertFalse([task for task in idle if task.ship_id == 1])
 
+    def test_arrival_stop_with_colonists_is_not_hijacked_by_idle(self):
+        # Probe 18_dec_001 (race1): Outrider #181 arrived at neutral #205
+        # with 40 colonists and 2 kt.  The wave stop (mission 11: drop one
+        # colonist, beam up the next leg's fuel) is real work and must
+        # survive the idle pass even though no own planet refuels it there.
+        neutral = (1100, 1000)
+        far = (2000, 2000)
+        home = make_planet(
+            Id=5, owner=1, colonists=5000, Nmined=2000
+        )
+        home.position = HOME
+        planet = make_planet(Id=205, owner=0)
+        planet.position = neutral
+        next_planet = make_planet(Id=340, owner=0)
+        next_planet.position = far
+        ship = make_ship(
+            181,
+            hull=1,
+            eng=9,
+            wbanks=1,
+            xShip=neutral[0],
+            yShip=neutral[1],
+            eleN=2,
+            col=40,
+        )
+        world = make_world(
+            [home, planet, next_planet],
+            [ship],
+            target_positions={5: HOME, 205: neutral, 340: far},
+            turn=3,
+        )
+        book = ScoutBook(
+            entries={
+                181: ScoutRecord(
+                    target_id=205,
+                    target_position=neutral,
+                    mode="colonize",
+                    direction=(100, 0),
+                    since=1,
+                    turns=2,
+                    position=HOME,
+                )
+            }
+        )
+        wave = first_wave_tasks(world, scout_book=book, ship_ids=[181])
+        [stop] = wave
+        self.assertEqual(stop.mission, MISSION_GATHER_FUEL)
+        self.assertIsNone(stop.waypoint)
+        self.assertEqual(stop.speed, 0)
+        self.assertTrue(stop.unload)
+        # The next planet is out of fuel scope, which is exactly the stop
+        # the idle pass used to replace with a generic hold.
+        self.assertIn("next planet #340", stop.reason)
+        idle = idle_tasks(world, tasks=wave, scout_book=book, threats=())
+        self.assertFalse([task for task in idle if task.ship_id == 181])
+
+    def test_plain_tanker_wait_still_gets_idle_handling(self):
+        # Without cargo orders or a wave reason the mission-11 hold keeps
+        # the old tank rule: a fuelled ship at an exhausted own world still
+        # falls back to a garrison task.
+        home = make_planet(Id=5, owner=1, Nmined=0)
+        home.position = HOME
+        ship = make_ship(1, hull=15, eleN=50, xShip=HOME[0], yShip=HOME[1])
+        world = make_world([home], [ship], target_positions={5: HOME})
+        wait = ShipTask(
+            ship_id=1,
+            role="logistics",
+            mission=MISSION_GATHER_FUEL,
+            waypoint=None,
+            target_id=0,
+            enemy=0,
+            speed=0,
+            reason="dry: waiting for tanker #7",
+        )
+        [task] = idle_tasks(world, tasks=[wait], threats=())
+        self.assertEqual(task.ship_id, 1)
+        self.assertEqual(task.mission, MISSION_EXPLORE)
+        self.assertIn("garrison planet #5", task.reason)
+
     def test_idle_at_own_base_never_beams_fuel_with_mission11(self):
         planet = make_planet(Id=5, owner=1, Nmined=5000)
         planet.position = (100, 100)

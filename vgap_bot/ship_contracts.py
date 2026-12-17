@@ -981,6 +981,97 @@ def _scout_dry_hold(view: _TaskView, role: str) -> bool:
     return True
 
 
+def _scout_fuel_receiver(view: _TaskView, role: str) -> bool:
+    """True for the receiver half of a tanker pair on a scout contract.
+
+    The tanker pass hands fuel to a dry hull at warp 0: mission 11 with the
+    absolute ``fuel_target``, an empty hold, no tow/unload and no cargo.
+    That is the same legal fuel wait :func:`_scout_dry_hold` accepts, only
+    completed by the tanker.  Rejecting it would drop the receiver and leave
+    the giver's paired order unmatched.  The scout label is allowed here
+    because the contract itself is a scout; a combat, cargo or first-wave
+    task with the same fields is still rejected by the other checks.
+    """
+    if role not in _SCOUT_DRY_HOLD_ROLES | {"scout"}:
+        return False
+    if view.mission != MISSION_GATHER_FUEL:
+        return False
+    if view.speed != 0:
+        return False
+    if view.tow or view.unload:
+        return False
+    if view.fuel_give is not None or view.fuel_target is None:
+        return False
+    if view.pair_role != "receiver":
+        return False
+    reason = view.reason
+    if "first wave" in reason or "first-wave" in reason:
+        return False
+    if "dry" not in reason or "tanker" not in reason:
+        return False
+    if "explore" in reason or "colonize" in reason or "cargo" in reason:
+        return False
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    if not load_keys.issubset({SHIP_CARGO_FUEL}):
+        return False
+    if not planet_keys.issubset({PLANET_CARGO_N}):
+        return False
+    return True
+
+
+def _scout_fuel_flight(
+    view: _TaskView, role: str, world=None
+) -> bool:
+    """True for a one-way flight to a fuel source on a scout contract.
+
+    The rotation sends a low-fuel scout to an own fuelled world with mission
+    11 and a waypoint.  It carries no cargo but fuel slots, tows nothing and
+    unloads nothing: that is support travel, not a cargo or combat task.  The
+    target must be an own world when the world can resolve it.
+    """
+    if role not in ("refuel", "support", "scout", "garrison"):
+        return False
+    if view.mission != MISSION_GATHER_FUEL:
+        return False
+    if view.speed is None or view.speed <= 0:
+        return False
+    if view.tow or view.unload:
+        return False
+    if view.fuel_give is not None or view.fuel_target is not None:
+        return False
+    reason = view.reason
+    if "first wave" in reason or "first-wave" in reason:
+        return False
+    if "fuel" not in reason:
+        return False
+    if "explore" in reason or "colonize" in reason or "cargo" in reason:
+        return False
+    load_keys = _cargo_keys(view.load)
+    planet_keys = _cargo_keys(view.planet_load)
+    if load_keys is None or planet_keys is None:
+        return False
+    if not load_keys.issubset({SHIP_CARGO_FUEL}):
+        return False
+    if not planet_keys.issubset({PLANET_CARGO_N}):
+        return False
+    if world is not None and view.target_id > 0:
+        try:
+            planet = world.planet(view.target_id)
+        except Exception:  # noqa: BLE001 - a test double may lack planet()
+            planet = None
+        if planet is not None:
+            owner = _as_int(
+                getattr(planet, "owner", getattr(planet, "pNum", 0)), 0
+            )
+            player = _as_int(getattr(world, "player", 0), 0)
+            if owner != player:
+                return False
+    return True
+
+
 def _scout_hisss_allows(view: _TaskView, role: str) -> bool:
     """True for the Lizard Hissssss mission of a scout.
 
@@ -1136,6 +1227,14 @@ def _first_wave_allows(
     if _scout_dry_hold(view, role):
         # A parked mission-11 fuel wait moves nowhere and transfers nothing:
         # it is support holding, not a scout or cargo task.
+        return True
+    if _scout_fuel_receiver(view, role):
+        # The same wait completed by the tanker: keep the receiver so the
+        # giver's paired fuel order stays balanced.
+        return True
+    if _scout_fuel_flight(view, role, world):
+        # A one-way leg to an own fuel source is the same support travel,
+        # not a cargo run: no unload, no tow, fuel slots only.
         return True
     # The real colony cycle is a scout job whatever label the allocator put
     # on it (colonizer/logistics); it is checked before the forbidden table.

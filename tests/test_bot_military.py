@@ -645,6 +645,30 @@ class EmergencyEvacTests(unittest.TestCase):
     def test_dry_ship_cannot_evac_without_fuel(self):
         self.assertEqual(self._evac(self._world(fuel=0)), [])
 
+    def test_dry_armed_scout_holds_intercept_instead_of_silent_idle(self):
+        # No fuel for a retreat, but an armed hull in the immediate band
+        # still answers with mission 8 and the primary enemy.
+        home = replace(make_planet(1), position=(100, 100))
+        world = make_world(
+            planets=[home],
+            ships=[
+                make_ship(
+                    17, hull=1, eng=7, wbanks=1, eleN=0,
+                    xShip=150, yShip=100,
+                )
+            ],
+            targets=[make_target(100, owner=2, hull=1, x=190, y=100)],
+        )
+        [hold] = self._evac(world)
+        self.assertEqual(hold.ship_id, 17)
+        self.assertEqual(hold.mission, MISSION_INTERCEPT)
+        self.assertEqual(hold.target_id, 100)
+        self.assertEqual(hold.enemy, 2)
+        self.assertEqual(hold.target_owner, 2)
+        self.assertEqual(hold.speed, 0)
+        self.assertIsNone(hold.waypoint)
+        self.assertTrue(hold.reason.startswith("intercept: "))
+
     def test_evac_flight_is_compatible_with_every_contract_role(self):
         world = self._world()
         evac = self._evac(world)[0]

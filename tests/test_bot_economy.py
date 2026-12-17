@@ -680,7 +680,7 @@ class ProductionTests(unittest.TestCase):
         planet = make_planet(colonists=1000, factories=130, mines=228)
         planet.base = Base(baseID=1, pNum=1)
         factories, mines, defposts = production_targets(
-            planet, value=100.0, settings=EconomySettings()
+            planet, value=100.0, settings=EconomySettings(), phase3=True
         )
         self.assertEqual((factories, mines), (130, 228))
         self.assertEqual(defposts, planet.defense_cap)
@@ -721,12 +721,13 @@ class DefenseModeTests(unittest.TestCase):
     def test_max_builds_to_the_cap_in_the_defense_phase(self):
         planet = self.defense_phase_planet()
         classic = production_targets(
-            planet, value=0.0, settings=EconomySettings()
+            planet, value=0.0, settings=EconomySettings(), phase3=True
         )
         capped = production_targets(
             planet,
             value=0.0,
             settings=EconomySettings(planet_dp_mode={17: "max"}),
+            phase3=True,
         )
         # Below the value threshold the classic rule keeps 50 posts; the
         # mode bypasses that gating and asks for the whole cap.
@@ -737,12 +738,13 @@ class DefenseModeTests(unittest.TestCase):
     def test_max_does_not_jump_before_the_defense_phase(self):
         planet = make_planet(Id=17, colonists=1000)
         classic = production_targets(
-            planet, value=0.0, settings=EconomySettings()
+            planet, value=0.0, settings=EconomySettings(), phase3=True
         )
         capped = production_targets(
             planet,
             value=0.0,
             settings=EconomySettings(planet_dp_mode={17: "max"}),
+            phase3=True,
         )
         self.assertEqual(classic, capped)
 
@@ -750,7 +752,7 @@ class DefenseModeTests(unittest.TestCase):
         growing = make_planet(Id=17, colonists=1000)
         self.assertEqual(
             production_targets(
-                growing, value=0.0, settings=EconomySettings()
+                growing, value=0.0, settings=EconomySettings(), phase3=True
             )[2],
             0,
         )
@@ -759,18 +761,20 @@ class DefenseModeTests(unittest.TestCase):
                 growing,
                 value=0.0,
                 settings=EconomySettings(planet_dp_mode={17: "minimum"}),
+                phase3=True,
             )[2],
             1,
         )
         # Never lowers the classic target and never exceeds the cap.
         done = self.defense_phase_planet()
         classic = production_targets(
-            done, value=0.0, settings=EconomySettings()
+            done, value=0.0, settings=EconomySettings(), phase3=True
         )
         minimum = production_targets(
             done,
             value=0.0,
             settings=EconomySettings(planet_dp_mode={17: "minimum"}),
+            phase3=True,
         )
         self.assertEqual(minimum[2], classic[2])
         # No population means no defense cap: no post is requested.
@@ -806,6 +810,7 @@ class DefenseModeTests(unittest.TestCase):
     def test_plan_economy_uses_the_mode(self):
         # Small world below the value threshold: the classic rule asks for
         # 50 posts, the max mode for the whole cap.  The stores pay for both.
+        home = make_planet(Id=1, colonists=10000)
         planet = make_planet(
             Id=17,
             colonists=500,
@@ -814,10 +819,10 @@ class DefenseModeTests(unittest.TestCase):
             supplies=500,
             credits=1000,
         )
-        world = make_world([planet])
-        classic = plan_economy(world, EconomySettings()).planet(17)
+        world = make_world([home, planet])
+        classic = plan_economy(world, EconomySettings(), immediate_threat=True, phase3=True).planet(17)
         capped = plan_economy(
-            world, EconomySettings(planet_dp_mode={17: "max"})
+            world, EconomySettings(planet_dp_mode={17: "max"}), immediate_threat=True, phase3=True
         ).planet(17)
         self.assertEqual(classic.defposts, 50)
         self.assertEqual(capped.defposts, planet.defense_cap)
@@ -1270,7 +1275,7 @@ class BaseSpendingTests(unittest.TestCase):
             baseID=1, pNum=1, defense=10, Htech=3, Wtech=1, Ttech=1, Etech=1
         )
         world = make_world([planet])
-        plan = plan_economy(world)
+        plan = plan_economy(world, immediate_threat=True)
         base_plan = plan.bases[0]
         # P4: no speculative tech; base defence and structures are paid.
         self.assertEqual(base_plan.tech, {})

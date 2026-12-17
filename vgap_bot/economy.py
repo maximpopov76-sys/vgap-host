@@ -936,7 +936,16 @@ def _defense_mode_target(
 
 
 def production_targets(
-    planet: WorldPlanet, *, value: float, settings: EconomySettings
+    planet: WorldPlanet,
+    *,
+    value: float,
+    settings: EconomySettings,
+    phase3: bool = False,
+    phase_3: bool | None = None,
+    homeworld: bool = False,
+    home: bool = False,
+    is_homeworld: bool = False,
+    **_kwargs,
 ) -> tuple[int, int, int]:
     """Requested (factories, mines, defence posts) for one planet.
 
@@ -960,6 +969,9 @@ def production_targets(
     factory_cap = planet.factory_cap
     mine_cap = planet.mine_cap
     defense_cap = planet.defense_cap
+    if phase_3 is not None:
+        phase3 = bool(phase_3)
+    homeworld = bool(homeworld or home or is_homeworld)
     mode = (settings.planet_dp_mode or {}).get(planet.id)
     if settings.factory_target is not None:
         factory_cap = min(factory_cap, max(0, settings.factory_target))
@@ -982,6 +994,8 @@ def production_targets(
         and planet.factories < factory_cap
         and planet.mines < bootstrap_mines
     ):
+        if homeworld or not phase3:
+            return (planet.factories, bootstrap_mines, planet.defposts)
         return (
             planet.factories,
             bootstrap_mines,
@@ -990,18 +1004,25 @@ def production_targets(
             ),
         )
 
+    # Homeworld and pre-phase3 colonies never raise defence posts.
+    allow_defense = (not homeworld) and bool(phase3)
+
     defense_phase = False
     if planet.factories >= factory_cap:
         mines = mine_cap
         if planet.mines >= mine_cap:
             defense_phase = True
-            if planet.has_base or value >= settings.defense_value_threshold:
-                defposts = defense_cap
-            else:
-                defposts = min(defense_cap, max(planet.defposts, 50))
-    defposts = _defense_mode_target(
-        planet, defposts, mode, defense_phase=defense_phase
-    )
+            if allow_defense:
+                if planet.has_base or value >= settings.defense_value_threshold:
+                    defposts = defense_cap
+                else:
+                    defposts = min(defense_cap, max(planet.defposts, 50))
+    if allow_defense:
+        defposts = _defense_mode_target(
+            planet, defposts, mode, defense_phase=defense_phase
+        )
+    else:
+        defposts = planet.defposts
     return factories, mines, defposts
 
 
@@ -1195,6 +1216,12 @@ def plan_base(
     value: float,
     settings: EconomySettings,
     alchemy: AlchemyGoal | None = None,
+    *,
+    immediate_threat: bool = False,
+    defense_allowed: bool | None = None,
+    phase3: bool | None = None,
+    phase_3: bool | None = None,
+    **_kwargs,
 ) -> BasePlan:
     """Defence and technology orders for one owned starbase.
 
@@ -1221,6 +1248,17 @@ def plan_base(
         # military/planner). Keep the hub economy growing; no Htech/Etech rush.
         return plan
 
+    allowed = immediate_threat
+    if defense_allowed is not None:
+        allowed = allowed or bool(defense_allowed)
+    # Base defence (0x28) is raised ONLY on an explicit immediate-threat
+    # signal.  Without it the base defence is left untouched (None).
+    if not allowed:
+        plan.reasons.append("no immediate threat: keep base defense")
+        _extend_unique(
+            plan.reason_refs, "heuristic:base-defense-hold"
+        )
+        return plan
     # Base defence is expensive (10 mc + 1 D each); only raise it when the
     # planet is rich enough to keep growing at the same time.
     if credits > reserve + 500:
@@ -1519,6 +1557,12 @@ def plan_economy(
     world: World,
     settings: EconomySettings | None = None,
     alchemy: AlchemyGoal | None = None,
+    *,
+    immediate_threat: bool | None = None,
+    defense_allowed: bool | None = None,
+    phase3: bool | None = None,
+    phase_3: bool | None = None,
+    **_kwargs,
 ) -> EconomyPlan:
     """Build the complete economic plan for *world*.
 
@@ -1529,6 +1573,43 @@ def plan_economy(
     stayed unaffordable for ten turns (user rule).
     """
     settings = settings or EconomySettings()
+    if phase_3 is not None:
+        phase3 = phase_3
+    # Compute the immediate-threat signal lazily from military to avoid
+    # import cycles.  Callers may override it explicitly.
+    base_defense_allowed = False
+    if immediate_threat is None and defense_allowed is None:
+        try:
+            from . import military
+
+            threats = military.assess_threats(world)
+            base_defense_allowed = bool(military.immediate_threats(threats))
+        except Exception:
+            base_defense_allowed = False
+    else:
+        if immediate_threat is not None:
+            base_defense_allowed = base_defense_allowed or bool(immediate_threat)
+        if defense_allowed is not None:
+            base_defense_allowed = base_defense_allowed or bool(defense_allowed)
+    # phase3: empire already owns an alchemy/Merlin ship (or after build).
+    if phase3 is None:
+        try:
+            from . import military
+
+            phase3 = any(
+                military.is_alchemy_ship(ship.ship)
+                for ship in world.owned_ships
+            )
+        except Exception:
+            phase3 = False
+    phase3 = bool(phase3)
+    # Homeworld: planet with the highest colonist count (ties: lowest id).
+    owned = world.owned_planets
+    homeworld_id = None
+    if owned:
+        max_col = max(p.colonists for p in owned)
+        candidates = [p for p in owned if p.colonists == max_col]
+        homeworld_id = min(candidates, key=lambda p: p.id).id
     income_limit = world_income_limit(world)
     values = {planet.id: planet_value(planet) for planet in world.owned_planets}
     base_notes: list[str] = []
@@ -1551,8 +1632,13 @@ def plan_economy(
         # Merlin stayed unaffordable for ten turns (user rule: Merlin must
         # not freeze the hub economy).  The base tech order is still paid
         # from the surplus after the structures (see _pay_for_builds).
+        homeworld = planet.id == homeworld_id
         factories, mines, defposts = production_targets(
-            planet, value=value, settings=settings
+            planet,
+            value=value,
+            settings=settings,
+            phase3=phase3,
+            homeworld=homeworld,
         )
         hissers = hisser_count(world, planet)
         colonist_tax = choose_colonist_tax(
@@ -1580,8 +1666,24 @@ def plan_economy(
             ),
             value=value,
         )
+        if defposts == planet.defposts:
+            homeworld = planet.id == homeworld_id
+            if homeworld:
+                plan.reasons.append("homeworld held")
+                _extend_unique(plan.reason_refs, "heuristic:defense-homeworld")
+            elif not phase3:
+                plan.reasons.append("phase3 only")
+                _extend_unique(plan.reason_refs, "heuristic:defense-phase3")
         base_plan = (
-            plan_base(planet, value, settings, imperative)
+            plan_base(
+                planet,
+                value,
+                settings,
+                imperative,
+                immediate_threat=base_defense_allowed,
+                defense_allowed=base_defense_allowed,
+                phase3=phase3,
+            )
             if planet.has_base
             else None
         )

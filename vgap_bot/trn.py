@@ -422,7 +422,10 @@ def commands_from_rst(rst: RstFile) -> list[TrnCommand]:
         commands.append(TrnCommand.words(0x2E, bid, *base.Bstore))
         commands.append(TrnCommand.words(0x2F, bid, *base.Tstore))
         commands.append(TrnCommand.words(0x30, bid, *base.torps))
-        commands.append(TrnCommand.words(0x31, bid, base.fighters))
+        # 0x31 is the number of fighters to BUILD this turn, not the
+        # current count: sending base.fighters makes PHost build that many
+        # every turn and fighters accumulate (1 -> 60).  Default to 0.
+        commands.append(TrnCommand.words(0x31, bid, 0))
         commands.append(TrnCommand.words(0x32, bid, base.opID))
         commands.append(TrnCommand.words(0x33, bid, base.op))
         commands.append(TrnCommand.words(0x34, bid, base.mission))

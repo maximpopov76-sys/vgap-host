@@ -549,7 +549,16 @@ def planet_commands(
             )
             defense_refs = ["heuristic:defense-value"]
         else:
-            defense_reason = "hold defence posts at the current level"
+            if "homeworld held" in (planet.reasons or []):
+                defense_reason = (
+                    "hold defence posts at the current level: homeworld held"
+                )
+            elif "phase3 only" in (planet.reasons or []):
+                defense_reason = (
+                    "hold defence posts at the current level: phase3 only"
+                )
+            else:
+                defense_reason = "hold defence posts at the current level"
             defense_refs = ["heuristic:hold-production"]
         record(
             TrnCommand.words(0x18, pid, planet.defposts),
@@ -658,6 +667,20 @@ def planet_commands(
                 rule_ref=base_refs,
                 inputs={"base": base.base_id, "planet": base.planet_id},
             )
+        # 0x31 is the fighter BUILD count, not the current count: emitting
+        # the existing fighters makes PHost build that many every turn, so
+        # keep it at 0 unless an explicit policy raises it.
+        record(
+            TrnCommand.words(0x31, base.base_id, 0),
+            summary=f"base {base.base_id}: fighters to build = 0",
+            reason=(
+                "do not accumulate fighters: build count is 0 unless an "
+                "explicit policy orders otherwise"
+            ),
+            rule_ref=["heuristic:hold-fighters"],
+            inputs={"base": base.base_id, "build": 0},
+            kind=BOOKKEEPING_KIND,
+        )
         world_base = (
             world.base_at(base.planet_id) if world is not None else None
         )
@@ -3167,7 +3190,22 @@ class PlayerBot:
             settings = enforce.economy
             military_settings = enforce.military
         alchemy = alchemy_goal(world, profile=hull_profile)
-        economy = plan_economy(world, settings, alchemy)
+        # Immediate-threat signal for base defence (0x28) and phase3 flag
+        # for defence posts (0x18): computed here and passed through.
+        try:
+            from .military import assess_threats, immediate_threats, is_alchemy_ship
+
+            _threats = assess_threats(world)
+            _immediate = bool(immediate_threats(_threats))
+            _phase3 = any(
+                is_alchemy_ship(ship.ship) for ship in world.owned_ships
+            )
+        except Exception:
+            _immediate = False
+            _phase3 = False
+        economy = plan_economy(
+            world, settings, alchemy, immediate_threat=_immediate, phase3=_phase3
+        )
         military = plan_military(
             world, economy, military_settings, alchemy, profile=hull_profile
         )

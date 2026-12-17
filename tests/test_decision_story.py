@@ -198,6 +198,33 @@ class DecisionStoryTests(unittest.TestCase):
         self.assertIn("RST:", md)
         self.assertIn("fuel 0→260", md)
 
+    def test_alternatives_are_labelled_rejected_candidates(self):
+        recs = [
+            _rec(
+                1, 1, "decision", "base", 17, 0x35, "base_build", 1,
+                decision_id="t1-r1-base17-35",
+                alternatives=[
+                    {
+                        "option": "hull2 NOCTURNE CLASS DESTROYER",
+                        "why_not": (
+                            "first-wave light armed scout allows at most 1 "
+                            "beam and no torpedoes/bays; hull has 4 beam "
+                            "slot(s), 2 torpedo tube(s), 0 bay(s)"
+                        ),
+                    }
+                ],
+            )
+        ]
+        compact = decision_story.render_race_story(Path("/tmp/fake"), 1, recs)
+        self.assertIn("Отклонённые кандидаты (не приказ):", compact)
+        self.assertNotIn("Альтернативы:", compact)
+        self.assertIn("[t1-r1-base17-35]", compact)
+        verbose = decision_story.render_race_story(
+            Path("/tmp/fake"), 1, recs, verbose=True
+        )
+        self.assertIn("Отклонённые кандидаты (не приказ):", verbose)
+        self.assertIn("`t1-r1-base17-35`", verbose)
+
     def test_cli_output(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "decisions" / "mp" / "turn001" / "in" / "turn001"

@@ -1565,7 +1565,9 @@ def _format_outcome_verbose(
 
 
 def _alternatives_text(record: dict, limit: int = 3) -> list[str]:
+    """Rejected diagnostic candidates of one decision (never orders)."""
     parts = []
+    decision_id = str(record.get("decision_id") or "")
     for alternative in (record.get("alternatives") or [])[:limit]:
         if not isinstance(alternative, dict):
             continue
@@ -1573,7 +1575,11 @@ def _alternatives_text(record: dict, limit: int = 3) -> list[str]:
         why = _one_line(alternative.get("why_not") or alternative.get("reason"))
         if len(why) > 140:
             why = why[:137] + "..."
-        parts.append(f"{option}" + (f" (не выбрано: {why})" if why else ""))
+        prefix = f"[{decision_id}] " if decision_id else ""
+        parts.append(
+            f"{prefix}{option}"
+            + (f" (не выбрано: {why})" if why else "")
+        )
     return parts
 
 
@@ -1881,7 +1887,8 @@ def _render_compact_runs(
                     alternatives.extend(_alternatives_text(record, limit=2))
             if alternatives:
                 turn_lines.append(
-                    "  - Альтернативы: " + "; ".join(_unique(alternatives)[:2])
+                    "  - Отклонённые кандидаты (не приказ): "
+                    + "; ".join(_unique(alternatives)[:2])
                 )
             for flag in flags:
                 actor = flag["actor"]
@@ -1999,7 +2006,11 @@ def render_race_story(
                     human = translate_command(command)
                     summary = _one_line(record.get("summary"))
                     reason = _one_line(record.get("reason"))
-                    turn_lines.append(f"- Действие: **{human}**")
+                    decision_id = str(record.get("decision_id") or "")
+                    turn_lines.append(
+                        f"- Действие: **{human}**"
+                        + (f" · `{decision_id}`" if decision_id else "")
+                    )
                     if summary:
                         turn_lines.append(f"  - Что это: {summary}")
                     if reason:
@@ -2010,7 +2021,8 @@ def render_race_story(
                     alternatives = _alternatives_text(record)
                     if alternatives:
                         turn_lines.append(
-                            f"  - Альтернативы: {'; '.join(alternatives)}"
+                            "  - Отклонённые кандидаты (не приказ): "
+                            + "; ".join(alternatives)
                         )
                 outcome = _format_outcome_verbose(kind, aid, turn, race, rst_store)
                 if outcome:

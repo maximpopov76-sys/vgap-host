@@ -121,6 +121,39 @@ length without following the jump; the decoder prints `call_func(<offset>)` and
 must stop (or follow the offset recursively, which is future work).
 
 
+## Experimental validation (differential probes)
+
+Method: a /tmp harness copies the HOST game, mutates one field class, runs the
+original Q.EXE through the Unicorn VFS, and compares (a) the Q's HOST writes and
+(b) the produced `PLAYER10.QM` with a baseline run. Two baseline runs produced
+byte-identical HOST and QM outputs, so the emulator is deterministic and the
+diffs are meaningful.
+
+| probe | mutation | QM diff | HOST decision diff | reading |
+|---|---|---:|---|---|
+| `mission5` | all ship missions := 5 | 0 bytes | same mission writes on the same 7 ships | decisions do not depend on existing mission values |
+| `enemy7` | all ship enemies := 7 | 0 bytes | same enemy writes on the same 7 ships | decisions do not depend on existing enemy values |
+| `natives0` | all planet natives := 0 | 37 bytes | none | internal MEMO state reacts to natives but the HOST actions did not change in this turn |
+| `tax0` | colonist tax := 0 on owned planets | 0 bytes | none | taxes are recomputed to absolute values, not adjusted |
+| `fact0` | factories := 0 on owned planets | 2 bytes | planet #194: techH upgrade 9 -> 8, techW upgrade skipped, factories +1 | base tech upgrades depend on the planet's factories |
+
+Consequences for the rules:
+
+- **R3 (default mission)** and **R4 (primary enemy)**: the action set is
+  independent of the previous field value - the Q assigns them from its own
+  state, not from what was there.
+- **R7 (base upgrade)**: refined - with no factories the Q upgrades less tech
+  (`techH 9->8`, no `techW`) and spends on factories instead.
+- **R8 (tax policy)**: strong - zeroing the tax did not change any later action,
+  so the Q recomputes taxes rather than nudging them.
+- `natives0` shows the Q's internal memo is sensitive to native population even
+  when the visible orders are not; decoding the QM page semantics is needed to
+  turn that into a rule.
+
+Limits: one field class at a time, one game state, one race; the QM diff is
+counted in bytes, not decoded fields.
+
+
 ## Evidence base
 
 - VM: stack machine; VStack `DGROUP:0x1803 + i*4`, SP `DGROUP:0x1997`.

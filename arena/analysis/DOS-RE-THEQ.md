@@ -1207,6 +1207,25 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
   действующий набор R1..R10 остаётся в [`THEQ-DECISION-LOGIC.md`](THEQ-DECISION-LOGIC.md).
 
 
+## Phase 18: дифференциальные runtime-пробы
+
+- Собран /tmp-харнесс `qprobe.py`: копия HOST-игры → детерминированная мутация одного
+  класса полей → прогон Q.EXE через VFS → диффы HOST-записей и `PLAYER10.QM`
+  относительно baseline. Оригиналы read-only.
+- **Детерминизм проверен**: два baseline-прогона дали побайтно одинаковые
+  `SHIP/PDATA/BDATA` и `PLAYER10.QM`, поэтому диффы валидны.
+- Эксперименты (раса A):
+  - `mission5` (все mission=5): QM не изменился — решения не зависят от текущих mission;
+  - `enemy7` (все enemy=7): QM не изменился — не зависят от текущих enemy;
+  - `natives0` (natives=0): QM отличается на 37 байт, но видимые приказы HOST не изменились;
+  - `tax0` (taxC=0 у своих планет): изменений нет — налоги пересчитываются абсолютно, а не корректируются;
+  - `fact0` (factories=0): у планеты #194 апгрейд techH 9→8, techW пропущен,
+    factories +1 — решения по base tech зависят от factories.
+- Правила R3/R4/R7/R8 в [`THEQ-DECISION-LOGIC.md`](THEQ-DECISION-LOGIC.md)
+  уточнены этими пробами. Ограничение: по одному классу полей за прогон, одна раса,
+  QM диффится побайтно без декодирования полей.
+
+
 ## Blockers
 
 1. **`cmd=3 index` и имена переменных 1..11** не установлены; record-модель
@@ -1218,8 +1237,8 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
 
 ## Roadmap
 
-Текущая позиция: этап **«Полный AST-парсер модуля»** (контекстный парсер и
-action-attribution не завершены).
+Текущая позиция: этап **«Полное извлечение правил стратегии»** (дифференциальные
+пробы работают; осталось декодировать QM-поля и контекстный AST).
 
 | Этап/пункт | Статус | Time | Комментарий/зависимости |
 |---|---|---|---|
@@ -1237,10 +1256,10 @@ action-attribution не завершены).
 | Statement-декодер (`--pseudo-range`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; nested if/assign |
 | Final rule dossier (R1..R10) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_ |
 | Frame-модель и call_func | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; `0x3296`, `0x4461` |
-| **Контекстный AST-парсер** | **В работе** | ~15 мин | desync на `0x07` (statement end vs field op) |
-| **Action attribution по модульным offset'ам** | **В работе** | ~15 мин | прототип поймал `ship#486` @ `0xa53f`; нужна нормализация DS |
+| Дифференциальные runtime-пробы | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 5 экспериментов, детерминизм подтверждён |
+| **Декодирование QM-полей** | **В работе** | ~15 мин | нужно понять 37-байтовый дифф natives0 |
+| **Контекстный AST-парсер** | **В работе** | ~15 мин | desync на `0x07` |
 | **Семантика builtin'ов** | **В работе** | ~15 мин | 21 из 40 |
-| Сверка с реальной партией DOSBox/VPA | План | — | нужен VPA game |
 | Остальные 3 DOS-бота | План | — | после The Q |
 
 ## Helper scripts

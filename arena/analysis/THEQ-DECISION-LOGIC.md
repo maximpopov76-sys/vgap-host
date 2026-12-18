@@ -181,6 +181,51 @@ Reading of the profile:
 - Globals `v20` and `v22` are touched in almost every phase; `v23..v29` cluster
   around ship/planet checks and `v30..v37` around movement/firepower.
 
+## Phase -> action attribution (HOST array diffs)
+
+Method: at every phase-message boundary the Q's in-memory HOST arrays were
+snapshotted and diffed (planets 500×85, bases 500×156, ships 500×107, mines
+500×12, XY 500×6, MEMO 50×1000); field names come from `vgap_host/formats.py`.
+Two full turns were profiled: race A and race 1. Array layout was validated
+against `SHIP.HST` (byte-identical records).
+
+| phase | entity | observed actions | confidence |
+|---|---|---|---|
+| `Q Starship Identification...` | ship | warp → 0, mission → 0, friendly code rewritten (e.g. `UUS`→`Q99`) for 8-12 ships | strong |
+| `Q Utility Ship Assignments...` | ship | warp `0→7/9`, `xWay/yWay` set, `unplanet` set, `col` set | strong |
+| `Q Ships Default Mission Set...` | ship | mission `0→2` for 6 (race A) / 10 (race 1) ships | confirmed |
+| `Q Ships Enemy Set...` | ship | primary enemy `0→2/3/5` | confirmed |
+| `Q Warship Assignments...~` | ship | mission `0→2`, enemy `0→6` | confirmed |
+| `Q processing ship data...` | ship | mission `0→11`, `unplanet 0→224`, unload resource flag `@88 0→1` | strong |
+| `Q Performing starbase functions...` | base+planet | tech `techH 6→9`, `techW 5→6`; store arrays filled; planet mines/factories/SDI/tech spent | strong |
+| `Q planning minerals...` (race 1) | planet/base/ship | `taxC 0→12/22/23`, `taxN 0→10`; factories/mines/SDI added; base `techT 8→10`; ship `eleS` set and unload | strong |
+| `Q Final Economy Check...` (race 1) | planet | native tax lowered `taxN 10→1..4`, `17→1` | strong |
+| `Q Assigning Unassigned Ships...` | ship | friendly code bytes changed | strong |
+| `Q Warship Missions...` | MEMO | per-ship coordinate/waypoint lists written into memo pages 30-32 | hypothesis |
+| `Q Planetary Firepower Check...` | MEMO | target/threat lists written into memo pages (values 0..4000) | hypothesis |
+
+Plain-language summary:
+
+- **Colonization / settling**: `Utility Ship Assignments` gives colony ships a
+  speed and a waypoint, marks the unload planet; `processing ship data` turns
+  that into unload orders (mission 11, unload target).
+- **Economy / base building**: `Performing starbase functions` and `planning
+  minerals` spend money on tech, stores, factories, mines and SDI, set colonist
+  and native taxes, and upgrade base tech; `Final Economy Check` then lowers the
+  native tax rate.
+- **Defense / target selection**: `Planetary Firepower Check` is the heaviest
+  decision phase (`distance` 5478, `race_relation` 10333, constants 3600/850/
+  1650/3400) and records threat/target data in MEMO pages.
+- **Fleet management**: default mission 2, primary enemy set, mission 11 for
+  special/unload ships, warp and waypoints assigned per ship.
+- **Diplomacy / messages**: alliance text is assembled from the string
+  fragments; `race_relation` decides who is an ally/enemy.
+
+The MEMO pages behave as the Q's working memory: pages 30-32 and 44-45 hold
+per-ship coordinate words (values in 0..4000), pages 17/19/20 hold index/value
+lists, and pages are read back in later phases (`memo_read`).
+
+
 ## Variable map
 
 | var | evidence | reading |
@@ -222,5 +267,7 @@ that called it "cmd3 payload".
 - Three decision areas sketched with IR and confidence levels.
 - Remaining: full AST/control-flow grammar, purpose of the `03 <u32>` values,
   semantics of the 20 unnamed builtins, overlay-resident code.
+- Phase-to-action attribution now exists for both races; the open part is the
+  exact *condition* for each action (needs the AST/control-flow grammar).
 - Builtin names now 20/40 (`max32 0x07`, `abs32 0x08`, `mission_group 0x1b`
   added from the handlers at `0x11b6`, `0x122b`, `0x2cf4`).

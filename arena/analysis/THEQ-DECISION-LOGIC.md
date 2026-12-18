@@ -134,34 +134,93 @@ IR (`qmodule_disasm.py --trace`):
 - The phase did not execute in the race-A run, so this is also a concrete
   race-dependent branch.
 
-## Variable map (evidence-based)
+## Phase profile (race A full turn)
+
+VM-level profile of every executed phase: builtins called (named where known),
+most frequent small integer constants and global/ local variable slots. This is
+the practical map of "what a phase does"; it was produced by a scratch hook on
+the token dispatch (`0x13b7a`) and is reproducible with `run_q_trace.py` plus a
+token log. Numbers are counts, not values.
+
+| phase | top builtins | frequent constants | top vars |
+|---|---|---|---|
+| `<start>` | race_id×205, g1cf×3, turn_number×2, b16×1 | 500, 1, 5, 10, 3000, 2000, 0 | v21, v20 |
+| `Q Clearing Old Data...` | memo_read×21, race_id×11, race_rel×11, turn_number×1 | 50, 11, 1, 30 | v20 |
+| `Q Initializing Ship Data...` | race_id×521, strfrag×70, b25×11, race_rel×10, b0f×10 | 0, 32, 31, 500, 34, 35, 33 | v20 |
+| `Q Starship Identification...` | race_id×600, b14×588, race_rel×109, shortstr4×11, memo_read×1 | 0, 1, 500, 49, 3, 33, 10 | v21, v22, v20, v19 |
+| `Q Planetary Firepower Check...` | race_rel×10333, b14×6564, distance×5478, race_id×1025, memo_read×500 | 0, 1, 3600, 49, 46, 850, 1650 | v25, v29, v28, v24, v26, v27 |
+| `Q Starship Location Identification...` | race_id×350, b13×11, obj_x×11, obj_y×11, distance×11 | 500, 1, 0, 37, 30000, 3, 38 | v22, v27, v23, v24, v25, v26 |
+| `Q Starship Unloading...` | race_id×1739, b13×261, race_rel×52, memo_read×38, b07×37 | 500, 0, 18, 1, 2, 24, 12 | L-1, L-3, L-4, L-2, L-5, L-15 |
+| `Q Assigning Unassigned Ships...` | race_id×2476, call_func×623, b13×84, b14×42, race_rel×40 | 500, 12, 0, 1, 16, 14, 17 | L-1, L-2, L-3, L-4, L-5, L-6 |
+| `Q Warship Arming...` | race_id×251, b14×20, call_func×14, b06×4, obj_x×2 | 500, 2, 0, 72, 82, 100, 101 | v28, v22, v27, L-1, L-3, L-4 |
+| `Q Warship Armament Check...` | b13×3375, race_rel×1644, race_id×846, b14×165, call_func×56 | 0, 1, 12, 14, 3, 44, 30000 | v23, v24, v22, v25, v28, v27 |
+| `Q processing ship data...` | race_id×2786, call_func×1542, b13×203, race_rel×137, distance×104 | 0, 500, 17, 16, 11, 6, 2 | L-1, v26, v31, v22, v30, L-2 |
+| `Q Performing starbase functions...` | race_rel×1807, obj_x×776, obj_y×776, race_id×775, b17×255 | 500, 0, 12, 99, 2, 20, 3 | L-1, L-4, L-7, v35, L-5, L-12 |
+| `Q Warship Missions...` | race_id×148, race_rel×14, turn_number×9, g1cf×9, call_func×1 | 36, 500, 0, 10, 5, 3, 7 | v22, v23, v24, L-2, v26, L-1 |
+| `Q Utility Ship Assignments...` | race_id×468, b13×109, b14×10, turn_number×10, memo_read×6 | 500, 0, 1, 30, 36, 31, 32 | v22, v28, v23, v27, v24, L-2 |
+| `Q Ship Movement...` | obj_x×488, obj_y×488, distance×429, call_func×347, race_id×346 | 1, 0, 500, 37, 33, 41, 8 | v31, v22, v32, v30, v25, v28 |
+| `Q Ships Default Mission Set...` | race_id×121, b1b×6 | 0, 500, 2, 5, 37, 10, 74 | v22 |
+| `Q Ships Enemy Set...` | race_id×115, race_rel×17, b14×13, obj_x×6, obj_y×6 | 0, 500, 36, 1, 870, 10, 20 | v22, v27, v23, v26, v24, v25 |
+| `Q Spare Resources Utilized...` | race_id×501 | 500, 3, 1, 20, 0, 6 | v22 |
+| `Q Final Economy Check...` | race_id×500 | 500, 0 | v22 |
+| `Q Ship Final Fuel Check...` | race_id×219, race_rel×109, memo_read×2, turn_number×1 | 0, 500, 4, 9, 49, 2, 10 | v22, v23, v24 |
+
+Reading of the profile:
+
+- `race_id` (`0x01`) and `race_rel` (`0x24`) are used in nearly every phase:
+  The Q constantly filters objects by owner/relation.
+- `planet_field` (`0x05`) appears in `Q Performing starbase functions...`
+  (776), `Q Warship Arming...` (2) and others; `ship_field` (`0x07`) dominates
+  in `Q Ship Movement...` (329) and `Q Warship Armament Check...`.
+- `distance` (`0x12`) is concentrated in `Q Planetary Firepower Check...`
+  (5478) and `Q Ship Movement...` (429): range checks for combat/movement.
+- `Q Planetary Firepower Check...` is the heaviest decision phase: 25k+ calls
+  to `race_rel`/`0x14`/`distance` and constants `3600, 850, 1650, 3400`.
+- `Q Performing starbase functions...` mixes base fields (`0x03/0x04`), memo
+  reads and relation checks - the build/defense logic.
+- Globals `v20` and `v22` are touched in almost every phase; `v23..v29` cluster
+  around ship/planet checks and `v30..v37` around movement/firepower.
+
+## Variable map
 
 | var | evidence | reading |
 |---|---|---|
-| 1,2 | warp section (`0xccb4`), ship build | thresholds in ship evaluation; identical for all races |
-| 3..6 | `0xca91..0xcab7` | race-tuned comparison weights (5/4 doubled) |
-| 7 | turn start `0x6d7`, warship assignments `0x3609` | assignment priority |
+| 1..6 | race blocks; warp section `0xca91..0xcab7`; ship build `0x10b44..` | race-tuned thresholds/weights (5 and 4 are doubled in comparisons) |
+| 7 | turn start `0x6d7`; warship assignments `0x3609` | assignment priority |
 | 8,9 | starbase functions `0x67b7..0x6e50` | base/economy priority |
-| 10,11 | starbase functions, ship building `0xf89f` | build priority |
-| 22 | warship loop `0x7b29` | ship-slot bound (501) |
-| 23 | `0x9f47` ship movement | ship index/offset |
+| 10,11 | starbase functions; ship build `0xf89f` | build priority |
+| 19..21 | Identification / warship arming / starbases | working globals (mutable) |
+| 22 | warship loop `0x7b29`, movement `0x9f47` | ship-slot bound (501 at end of turn) and index |
+| 23..29 | ship movement, armament, starbase | per-section working globals (mutable) |
+| 30..37 | ship movement, firepower, starbase | per-section working globals (mutable) |
+| negative (`0xffff` = -1, …) | local frame slots in every phase | expression temporaries / locals |
 
-`var22`/`var23` are general loop variables (412/595 reads), not per-race
-parameters.
+Positive slots 19..37 are written during the turn (`cmd4`), so they are mutable
+working variables rather than static per-race parameters. Only 1..11 are seeded
+from the race table.
 
 ## Command `cmd=3 index`
 
-Still unresolved. Evidence: `0x34b4` only validates `cmd` 5..0xc (entity
-accessors) and `0x362f` reads `index:u16, field:u8, sub:u8` for `cmd=3`.
-Observed indexes: `0x18, 0x83, 0xae, 0x7e, 0x0c, 0x15, ...`. They are small and
-repeat (`0x83` nine times in the race blocks), so an id into a table is more
-likely than an address, but no consumer was located. This is the main remaining
-unknown of the record model.
+A full-turn hook on `0x1000:0x362f` counted the first argument: `0x07` (ship
+field) 70376, `0x05` (planet field) 17502, `0x06` (base field) 829, then a long
+tail. **`cmd=3` occurred exactly once in the whole turn, with index 0.** The
+other values (`0x47`, `0x4e`, `0xde`, ...) show that `0x362f` is also a generic
+value formatter, not only the record-command handler.
+
+Consequence: the numerous `14 00 03 <u32>` records are *not* the `0x362f`
+cmd=3 path. They are more likely a typed value (`03` = 32-bit integer) read by
+the outer record parser, together with `02 01 <len> <str>` (string),
+`04 <byte>` (byte) and `06 ...` (composite). The purpose of the u32 itself
+(possible line/statement id) is still unknown. This corrects the phase-7 note
+that called it "cmd3 payload".
+
 
 ## Status
 
 - Entity accessors `cmd 5..0xc`: confirmed (planets/bases/ships/mines/hulls/engines/beams/torps).
 - Race parameter table: confirmed.
 - Three decision areas sketched with IR and confidence levels.
-- Remaining: full AST/control-flow grammar, meaning of cmd3 index, semantics of
-  the 24 unnamed builtins, overlay-resident code.
+- Remaining: full AST/control-flow grammar, purpose of the `03 <u32>` values,
+  semantics of the 20 unnamed builtins, overlay-resident code.
+- Builtin names now 20/40 (`max32 0x07`, `abs32 0x08`, `mission_group 0x1b`
+  added from the handlers at `0x11b6`, `0x122b`, `0x2cf4`).

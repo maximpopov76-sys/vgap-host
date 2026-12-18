@@ -96,10 +96,13 @@ BUILTIN_NAMES = {
     0x02: "turn_number",    # returns DGROUP:0x6dc
     0x03: "obj_x",          # X coordinate from the 500x6 XY array at DGROUP:0x6a
     0x04: "obj_y",          # Y coordinate from the same array
+    0x07: "max32",          # 32-bit max of the two stack values (0x11b6)
+    0x08: "abs32",          # 32-bit absolute value (0x122b)
     0x0C: "shortstr4",      # int -> packed Pascal string, e.g. 399 -> 03 '3' '9' '9'
     0x10: "strfrag_10",     # 4-byte chunk of the message string buffer
     0x11: "strfrag_11",     # 4-byte chunk of the message string buffer
     0x12: "distance_x10",   # sqrt((x1-x2)^2+(y1-y2)^2)*10, verified numerically
+    0x1B: "mission_group",  # maps a mission id to 0/1 for a set of id ranges (inferred)
     0x1C: "memo_read",      # MEMO page accessor (page index -> value)
     0x1E: "stream_pos",     # 32-bit count of module bytes consumed
     0x1F: "timer_ticks",    # BIOS 0040:006c

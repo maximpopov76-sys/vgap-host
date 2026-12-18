@@ -84,7 +84,7 @@ class TestTrace(unittest.TestCase):
         self.assertEqual(len(out), 5)
         self.assertEqual(out[0]["off"], 0x22)
         self.assertEqual(out[0]["name"], "ext")
-        self.assertIn("builtin 7 -> 0x1000:11b6", out[0]["operand"])
+        self.assertIn("max32 -> 0x1000:11b6", out[0]["operand"])
         self.assertEqual(qd.builtin_name(0x01), "race_id")
         self.assertEqual(qd.builtin_name(0x00), "call_func")
         self.assertEqual(out[1]["operand"], "4660")

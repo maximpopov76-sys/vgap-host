@@ -21,6 +21,12 @@ sandbox unicorn lives in /tmp/opencode/pydeps::
 Example (phase-2 run that played a full turn)::
 
     ... --args 'C:\\GAME2\\ a' --blocks --seconds 120
+
+``--dos-time HH:MM:SS[.hh]`` controls the clock returned by INT 21h AH=2Ch
+(The Q seeds its PRNG with CX:DX); the default 12:00:00 keeps old runs
+reproducible.  ``Q.REG`` is found the way DOS finds it: the environment block
+ends with the ASCIIZ program path, so The Q derives ``Q.REG`` from
+``Q.EXE``'s name and current directory.
 """
 import argparse
 import fnmatch
@@ -28,6 +34,11 @@ import os
 import struct
 import sys
 import time
+
+try:  # package import (tests) or plain script execution
+    from .dos_support import build_environment, dos_time_regs
+except ImportError:
+    from dos_support import build_environment, dos_time_regs
 
 try:  # sandbox fallback for the unmodified environment
     import unicorn  # noqa: F401
@@ -77,7 +88,11 @@ ap.add_argument('--token-log', default='', help='write a token dispatch log (TSV
 ap.add_argument('--token-max', type=int, default=200000)
 ap.add_argument('--only-token', type=int, default=-1)
 ap.add_argument('--token-window', default='', help='START:LEN (hex) - log only dispatches inside this module range')
+ap.add_argument('--dos-time', default='12:00:00',
+                help='DOS clock for INT 21 AH=2C as HH:MM:SS[.hh] or seconds '
+                     '(default 12:00:00, i.e. the historical behaviour)')
 args = ap.parse_args()
+DOS_TIME = dos_time_regs(args.dos_time)
 
 b = open(args.qexe, 'rb').read()
 f = struct.unpack('<14H', b[:28])
@@ -88,7 +103,9 @@ uc.mem_write(LOAD_SEG << 4, load_mod)
 
 psp = PSP_SEG << 4
 uc.mem_write(psp, b'\xcd\x20' + struct.pack('<H', TOP_SEG))
-uc.mem_write(ENV_SEG << 4, b'COMSPEC=C:\\COMMAND.COM\x00PATH=C:\\\x00\x00')
+_env = build_environment([r'COMSPEC=C:\COMMAND.COM', 'PATH=C:\\'],
+                         os.path.basename(args.qexe).upper())
+uc.mem_write(ENV_SEG << 4, _env)
 uc.mem_write(psp + 0x2c, struct.pack('<H', ENV_SEG))
 tail = args.args.encode('latin1')
 uc.mem_write(psp + 0x80, bytes([len(tail)]) + tail + b'\r')
@@ -413,8 +430,8 @@ def do_int21(ah, al, bx, cx, dx, ds, es, si, di, ip):
         ret_ok()
         return
     if ah == 0x2c:
-        uc.reg_write(UC_X86_REG_CX, 0x0c00)
-        uc.reg_write(UC_X86_REG_DX, 0)
+        uc.reg_write(UC_X86_REG_CX, DOS_TIME[0])
+        uc.reg_write(UC_X86_REG_DX, DOS_TIME[1])
         ret_ok()
         return
     if ah == 0x19:

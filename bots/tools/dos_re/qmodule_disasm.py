@@ -93,6 +93,8 @@ EXT_TABLE = {
 BUILTIN_NAMES = {
     0x01: "race_id",        # returns DGROUP:0x6c2 (race being played)
     0x02: "turn_number",    # returns DGROUP:0x6dc
+    0x03: "obj_x",          # X coordinate from the 500x6 XY array at DGROUP:0x6a
+    0x04: "obj_y",          # Y coordinate from the same array
     0x0C: "shortstr4",      # int -> packed Pascal string, e.g. 399 -> 03 '3' '9' '9'
     0x10: "strfrag_10",     # 4-byte chunk of the message string buffer
     0x11: "strfrag_11",     # 4-byte chunk of the message string buffer
@@ -274,6 +276,53 @@ def format_entry(e: dict) -> str:
     return "  %06x  %-14s %-8s  %s" % (e["off"], hexs, e["name"], tail)
 
 
+RACE_BLOCK_MARK = b"\x0e\x01\x02"
+
+
+def decode_race_blocks(data: bytes, start: int = 0x21):
+    """Decode the per-race parameter blocks.
+
+    Observed shape::
+
+        0e 01 02 <race> 00 14 00 03 <u32>
+        06 02 <i16> 00 04 <var> 00        (repeated)
+        07
+
+    Returns a list of dicts {race, u32, pairs=[(var, value)...]} for blocks that
+    contain at least one assignment.  This is a pattern decoder, not the full
+    record grammar.
+    """
+    out = []
+    i = start
+    n = len(data)
+    while True:
+        j = data.find(RACE_BLOCK_MARK, i)
+        if j < 0 or j + 12 > n:
+            break
+        race = data[j + 3]
+        if data[j + 4] != 0 or data[j + 5] != 0x14 or data[j + 6] != 0 or data[j + 7] != 3:
+            i = j + 1
+            continue
+        u32 = int.from_bytes(data[j + 8:j + 12], "little")
+        off = j + 12
+        pairs = []
+        while off < n and data[off] == 0x06:
+            if data[off + 1] != 0x02 or off + 6 > n:
+                break
+            val = int.from_bytes(data[off + 2:off + 4], "little", signed=True)
+            if data[off + 4] != 0 or data[off + 5] != 0x04:
+                break
+            var = int.from_bytes(data[off + 6:off + 8], "little")
+            pairs.append((var, val))
+            off += 8
+        if pairs and off < n and data[off] == 0x07:
+            out.append({"off": j, "race": race, "u32": u32, "pairs": pairs})
+            i = off + 1
+        else:
+            i = j + 1
+    return out
+
+
 def summarize(data: bytes, rows):
     """Count dispatched tokens and ext sub-ops from a trace."""
     disp = [(p, t) for p, t, a in rows if a == 0x13B7A]
@@ -294,12 +343,19 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--start", default=None, help="start offset (hex) for static decode")
     ap.add_argument("--summary", action="store_true", help="with --trace: token/builtin counts")
+    ap.add_argument("--race-table", action="store_true", help="decode per-race parameter blocks")
     args = ap.parse_args(argv)
 
     data = open(args.module, "rb").read()
     if data[:4] != b"QSCR":
         print("warning: no QSCR magic", file=sys.stderr)
     start = int(args.start, 16) if args.start else min(0x21, len(data))
+    if args.race_table:
+        for blk in decode_race_blocks(data):
+            print("race %2d  u32=%#06x  off=%#06x" % (blk["race"], blk["u32"], blk["off"]))
+            for var, val in blk["pairs"]:
+                print("    var%-3d = %d" % (var, val))
+        return 0
     if args.trace:
         rows = read_trace(args.trace)
         if args.summary:

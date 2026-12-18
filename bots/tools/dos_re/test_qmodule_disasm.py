@@ -91,6 +91,18 @@ class TestTrace(unittest.TestCase):
         self.assertTrue(out[2]["repeated"])
         self.assertEqual(out[4]["name"], "end")
 
+    def test_race_blocks(self):
+        block = (b"\x0e\x01\x02\x02\x00\x14\x00\x03\x18\x00\x00\x00"
+                 b"\x06\x02\x01\x00\x00\x04\x01\x00"
+                 b"\x06\x02\xfa\x00\x00\x04\x02\x00"
+                 b"\x07")
+        data = b"QSCR" + b"\x00" * 0x20 + block
+        blocks = qd.decode_race_blocks(data, 0)
+        self.assertEqual(len(blocks), 1)
+        self.assertEqual(blocks[0]["race"], 2)
+        self.assertEqual(blocks[0]["u32"], 0x18)
+        self.assertEqual(blocks[0]["pairs"], [(1, 1), (2, 250)])
+
     def test_summary(self):
         rows = self._rows()
         tok, ext = qd.summarize(self._data(), rows)

@@ -91,6 +91,7 @@ EXT_TABLE = {
 # Names inferred in phase 4 from the builtin handlers (Q.EXE 1.52).  Only the
 # entries marked here are reasonably confirmed; the rest are still "builtin N".
 BUILTIN_NAMES = {
+    0x00: "call_func",      # reads a function id from the module and calls it
     0x01: "race_id",        # returns DGROUP:0x6c2 (race being played)
     0x02: "turn_number",    # returns DGROUP:0x6dc
     0x03: "obj_x",          # X coordinate from the 500x6 XY array at DGROUP:0x6a
@@ -209,6 +210,50 @@ def decode_linear(data: bytes, start: int, limit: int | None = None):
             return
 
 
+def decode_cmds(data: bytes, start: int, end: int):
+    """Greedily decode the record commands between two VM dispatches.
+
+    The model (from Q.EXE 0x3943) is ``<expr> 00 <cmd> [payload]``:
+    cmd 3 = 5 bytes (index:u16, field:u8, sub:u8), cmd 4 = 3 bytes (var:u16),
+    cmd 0xd/6/7 = 1 byte, cmd 2 subtype 1 = string (len + chars).
+    Returns a list of (offset, text) or None when the stream desynchronises.
+    """
+    out = []
+    off = start
+    while off < end:
+        c = data[off]
+        if c == 3 and off + 5 <= end:
+            idx = int.from_bytes(data[off + 1:off + 3], "little")
+            out.append((off, "cmd3(idx=%d,fld=%d,sub=%d)" % (idx, data[off + 3], data[off + 4])))
+            off += 5
+        elif c == 4 and off + 3 <= end:
+            var = int.from_bytes(data[off + 1:off + 3], "little")
+            out.append((off, "cmd4(var=%d)" % var))
+            off += 3
+        elif c == 0x0D:
+            out.append((off, "cmd13(memo)"))
+            off += 1
+        elif c == 6:
+            out.append((off, "cmd6(assign)"))
+            off += 1
+        elif c == 7:
+            out.append((off, "cmd7(end)"))
+            off += 1
+        elif c == 2 and off + 3 <= end and data[off + 1] == 1:
+            ln = data[off + 2]
+            if off + 3 + ln > end:
+                return None
+            txt = data[off + 3:off + 3 + ln].decode("latin1")
+            out.append((off, "cmd2(str=%r)" % txt[:24]))
+            off += 3 + ln
+        elif c == 0:
+            out.append((off, "cmd0"))
+            off += 1
+        else:
+            return None
+    return out
+
+
 def read_trace(path: str):
     """Read a dispatch trace: lines 'pos<TAB>token<TAB>addr' (hex)."""
     rows = []
@@ -257,7 +302,11 @@ def merge_trace(data: bytes, rows, limit: int | None = None):
         if nxt == pos:
             notes.append("re-dispatch")
         elif tok == 0x00 and nxt > end:
-            notes.append("%d bytes until next dispatch" % (nxt - 1 - end))
+            cmds = decode_cmds(data, end, nxt - 1)
+            if cmds:
+                notes.append(" ".join(t for _, t in cmds))
+            else:
+                notes.append("%d raw bytes until next dispatch" % (nxt - 1 - end))
         yield {"off": off, "tok": tok, "name": name, "operand": operands,
                "raw": data[off:end], "repeated": nxt == pos, "note": "; ".join(notes)}
 

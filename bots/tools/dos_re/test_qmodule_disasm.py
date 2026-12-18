@@ -86,10 +86,24 @@ class TestTrace(unittest.TestCase):
         self.assertEqual(out[0]["name"], "ext")
         self.assertIn("builtin 7 -> 0x1000:11b6", out[0]["operand"])
         self.assertEqual(qd.builtin_name(0x01), "race_id")
+        self.assertEqual(qd.builtin_name(0x00), "call_func")
         self.assertEqual(out[1]["operand"], "4660")
         self.assertEqual(out[2]["name"], "eq")
         self.assertTrue(out[2]["repeated"])
         self.assertEqual(out[4]["name"], "end")
+
+    def test_decode_cmds(self):
+        data = (b"\x03\xae\x00\x00\x00\x06"
+                b"\x02\x01\x03abc"
+                b"\x04\x01\x00\x07")
+        out = qd.decode_cmds(data, 0, len(data))
+        self.assertIsNotNone(out)
+        texts = [t for _, t in out]
+        self.assertEqual(texts[0], "cmd3(idx=174,fld=0,sub=0)")
+        self.assertEqual(texts[1], "cmd6(assign)")
+        self.assertIn("cmd2(str='abc')", texts)
+        self.assertEqual(texts[-1], "cmd7(end)")
+        self.assertIsNone(qd.decode_cmds(b"\x99\x99", 0, 2))
 
     def test_race_blocks(self):
         block = (b"\x0e\x01\x02\x02\x00\x14\x00\x03\x18\x00\x00\x00"

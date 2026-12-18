@@ -426,6 +426,10 @@ def decode_expr(data: bytes, off: int, depth: int = 0):
                 raise DecodeError("truncated %s at 0x%x" % (spec[0], off))
             idx = int.from_bytes(data[off + 1:off + 3], "little")
             off += 3
+            limits = {0x05: 500, 0x06: 500, 0x07: 500, 0x08: 500,
+                      0x09: 105, 0x0A: 9, 0x0B: 10, 0x0C: 10}
+            if idx not in (0, 0xFFFF) and idx > limits.get(t, 0):
+                raise DecodeError("%s index %d out of range at 0x%x" % (spec[0], idx, off - 3))
             idxs = "%d" % idx
             if idx == 0xFFFF:
                 e, off = decode_expr(data, off, depth + 1)

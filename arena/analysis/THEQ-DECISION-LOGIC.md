@@ -154,6 +154,46 @@ Limits: one field class at a time, one game state, one race; the QM diff is
 counted in bytes, not decoded fields.
 
 
+## MEMO page format and the `natives0` diff
+
+Decoded from the validators used by `op0d` (`0x333c`, `0x33cc`):
+
+- a MEMO page holds **500 16-bit items**; item `i` (1..500) lives at
+  `page*1000 + (i-1)*2`;
+- page index must satisfy `0 <= page < [DGROUP:0x354]` (the page count);
+- item index must satisfy `1 <= item <= 500`.
+
+So `.QM` = `QMEM\0` + `[0x354]` pages × 500 words. This also explains why the
+page dump contains alternating small values.
+
+The `natives0` probe changed 37 bytes. Converted to word items
+(`item = byte/2 + 1`) the changes hit the **same word positions on several
+pages**: words 55, 56, 153, 154, 198, 199, 238, 354, 355, 380 on pages 2, 3, 4,
+5, 9, 11, 12, plus word 1 of page 18. Values are always small (0..0x1de).
+
+Interpretation (hypothesis): pages 2..5/9/11/12 are per-race working pages (or
+per-player message pages) with a fixed record layout; zeroing native
+populations changes the same fields of those records. Page 18 word 1 changed
+from 7 to 9, i.e. a counter/state word. To turn this into named rules the page
+record layout still has to be decoded (which page belongs to which race/topic).
+
+## Implementation-ready rules
+
+1. **Race profile**: `if race_id == N: var1..var11 := table[N]` (table above).
+2. **Default mission**: `if mission == 0: mission := 2`.
+3. **Primary enemy**: warships get `enemy := 6`; other armed ships get 2/3/5.
+4. **Normalise unknown ships**: `warp := 0; mission := 0`, rewrite friendly code.
+5. **Utility dispatch**: warp 7..9, set waypoint, `col`, `unplanet`.
+6. **Unload order**: `mission := 11`, `unplanet := target`, unload flag.
+7. **Taxes**: `taxC := 12..23`, `taxN := 10`, then native tax lowered to 1..4 in
+   the final economy phase (recomputed, not adjusted).
+8. **Base economy**: upgrade tech/stores while affordable, then factories/
+   mines/SDI; upgrades depend on the planet's factories.
+9. **Threat evaluation**: `distance + race_relation` with radii
+   3600/850/1650/3400, results stored in MEMO.
+10. **Tie-breaking**: `random_range(lo,hi)` is the only confirmed strategic RNG.
+
+
 ## Evidence base
 
 - VM: stack machine; VStack `DGROUP:0x1803 + i*4`, SP `DGROUP:0x1997`.

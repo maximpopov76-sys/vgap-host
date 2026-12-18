@@ -1226,6 +1226,25 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
   QM диффится побайтно без декодирования полей.
 
 
+## Phase 19: MEMO-формат и закрытие проходов
+
+- **MEMO-страница = 500 16-битных элементов**: элемент `i` (1..500) по адресу
+  `page*1000 + (i-1)*2`; номер страницы `< [DGROUP:0x354]`, элемент `1..500`
+  (валидаторы `0x333c`, `0x33cc`). `.QM` = `QMEM\0` + страницы × 500 слов.
+- **`natives0` дифф**: 37 байт приходятся на одинаковые word-позиции нескольких
+  страниц (55, 56, 153, 154, 198, 199, 238, 354, 355, 380 на страницах
+  2,3,4,5,9,11,12) + word 1 страницы 18. Значения малы (0..0x1de). Гипотеза:
+  страницы 2..5/9/11/12 — per-race рабочие страницы с фиксированным layout;
+  нулевые natives меняют одни и те же поля. Точный layout страниц не декодирован.
+- **AST**: добавлена проверка entity-индексов по лимитам (500/105/9/10), поэтому
+  невозможные индексы вида `base_field[2050]` больше не появляются: декодер
+  останавливается с явным сообщением «index 2050 out of range at 0xdf» и
+  продолжает со следующего statement. Полный контекстный парсер всё ещё не
+  реализован.
+- **Implementation-ready rules** (R1..R10 + уточнения) сведены в
+  [`THEQ-DECISION-LOGIC.md`](THEQ-DECISION-LOGIC.md).
+
+
 ## Blockers
 
 1. **`cmd=3 index` и имена переменных 1..11** не установлены; record-модель
@@ -1237,8 +1256,8 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
 
 ## Roadmap
 
-Текущая позиция: этап **«Полное извлечение правил стратегии»** (дифференциальные
-пробы работают; осталось декодировать QM-поля и контекстный AST).
+Текущая позиция: этап **«Полное извлечение правил стратегии»** (MEMO-формат закрыт;
+AST и builtin'ы частично).
 
 | Этап/пункт | Статус | Time | Комментарий/зависимости |
 |---|---|---|---|
@@ -1247,18 +1266,18 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
 | Карта памяти и ключевые функции | Done | — | CS/DGROUP/SS/overlay |
 | HOST-прогон The Q | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; расы 1 и A |
 | VM: стек, опкоды, builtin-таблица | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_ |
-| MEMO-структура (50×1000) | Done | — | `QMEM\0` + страницы |
+| MEMO-структура (50×1000, `.QM`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 500 слов/страница |
 | Record-модель `<expr> 00 <cmd>` | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; `0x3943` |
 | Таблица параметров рас | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; подтверждена |
 | Entity-accessor'ы cmd 5..c | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 8 типов |
 | Профиль фаз + phase→action | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; расы A и 1 |
 | Control flow: `03 <u32>` = jump | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 10/10 блоков рас |
-| Statement-декодер (`--pseudo-range`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; nested if/assign |
+| Statement-декодер (`--pseudo-range`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; лимиты индексов |
 | Final rule dossier (R1..R10) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_ |
 | Frame-модель и call_func | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; `0x3296`, `0x4461` |
-| Дифференциальные runtime-пробы | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 5 экспериментов, детерминизм подтверждён |
-| **Декодирование QM-полей** | **В работе** | ~15 мин | нужно понять 37-байтовый дифф natives0 |
-| **Контекстный AST-парсер** | **В работе** | ~15 мин | desync на `0x07` |
+| Дифференциальные runtime-пробы | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 5 экспериментов |
+| **MEMO page record layout** | **В работе** | ~15 мин | известны позиции полей, не их смысл |
+| **Контекстный AST-парсер** | **В работе** | ~15 мин | лимиты индексов добавлены; полный state machine нет |
 | **Семантика builtin'ов** | **В работе** | ~15 мин | 21 из 40 |
 | Остальные 3 DOS-бота | План | — | после The Q |
 

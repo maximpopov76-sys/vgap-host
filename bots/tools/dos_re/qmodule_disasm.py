@@ -88,6 +88,25 @@ EXT_TABLE = {
 }
 
 
+# Names inferred in phase 4 from the builtin handlers (Q.EXE 1.52).  Only the
+# entries marked here are reasonably confirmed; the rest are still "builtin N".
+BUILTIN_NAMES = {
+    0x01: "race_id",        # returns DGROUP:0x6c2 (race being played)
+    0x02: "turn_number",    # returns DGROUP:0x6dc
+    0x12: "distance",       # 4 args (x1,y1,x2,y2), 8087 emulation -> sqrt
+    0x1E: "stream_pos",     # 32-bit count of module bytes consumed
+    0x1F: "timer_ticks",    # BIOS 0040:006c
+    0x20: "flag_dd",        # returns 0/1 from DGROUP:0xdd
+    0x22: "global_1ce",     # returns DGROUP:0x1ce
+    0x23: "global_1cf",     # returns DGROUP:0x1cf
+    0x24: "race_relation",  # bitmask table 0x1b6, indexed by current race
+}
+
+
+def builtin_name(sub: int) -> str:
+    return BUILTIN_NAMES.get(sub, "builtin %d" % sub)
+
+
 def op_name(tok: int) -> str:
     return OPCODES.get(tok, ("op%02x" % tok, "", "u", ""))[0]
 
@@ -225,7 +244,7 @@ def merge_trace(data: bytes, rows, limit: int | None = None):
                 operands, end = r
         if tok == 0x0E and operands.startswith("0x"):
             sub = int(operands, 16)
-            operands += "  ; builtin %d -> 0x1000:%04x" % (sub, EXT_TABLE.get(sub, 0))
+            operands += "  ; %s -> 0x1000:%04x" % (builtin_name(sub), EXT_TABLE.get(sub, 0))
         nxt = disp[i + 1][0] if i + 1 < len(disp) else pos
         notes = []
         if nxt == pos:

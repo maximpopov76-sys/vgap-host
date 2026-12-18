@@ -76,6 +76,7 @@ ap.add_argument('--key-after', type=int, default=2000)
 ap.add_argument('--token-log', default='', help='write a token dispatch log (TSV) for qmodule_disasm --trace')
 ap.add_argument('--token-max', type=int, default=200000)
 ap.add_argument('--only-token', type=int, default=-1)
+ap.add_argument('--token-window', default='', help='START:LEN (hex) - log only dispatches inside this module range')
 args = ap.parse_args()
 
 b = open(args.qexe, 'rb').read()
@@ -685,7 +686,12 @@ if args.token_log:
             off = struct.unpack('<H', uc.mem_read((ds << 4) + 0x6c0, 2))[0]
         except Exception:
             return
-        token_log.append((base + off, tok, addr))
+        pos = base + off
+        if args.token_window:
+            ws, wl = (int(x, 16) for x in args.token_window.split(':'))
+            if not (ws <= pos < ws + wl):
+                return
+        token_log.append((pos, tok, addr))
     def hook_sub(uc, addr, size, user):
         if len(token_log) >= args.token_max:
             return

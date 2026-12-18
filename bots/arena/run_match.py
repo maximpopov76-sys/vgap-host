@@ -1404,7 +1404,7 @@ def theq_command(
         "-k",
         "-r",
         race_list,
-    ]
+    ] + (["-f", str(fizz)] if fizz is not None else [])
 
 
 def stage_theq_game(game_dir: Path, staging: Path) -> dict:

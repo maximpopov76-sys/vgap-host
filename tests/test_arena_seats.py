@@ -254,6 +254,23 @@ class TheqCommandTests(unittest.TestCase):
              "-r", "3,4,6,8,10,11"],
         )
 
+    def test_default_command_passes_the_fizz_to_sign_trns(self):
+        command = arena.theq_command(
+            arena.MatchConfig(), Path("/g"), Path("/s"),
+            fizz=Path("/f/FIZZ.BIN"), races=(2, 5),
+        )
+        self.assertEqual(
+            command,
+            [str(arena.DEFAULT_THEQ), "-g", "/g", "-s", "/s", "-k",
+             "-r", "2,5", "-f", "/f/FIZZ.BIN"],
+        )
+
+    def test_default_command_omits_fizz_when_unknown(self):
+        command = arena.theq_command(
+            arena.MatchConfig(), Path("/g"), Path("/s"), None, races=(2,)
+        )
+        self.assertNotIn("-f", command)
+
     def test_placeholders_are_substituted(self):
         config = arena.MatchConfig(
             theq_cmd="{python} {game}/x {sandbox}/y {fizz} {races}"
@@ -372,6 +389,9 @@ print("mock theq ok")
         self.assertEqual(
             command[command.index("-s") + 1],
             str(context.sandboxes / "theq2" / "work"),
+        )
+        self.assertEqual(
+            command[command.index("-f") + 1], str(context.fizz)
         )
         self.assertTrue(
             (context.logs_dir / "theq2-turn001.log").exists()

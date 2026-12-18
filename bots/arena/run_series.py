@@ -546,7 +546,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="races played by the bot in each match (default 5)",
     )
     parser.add_argument(
-        "--opponent", choices=("romulus", "self"), default="romulus"
+        "--opponent", choices=("romulus", "theq", "self"), default="romulus"
     )
     parser.add_argument(
         "--out", type=Path, default=DEFAULT_OUT_DIR, help="parent of the archives"

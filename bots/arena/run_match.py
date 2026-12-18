@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one arena match between the panel bot and Romulus (or itself).
+"""Run one arena match between the panel bot and Romulus, The Q or itself.
 
 The arena protocol from ``bots/ARENA.md`` in one command::
 
@@ -101,14 +101,18 @@ from vgap_host.phost import PhostEngine, PhostError  # noqa: E402
 __all__ = [
     "ALL_RACES",
     "BOT_SEAT_INPUT_FILES",
-    "align_collected_tokens",
-    "archive_id",
-    "archive_vpa_client",
     "DEFAULT_OUT_DIR",
+    "DEFAULT_THEQ",
     "DEFAULT_WORK_DIR",
     "MatchConfig",
     "MatchContext",
     "MatchError",
+    "SEAT_DRIVERS",
+    "Seat",
+    "THEQ_SEAT_INPUT_FILES",
+    "align_collected_tokens",
+    "archive_id",
+    "archive_vpa_client",
     "MODE_ENV",
     "MODE_FIELDS",
     "PROGRESS_FORMAT",
@@ -124,19 +128,26 @@ __all__ = [
     "format_progress",
     "main",
     "match_id",
+    "parse_extra_seat",
+    "parse_extra_seats",
     "parse_races",
+    "play_theq_seat",
     "prepare_client",
     "read_modes",
     "reconcile_state",
     "replay_client_dir",
     "replay_turns",
-    "VPA_MAX_GAME_PATH",
     "romulus_command",
     "run_match",
+    "seat_plan",
+    "seat_score_rows",
     "split_races",
+    "stage_theq_game",
     "sync_client_game_data",
+    "theq_command",
     "validate_archive_name",
     "validate_config",
+    "VPA_MAX_GAME_PATH",
     "write_archive_analysis",
 ]
 
@@ -189,6 +200,13 @@ DEFAULT_OUT_DIR = ROOT / "arena" / "matches"
 DEFAULT_ROMULUS = (
     ROOT / "bots" / "tournament" / "romulus-native" / "run_romulus_native.sh"
 )
+#: The native The Q launcher.  It is developed separately; the arena only
+#: builds the command line (or uses ``--theq-cmd``).
+DEFAULT_THEQ = (
+    ROOT / "bots" / "tournament" / "theq-native" / "run_theq_native.sh"
+)
+#: Seat drivers understood by the arena: our bot, Romulus, The Q.
+SEAT_DRIVERS: tuple[str, ...] = ("mp", "romulus", "theq")
 DEFAULT_VPA_DIR = ROOT / "VPA"
 
 #: Example: ``[turn 042/100] mp=1234 rom=1100 Δ=+134 | ships 120/100 | 6.7s/turn ETA 06:30``
@@ -301,16 +319,18 @@ def split_races(
     """Split the eleven races into the ``mp`` seat and the opponent seat.
 
     The two sets are disjoint and their union is always 1..11.  Both seats
-    must be non-empty: a match needs two players.
+    must be non-empty: a match needs two players.  This is the legacy
+    two-seat view; :func:`seat_plan` is the full model that also knows
+    about extra seats.
     """
-    if opponent not in ("romulus", "self"):
+    if opponent not in ("romulus", "theq", "self"):
         raise MatchError(f"unknown opponent: {opponent!r}")
     mp = tuple(sorted(set(int(race) for race in bot_races)))
     if not mp:
         raise MatchError("bot races must not be empty")
     # In self-play one process can drive every race: there is no separate
-    # opponent seat to leave races for.  Against Romulus the opponent seat
-    # must stay non-empty (Romulus cannot play zero races).
+    # opponent seat to leave races for.  Against Romulus/The Q the opponent
+    # seat must stay non-empty (it cannot play zero races).
     if len(mp) >= RACE_COUNT and opponent != "self":
         raise MatchError(
             f"bot races must leave at least one race for the opponent, got {mp}"
@@ -320,6 +340,116 @@ def split_races(
         raise MatchError(f"races outside 1..{RACE_COUNT}: {bad}")
     opponent_races = tuple(race for race in ALL_RACES if race not in mp)
     return mp, opponent_races
+
+
+@dataclass(frozen=True)
+class Seat:
+    """One player seat of a match: who plays it and which races it owns."""
+
+    name: str
+    driver: str
+    races: tuple[int, ...]
+
+    def as_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "driver": self.driver,
+            "races": list(self.races),
+        }
+
+
+def parse_extra_seat(value: str) -> tuple[str, tuple[int, ...]]:
+    """Parse ``DRIVER:RACES`` (``romulus:2,4`` or ``theq:6-9``).
+
+    ``self`` is an alias for the ``mp`` driver, so a match can field a second
+    copy of our bot as an extra seat.
+    """
+    if not isinstance(value, str) or ":" not in value:
+        raise MatchError(f"extra seat must be DRIVER:RACES, got {value!r}")
+    driver, _, races_text = value.partition(":")
+    driver = driver.strip().lower()
+    driver = {"self": "mp", "bot": "mp"}.get(driver, driver)
+    if driver not in SEAT_DRIVERS:
+        raise MatchError(
+            f"unknown extra seat driver {driver!r} "
+            f"(choose from {', '.join(SEAT_DRIVERS)})"
+        )
+    races = parse_races(races_text)
+    return driver, races
+
+
+def parse_extra_seats(
+    values: tuple[str, ...] | list[str] | None,
+) -> tuple[tuple[str, tuple[int, ...]], ...]:
+    """Parse every ``--extra-seat`` value, keeping command-line order."""
+    return tuple(parse_extra_seat(value) for value in (values or ()))
+
+
+def seat_plan(config: MatchConfig) -> tuple[Seat, ...]:
+    """The seats of a match: mp, the primary opponent and the extra seats.
+
+    Every seat owns a non-empty set of races (except the legacy all-race
+    self-play, where the primary opponent owns nothing), the sets are
+    pairwise disjoint and together cover 1..11.  The primary opponent gets
+    whatever mp and the extra seats leave over, so
+    ``--opponent theq --bot-races 1-5`` puts The Q on races 6-11.
+    """
+    mp_races = parse_races(config.bot_races)
+    extras = parse_extra_seats(config.extra_seats)
+    primary_driver = "mp" if config.opponent == "self" else config.opponent
+    if primary_driver not in SEAT_DRIVERS:
+        raise MatchError(
+            f"unknown opponent {config.opponent!r} "
+            f"(choose from {', '.join(SEAT_DRIVERS + ('self',))})"
+        )
+    primary_name = "opp" if config.opponent == "self" else config.opponent
+
+    used = set(mp_races)
+    names = {"mp", primary_name}
+    extra_seats: list[Seat] = []
+    for driver, races in extras:
+        overlap = sorted(used & set(races))
+        if overlap:
+            raise MatchError(
+                f"extra seat {driver}:{compress_races(races)} reuses race(s) "
+                f"{overlap} already assigned"
+            )
+        used.update(races)
+        base = driver
+        name = base
+        suffix = 2
+        while name in names:
+            name = f"{base}{suffix}"
+            suffix += 1
+        names.add(name)
+        extra_seats.append(Seat(name=name, driver=driver, races=races))
+
+    primary_races = tuple(race for race in ALL_RACES if race not in used)
+    if not primary_races and (config.opponent != "self" or extras):
+        raise MatchError(
+            "the primary opponent seat has no races left; "
+            "give it at least one race"
+        )
+    if not mp_races:
+        raise MatchError("bot races must not be empty")
+
+    seats = [
+        Seat(name="mp", driver="mp", races=mp_races),
+        Seat(name=primary_name, driver=primary_driver, races=primary_races),
+        *extra_seats,
+    ]
+    seen: set[int] = set()
+    for seat in seats:
+        overlap = seen & set(seat.races)
+        if overlap:
+            raise MatchError(
+                f"race(s) {sorted(overlap)} assigned to more than one seat"
+            )
+        seen.update(seat.races)
+    missing = sorted(set(ALL_RACES) - seen)
+    if missing:
+        raise MatchError(f"races without a seat: {missing}")
+    return tuple(seats)
 
 
 # ---------------------------------------------------------------------------
@@ -381,6 +511,28 @@ def _ships(scores: list[RaceScore], races: tuple[int, ...]) -> int:
     )
 
 
+def seat_score_rows(
+    scores: list[RaceScore], seats: tuple[Seat, ...] | list[Seat]
+) -> list[dict]:
+    """Per-seat score summary shared by progress.json and match.json."""
+    rows: list[dict] = []
+    for seat in seats:
+        score = int(team_total(scores, seat.races)) if seat.races else 0
+        rows.append(
+            {
+                "name": seat.name,
+                "driver": seat.driver,
+                "races": list(seat.races),
+                "score": score,
+                "per_race": (
+                    round(score / len(seat.races), 2) if seat.races else 0
+                ),
+                "ships": _ships(scores, seat.races) if seat.races else 0,
+            }
+        )
+    return rows
+
+
 def build_progress(
     *,
     turn: int,
@@ -390,13 +542,18 @@ def build_progress(
     opponent_races: tuple[int, ...],
     elapsed: float,
     opponent: str = "romulus",
+    seats: list[dict] | None = None,
 ) -> dict:
-    """Everything printed and stored in ``progress.json`` for one turn."""
+    """Everything printed and stored in ``progress.json`` for one turn.
+
+    ``mp``/``opponent`` keep the legacy two-team view (mp against everyone
+    else); ``seats`` adds the per-seat scores of a multi-seat match.
+    """
     mp_score = team_total(scores, mp_races)
     opponent_score = team_total(scores, opponent_races)
     per_turn = elapsed / turn if turn else 0.0
     eta = estimate_eta(elapsed, turn, turns)
-    return {
+    progress = {
         "turn": int(turn),
         "turns": int(turns),
         "mp": int(mp_score),
@@ -413,9 +570,13 @@ def build_progress(
         "races": [race.as_dict() for race in scores],
         "updated": now_iso(),
     }
+    if seats is not None:
+        progress["seats"] = seats
+    return progress
 
 
 def _progress_line(progress: dict) -> str:
+    labels = {"romulus": "rom", "theq": "theq"}
     return format_progress(
         turn=progress["turn"],
         turns=progress["turns"],
@@ -425,9 +586,7 @@ def _progress_line(progress: dict) -> str:
         opponent_ships=progress["opponent_ships"],
         seconds_per_turn=progress["seconds_per_turn"],
         eta=progress["eta"],
-        opponent_label=(
-            "rom" if progress.get("opponent_name") == "romulus" else "opp"
-        ),
+        opponent_label=labels.get(progress.get("opponent_name"), "opp"),
     )
 
 
@@ -532,6 +691,9 @@ class MatchConfig:
     turns: int = 100
     bot_races: tuple[int, ...] = (1, 2, 3, 4, 5, 6)
     opponent: str = "romulus"
+    #: Extra seats as ``DRIVER:RACES`` strings (``romulus:2,4`` or
+    #: ``theq:6-9``); the primary opponent gets the remaining races.
+    extra_seats: tuple[str, ...] = ()
     #: Series identifier of the run this match belongs to (sidebar "run").
     series_name: str | None = None
     #: Explicit archive directory name (the probe convention, e.g.
@@ -542,6 +704,9 @@ class MatchConfig:
     work_dir: Path = DEFAULT_WORK_DIR
     out_dir: Path = DEFAULT_OUT_DIR
     romulus_cmd: str | None = None
+    #: Override the The Q launcher; supports ``{game}``, ``{sandbox}`` and
+    #: ``{fizz}`` placeholders like :func:`romulus_command`.
+    theq_cmd: str | None = None
     vpa_replay: bool = True
     resume: bool = False
     force: bool = False
@@ -551,6 +716,7 @@ class MatchConfig:
     #: the worker count changes speed, never the played result.
     bot_workers: int = 0
     romulus_timeout: float = 900.0
+    theq_timeout: float = 900.0
     #: A fair arena start: one home world with its starbase, no ships.
     planets_per_race: int = 1
     ships_per_race: int = 0
@@ -559,7 +725,7 @@ class MatchConfig:
     require_ram_work: bool = False
 
     def as_dict(self) -> dict:
-        return {
+        data = {
             "seed": self.seed,
             "turns": self.turns,
             "bot_races": list(self.bot_races),
@@ -573,6 +739,14 @@ class MatchConfig:
             "vpa_replay": self.vpa_replay,
             "bot_workers": self.bot_workers,
         }
+        # Optional fields stay out of the document when unused, so the saved
+        # configuration of a plain two-seat match is byte-identical to the
+        # one older archives carry.
+        if self.extra_seats:
+            data["extra_seats"] = list(self.extra_seats)
+        if self.theq_cmd:
+            data["theq_cmd"] = self.theq_cmd
+        return data
 
 
 def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
@@ -587,8 +761,11 @@ def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
         raise MatchError("seed must be an integer")
     if config.seed < 0:
         raise MatchError(f"seed must not be negative, got {config.seed}")
-    if config.opponent not in ("romulus", "self"):
-        raise MatchError(f"opponent must be 'romulus' or 'self', got {config.opponent!r}")
+    if config.opponent not in ("romulus", "theq", "self"):
+        raise MatchError(
+            f"opponent must be 'romulus', 'theq' or 'self', "
+            f"got {config.opponent!r}"
+        )
     if isinstance(config.bot_workers, bool) or not isinstance(
         config.bot_workers, int
     ):
@@ -597,8 +774,18 @@ def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
         raise MatchError(
             f"bot_workers must be >= 0 (0 = auto), got {config.bot_workers}"
         )
+    if config.theq_timeout <= 0:
+        raise MatchError(
+            f"theq_timeout must be positive, got {config.theq_timeout}"
+        )
     races = parse_races(config.bot_races)
-    split_races(races, config.opponent)
+    # Validates the extra seats and the full 1..11 partition.
+    config.extra_seats = tuple(
+        f"{driver}:{compress_races(assigned)}"
+        for driver, assigned in parse_extra_seats(config.extra_seats)
+    )
+    config.bot_races = races
+    seat_plan(config)
     if config.archive_name is not None:
         config.archive_name = validate_archive_name(config.archive_name)
 
@@ -682,10 +869,18 @@ def match_id(config: MatchConfig) -> str:
     shiplist = "std"
     if config.shiplist:
         shiplist = re.sub(r"[^a-z0-9._-]+", "-", config.shiplist.lower()).strip("-")
-    return (
+    identifier = (
         f"s{config.seed}-t{config.turns}-{config.opponent}"
         f"-r{compress_races(config.bot_races)}-{shiplist or 'std'}"
     )
+    # Extra seats only extend the id when they are used, so the id (and the
+    # work directory) of every existing two-seat match stays identical.
+    extras = parse_extra_seats(config.extra_seats)
+    if extras:
+        identifier += "-x" + "+".join(
+            f"{driver}-{compress_races(races)}" for driver, races in extras
+        )
+    return identifier
 
 
 def validate_archive_name(name: str) -> str:
@@ -822,6 +1017,11 @@ class MatchContext:
     @property
     def opponent_races(self) -> tuple[int, ...]:
         return split_races(self.config.bot_races, self.config.opponent)[1]
+
+    @property
+    def seats(self) -> tuple[Seat, ...]:
+        """Every seat of the match (mp, primary opponent, extra seats)."""
+        return seat_plan(self.config)
 
 
 # ---------------------------------------------------------------------------
@@ -989,6 +1189,32 @@ BOT_SEAT_INPUT_FILES = (
     "hullfunc.txt",
 )
 
+#: Host-side data The Q reads (or rewrites) in its game directory.  The
+#: staging copy is refreshed every turn; the persistent QM state lives in the
+#: seat's work directory instead.
+THEQ_SEAT_INPUT_FILES = (
+    "pdata.hst",
+    "bdata.hst",
+    "ship.hst",
+    "mines.hst",
+    "xyplan.dat",
+    "xyplan.hst",
+    "race.nm",
+    "planet.nm",
+    "grey.hst",
+    "hconfig.hst",
+    "nextturn.hst",
+    "lastturn.hst",
+    "gen.hst",
+    "hullspec.dat",
+    "engspec.dat",
+    "beamspec.dat",
+    "torpspec.dat",
+    "truehull.dat",
+    "hullfunc.txt",
+    "pconfig.src",
+)
+
 
 def stage_rst(game_dir: Path, target: Path, races: tuple[int, ...]) -> list[int]:
     """Copy the given races' RSTs and the bot's game-dir inputs to a sandbox.
@@ -1099,17 +1325,20 @@ def play_romulus_seat(
     turn: int,
     log,
     *,
+    races: tuple[int, ...] | None = None,
+    seat_name: str = "romulus",
     run_command_fn=run_command,
 ) -> float:
-    """Play the opponent seat with Romulus inside DOSBox."""
-    seat = context.sandboxes / "romulus"
+    """Play one Romulus seat inside DOSBox; returns the elapsed seconds."""
+    races = context.opponent_races if races is None else races
+    seat = context.sandboxes / seat_name
     staging = seat / "game"
     sandbox = seat / "work"
     staging.mkdir(parents=True, exist_ok=True)
     sandbox.mkdir(parents=True, exist_ok=True)
     for old in staging.glob("player*.rst"):
         old.unlink()
-    for race in context.opponent_races:
+    for race in races:
         source = find_file(context.game, f"player{race}.rst")
         if source is None:
             raise MatchError(f"missing RST for race {race} in {context.game}")
@@ -1120,21 +1349,149 @@ def play_romulus_seat(
     shutil.copy2(xyplan, staging / "xyplan.dat")
 
     command = romulus_command(context.config, staging, sandbox, context.fizz)
-    log(f"  romulus seat races {list(context.opponent_races)}: {' '.join(command)}")
+    log(f"  {seat_name} seat races {list(races)}: {' '.join(command)}")
     started = time.monotonic()
     code, output, seconds = run_command_fn(
         command,
         cwd=ROOT,
         timeout=context.config.romulus_timeout,
     )
-    (context.logs_dir / f"romulus-turn{turn:03d}.log").write_text(
+    (context.logs_dir / f"{seat_name}-turn{turn:03d}.log").write_text(
         output or "", encoding="utf-8", errors="replace"
     )
     if code != 0:
         raise MatchError(
-            f"Romulus failed (rc={code}, {seconds:.1f}s):\n{tail(output, 12)}"
+            f"Romulus ({seat_name}) failed (rc={code}, {seconds:.1f}s):\n"
+            f"{tail(output, 12)}"
         )
-    log(f"  romulus: rc=0 ({seconds:.2f}s)")
+    log(f"  {seat_name}: rc=0 ({seconds:.2f}s)")
+    return time.monotonic() - started
+
+
+def theq_command(
+    config: MatchConfig,
+    staging: Path,
+    sandbox: Path,
+    fizz: Path | None = None,
+    races: tuple[int, ...] | list[int] = (),
+) -> list[str]:
+    """Build the native The Q invocation.
+
+    ``races`` is the list of races this seat owns; the runner needs it to
+    know which players to play (staging contains every RST).  ``--theq-cmd``
+    may use the ``{game}``, ``{sandbox}``, ``{fizz}`` and ``{races}``
+    placeholders (like :func:`romulus_command`, plus the race list), so tests
+    and alternative native builds can point at a mock launcher.
+    """
+    race_list = ",".join(str(int(race)) for race in races)
+    if config.theq_cmd:
+        parts = shlex.split(config.theq_cmd)
+        replacements = {
+            "{game}": str(staging),
+            "{sandbox}": str(sandbox),
+            "{fizz}": str(fizz) if fizz is not None else "",
+            "{races}": race_list,
+        }
+        for key, value in replacements.items():
+            parts = [part.replace(key, value) for part in parts]
+        return parts
+    return [
+        str(DEFAULT_THEQ),
+        "-g",
+        str(staging),
+        "-s",
+        str(sandbox),
+        "-k",
+        "-r",
+        race_list,
+    ]
+
+
+def stage_theq_game(game_dir: Path, staging: Path) -> dict:
+    """Refresh the staging copy The Q reads; return what was staged.
+
+    The staging directory is recreated every turn, so nothing from the
+    previous turn (above all an old ``playerN.trn``) leaks into the next run.
+    Host data files are copied under their canonical lower-case name -- the
+    native runner is expected to look files up case-insensitively, like
+    PHost.  The persistent QM state is kept in the work directory instead.
+    """
+    game_dir = Path(game_dir)
+    _rmtree(staging)
+    staging.mkdir(parents=True, exist_ok=True)
+    rsts: list[int] = []
+    for race, source in sorted(rst_files(game_dir).items()):
+        shutil.copy2(source, staging / f"player{race}.rst")
+        rsts.append(race)
+    trns: list[int] = []
+    if game_dir.is_dir():
+        for entry in sorted(game_dir.iterdir()):
+            match = _PLAYER_FILE_RE.match(entry.name)
+            if not (entry.is_file() and match and entry.suffix.lower() == ".trn"):
+                continue
+            race = int(re.search(r"\d+", entry.name).group())
+            shutil.copy2(entry, staging / f"player{race}.trn")
+            trns.append(race)
+    missing: list[str] = []
+    for name in THEQ_SEAT_INPUT_FILES:
+        source = find_file(game_dir, name)
+        if source is None:
+            missing.append(name)
+            continue
+        shutil.copy2(source, staging / name.lower())
+    config_dir = game_dir / "config"
+    if config_dir.is_dir():
+        shutil.copytree(config_dir, staging / "config", dirs_exist_ok=True)
+    return {"rst": rsts, "trn": trns, "missing": missing}
+
+
+def play_theq_seat(
+    context: MatchContext,
+    seat_name: str,
+    races: tuple[int, ...],
+    turn: int,
+    log,
+    run_command_fn=run_command,
+) -> float:
+    """Play one The Q seat; returns the elapsed seconds.
+
+    The Q is a host-side program: it reads the host data (``*.hst``) and keeps
+    its memory in ``playerN.qm`` between turns.  Every turn gets a fresh
+    staging copy while the work directory (QM state) persists (``-k``).
+    """
+    seat = context.sandboxes / seat_name
+    staging = seat / "game"
+    workdir = seat / "work"
+    workdir.mkdir(parents=True, exist_ok=True)
+    staged = stage_theq_game(context.game, staging)
+    # A TRN left over from the previous turn must never be collected as this
+    # turn's output.
+    clear_player_files(workdir, "trn")
+    if staged["missing"]:
+        log(
+            f"  {seat_name}: missing host inputs "
+            f"{', '.join(staged['missing'])}"
+        )
+    command = theq_command(
+        context.config, staging, workdir, context.fizz, races
+    )
+    log(f"  {seat_name} seat races {list(races)}: {' '.join(command)}")
+    started = time.monotonic()
+    code, output, seconds = run_command_fn(
+        command,
+        cwd=ROOT,
+        timeout=context.config.theq_timeout,
+    )
+    context.logs_dir.mkdir(parents=True, exist_ok=True)
+    (context.logs_dir / f"{seat_name}-turn{turn:03d}.log").write_text(
+        output or "", encoding="utf-8", errors="replace"
+    )
+    if code != 0:
+        raise MatchError(
+            f"The Q ({seat_name}) failed (rc={code}, {seconds:.1f}s):\n"
+            f"{tail(output, 12)}"
+        )
+    log(f"  {seat_name}: rc=0 ({seconds:.2f}s)")
     return time.monotonic() - started
 
 
@@ -1764,9 +2121,15 @@ def build_match_json(
     opponent_score = team_total(scores, opponent_races)
     history = list(state.get("history", []))
     duration = float(state.get("elapsed", 0.0))
-    owner = {
-        race: "mp" if race in mp_races else "opponent" for race in ALL_RACES
-    }
+    seats = tuple(seat for seat in seat_plan(context.config) if seat.races)
+    seat_rows = seat_score_rows(scores, seats)
+    if len(seats) == 2:
+        # Historical labels of the two-seat archives (mp vs opponent).
+        owner = {
+            race: "mp" if race in mp_races else "opponent" for race in ALL_RACES
+        }
+    else:
+        owner = {race: seat.name for seat in seats for race in seat.races}
     return {
         "format": ARCHIVE_FORMAT,
         "match_id": context.match_id,
@@ -1782,6 +2145,7 @@ def build_match_json(
             "mp": list(mp_races),
             "opponent": list(opponent_races),
         },
+        "seats": [seat.as_dict() for seat in seats],
         "scores": {
             "rst_turn": rst_turn,
             "mp": mp_score,
@@ -1793,12 +2157,14 @@ def build_match_json(
                 if opponent_races
                 else 0
             ),
+            "seats": seat_rows,
             "races": [
                 {**race.as_dict(), "owner": owner.get(race.race, "?")}
                 for race in scores
             ],
         },
         "history": history,
+        "stage_totals": dict(state.get("stage_totals") or {}),
         "duration_seconds": round(duration, 3),
         "seconds_per_turn": (
             round(duration / state["completed"], 3)
@@ -1837,13 +2203,20 @@ def _modes_line(modes: dict[str, str]) -> str:
     )
 
 
-def _race_table(scores: list[RaceScore], mp_races: tuple[int, ...]) -> str:
+def _race_table(
+    scores: list[RaceScore],
+    mp_races: tuple[int, ...],
+    seat_names: dict[int, str] | None = None,
+) -> str:
     lines = [
         "| Race | Seat | Score | Planets | Bases | Warships | Freighters |",
         "| ---: | :--- | ----: | ------: | ----: | -------: | ---------: |",
     ]
     for race in scores:
-        seat = "mp" if race.race in mp_races else "opp"
+        if seat_names is not None:
+            seat = seat_names.get(race.race, "?")
+        else:
+            seat = "mp" if race.race in mp_races else "opp"
         lines.append(
             f"| {race.race} | {seat} | {race.total} | {race.planets} | "
             f"{race.bases} | {race.combat_ships} | {race.freighters} |"
@@ -1866,6 +2239,26 @@ def build_report(context: MatchContext, match: dict) -> str:
     ]
     duration = match["duration_seconds"]
     per_turn = match.get("seconds_per_turn")
+    seats = match.get("seats") or []
+    multi_seat = len(seats) > 2
+    if multi_seat:
+        races_line = "- **Seats:** " + "; ".join(
+            f"{seat['name']} ({seat['driver']}) {seat['races']}"
+            for seat in seats
+        )
+    else:
+        races_line = (
+            f"- **Races:** mp {match['races']['mp']} vs opponent "
+            f"{match['races']['opponent']}"
+        )
+    seat_names = None
+    if multi_seat:
+        seat_names = {
+            item["race"]: (
+                "opp" if item.get("owner") == "opponent" else item.get("owner", "?")
+            )
+            for item in scores["races"]
+        }
     lines = [
         f"# Arena match `{context.match_id}`",
         "",
@@ -1873,8 +2266,7 @@ def build_report(context: MatchContext, match: dict) -> str:
         f"- **Ship list:** {match['shiplist'] or 'standard'}",
         f"- **Opponent:** {match['opponent']}",
         f"- **Turns:** {match['turns_completed']}/{match['turns_requested']}",
-        f"- **Races:** mp {match['races']['mp']} vs opponent "
-        f"{match['races']['opponent']}",
+        races_line,
         _modes_line(read_modes(match)),
         f"- **Duration:** {format_duration(duration)} "
         f"({per_turn:.1f}s/turn)" if per_turn else f"- **Duration:** {format_duration(duration)}",
@@ -1885,10 +2277,19 @@ def build_report(context: MatchContext, match: dict) -> str:
         f"(Δ {scores['delta']:+d})",
         f"- per race: mp {scores['mp_per_race']} / "
         f"opponent {scores['opponent_per_race']}",
+    ]
+    if multi_seat:
+        for row in scores.get("seats") or []:
+            lines.append(
+                f"- {row['name']} ({row['driver']}) **{row['score']}** "
+                f"on races {row['races']} "
+                f"({row['per_race']}/race, {row['ships']} ships)"
+            )
+    lines += [
         "",
         "## Scores by race",
         "",
-        _race_table(races, context.mp_races),
+        _race_table(races, context.mp_races, seat_names),
         "",
         "## Archive",
         "",
@@ -1901,7 +2302,7 @@ def build_report(context: MatchContext, match: dict) -> str:
         "game data (`PLANET.NM`, `GENx.DAT`, `HULLFUNC.TXT`, …)",
         "- `metrics.json` / `ANALYSIS.md` - per-race metrics and the "
         "orchestrator verdict for this match",
-        "- `logs/` - run log, PHost logs, Romulus logs, bot decision logs",
+        "- `logs/` - run log, PHost logs, Romulus/The Q logs, bot decision logs",
         "- `match.json` - machine readable result",
         "",
     ]
@@ -1925,6 +2326,12 @@ def build_report(context: MatchContext, match: dict) -> str:
         f"--turns {match['turns_requested']} "
         f"--bot-races {compress_races(context.mp_races)} "
         f"--opponent {match['opponent']}"
+        + "".join(
+            f" --extra-seat {driver}:{compress_races(assigned)}"
+            for driver, assigned in parse_extra_seats(
+                context.config.extra_seats
+            )
+        )
         + (f" --shiplist {match['shiplist']}" if match["shiplist"] else "")
         + (
             f" --archive-name {context.config.archive_name}"
@@ -2143,15 +2550,18 @@ def sync_archive(
     _rmtree(staging)
     staging.mkdir(parents=True, exist_ok=True)
     turns_tar = create_turns_archive(context.turns_dir, staging / "turns.tar.gz")
-    logs_tar = create_tree_archive(
-        {
-            "logs": context.logs_dir,
-            "decisions/mp": context.sandboxes / "mp" / "decisions",
-            "decisions/opp": context.sandboxes / "opp" / "decisions",
-            "romulus": context.sandboxes / "romulus" / "work",
-        },
-        staging / "logs.tar.gz",
-    )
+    log_trees: dict[str, Path] = {"logs": context.logs_dir}
+    # Every seat contributes its private state: the bot's decisions, the
+    # native players' sandboxes (Romulus ship files, The Q memory and logs).
+    for seat in seat_plan(context.config):
+        if not seat.races:
+            continue
+        sandbox = context.sandboxes / seat.name
+        if seat.driver == "mp":
+            log_trees[f"decisions/{seat.name}"] = sandbox / "decisions"
+        else:
+            log_trees[seat.name] = sandbox / "work"
+    logs_tar = create_tree_archive(log_trees, staging / "logs.tar.gz")
     shutil.copy2(turns_tar, archive / "turns.tar.gz")
     shutil.copy2(logs_tar, archive / "logs.tar.gz")
     _rmtree(staging)
@@ -2227,6 +2637,53 @@ def _create_universe(context: MatchContext, log) -> None:
         )
 
 
+def _seat_output_source(context: MatchContext, seat: Seat) -> Path:
+    """Where a seat's TRNs end up: the bot's ``out`` or a native ``work``."""
+    sandbox = context.sandboxes / seat.name
+    return sandbox / "out" if seat.driver == "mp" else sandbox / "work"
+
+
+def _play_seat(
+    context: MatchContext,
+    seat: Seat,
+    turn: int,
+    log,
+    *,
+    run_command_fn=run_command,
+) -> float:
+    """Run one seat's driver; returns its wall seconds."""
+    if seat.driver == "mp":
+        label = "opponent" if seat.name == "opp" else seat.name
+        return play_bot_seat(
+            context,
+            seat.races,
+            context.sandboxes / seat.name,
+            turn,
+            log,
+            label=label,
+            run_command_fn=run_command_fn,
+        )
+    if seat.driver == "romulus":
+        return play_romulus_seat(
+            context,
+            turn,
+            log,
+            races=seat.races,
+            seat_name=seat.name,
+            run_command_fn=run_command_fn,
+        )
+    if seat.driver == "theq":
+        return play_theq_seat(
+            context,
+            seat.name,
+            seat.races,
+            turn,
+            log,
+            run_command_fn=run_command_fn,
+        )
+    raise MatchError(f"seat {seat.name} has unknown driver {seat.driver!r}")
+
+
 def _run_one_turn(
     context: MatchContext,
     state: dict,
@@ -2238,49 +2695,54 @@ def _run_one_turn(
 ) -> dict:
     config = context.config
     started = time.monotonic()
+    stages: dict[str, float] = {}
     clear_player_files(context.game, "trn")
 
-    mp_seat = context.sandboxes / "mp"
-    play_bot_seat(context, context.mp_races, mp_seat, turn, log, run_command_fn=run_command_fn)
-    opponent_source: Path | None = None
-    if context.opponent_races:
-        if config.opponent == "romulus":
-            play_romulus_seat(context, turn, log, run_command_fn=run_command_fn)
-            opponent_source = context.sandboxes / "romulus" / "work"
-        else:
-            opponent_seat = context.sandboxes / "opp"
-            play_bot_seat(
-                context,
-                context.opponent_races,
-                opponent_seat,
-                turn,
-                log,
-                label="opponent",
-                run_command_fn=run_command_fn,
-            )
-            opponent_source = opponent_seat / "out"
+    seats = tuple(seat for seat in seat_plan(config) if seat.races)
+    context.sandboxes.mkdir(parents=True, exist_ok=True)
 
-    collect_trn(mp_seat / "out", context.game, context.mp_races)
-    if opponent_source is not None:
-        collect_trn(opponent_source, context.game, context.opponent_races)
-    align_collected_tokens(
-        context.game, context.mp_races + context.opponent_races, log
-    )
+    seat_seconds: dict[str, float] = {}
+    for seat in seats:
+        seconds = _play_seat(
+            context, seat, turn, log, run_command_fn=run_command_fn
+        )
+        seat_seconds[seat.name] = round(float(seconds), 3)
+        stages[f"seat_{seat.name}"] = seat_seconds[seat.name]
+    stages["play_seconds"] = round(sum(seat_seconds.values()), 3)
 
-    save_turn_inputs(
-        context,
-        turn,
-        context.mp_races + context.opponent_races,
-        overwrite_stale=True,
-    )
+    collect_started = time.monotonic()
+    for seat in seats:
+        collect_trn(
+            _seat_output_source(context, seat), context.game, seat.races
+        )
+    stages["collect_seconds"] = round(time.monotonic() - collect_started, 3)
+
+    all_races = tuple(sorted(race for seat in seats for race in seat.races))
+    align_started = time.monotonic()
+    align_collected_tokens(context.game, all_races, log)
+    stages["align_seconds"] = round(time.monotonic() - align_started, 3)
+
+    save_started = time.monotonic()
+    save_turn_inputs(context, turn, all_races, overwrite_stale=True)
+    stages["save_seconds"] = round(time.monotonic() - save_started, 3)
 
     engine = phost_factory(context.game)
     before = engine.current_turn()
     log(f"  PHost: resolving turn {before} -> {before + 1}")
-    engine.run_turn()
+    host_started = time.monotonic()
+    result = engine.run_turn()
+    host_measured = time.monotonic() - host_started
+    # PhostEngine.run_turn returns a TurnResult with its own duration; a
+    # fake engine in tests may return nothing, so fall back to the wall clock.
+    host_duration = getattr(result, "duration", None)
+    if not isinstance(host_duration, (int, float)):
+        host_duration = host_measured
+    stages["host_seconds"] = round(float(host_duration), 3)
     after = engine.current_turn()
     if after != before + 1:
         raise MatchError(f"PHost did not advance by one turn: {before} -> {after}")
+
+    snapshot_started = time.monotonic()
     host_log = context.game / "host.log"
     if host_log.exists():
         shutil.copy2(host_log, context.logs_dir / f"host-turn{turn:03d}.log")
@@ -2300,8 +2762,11 @@ def _run_one_turn(
 
     names = race_names_from_game(context.game)
     scores, rst_turn = snapshot_from_game(context.game, names)
+    stages["snapshot_seconds"] = round(time.monotonic() - snapshot_started, 3)
+
     turn_seconds = time.monotonic() - started
     elapsed = float(state.get("elapsed", 0.0)) + turn_seconds
+    seat_rows = seat_score_rows(scores, seats)
     progress = build_progress(
         turn=turn,
         turns=config.turns,
@@ -2310,10 +2775,16 @@ def _run_one_turn(
         opponent_races=context.opponent_races,
         elapsed=elapsed,
         opponent=config.opponent,
+        seats=seat_rows,
     )
     log(_progress_line(progress))
     write_json(context.progress_path, progress)
     _update_arena_sidebar(context)
+
+    stages["total_seconds"] = round(time.monotonic() - started, 3)
+    totals = state.setdefault("stage_totals", {})
+    for key, value in stages.items():
+        totals[key] = round(float(totals.get(key, 0.0)) + float(value), 3)
 
     state["completed"] = turn
     state["elapsed"] = round(elapsed, 3)
@@ -2326,6 +2797,8 @@ def _run_one_turn(
             "opponent_ships": progress["opponent_ships"],
             "seconds": round(turn_seconds, 3),
             "rst_turn": rst_turn,
+            "stages": stages,
+            "seats": seat_rows,
         }
     )
     return state
@@ -2481,8 +2954,12 @@ def run_match(
             )
             log(f"  archive : {context.archive}")
             log(
-                f"  races   : mp {list(context.mp_races)} vs "
-                f"{config.opponent} {list(context.opponent_races)}"
+                "  seats   : "
+                + " | ".join(
+                    f"{seat.name}={seat.driver}{list(seat.races)}"
+                    for seat in context.seats
+                    if seat.races
+                )
             )
 
             if config.resume:
@@ -2492,7 +2969,9 @@ def run_match(
                         f"nothing to resume: {context.state_path} is missing"
                     )
                 saved = state.get("config", {})
-                for key in ("seed", "turns", "opponent", "archive_name"):
+                for key in (
+                    "seed", "turns", "opponent", "archive_name", "extra_seats"
+                ):
                     if saved.get(key) != config.as_dict().get(key):
                         raise MatchError(
                             f"resume configuration mismatch for {key}: "
@@ -2602,9 +3081,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--opponent",
-        choices=("romulus", "self"),
+        choices=("romulus", "theq", "self"),
         default="romulus",
-        help="who plays the other seat: Romulus in DOSBox or the same bot",
+        help=(
+            "who plays the primary opponent seat: Romulus in DOSBox, "
+            "The Q (native) or the same bot"
+        ),
+    )
+    parser.add_argument(
+        "--extra-seat",
+        dest="extra_seats",
+        action="append",
+        default=[],
+        metavar="DRIVER:RACES",
+        help=(
+            "additional seat, repeatable, e.g. --extra-seat romulus:2,4,10,11 "
+            "or --extra-seat theq:6-9 (driver: mp, romulus or theq); the "
+            "primary opponent gets the remaining races"
+        ),
     )
     parser.add_argument(
         "--out",
@@ -2671,6 +3165,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--romulus-timeout", type=float, default=900.0, help="seconds per Romulus run"
     )
+    parser.add_argument(
+        "--theq-cmd",
+        default=None,
+        help=(
+            "override the The Q launcher; supports {game}, {sandbox} and "
+            "{fizz} placeholders (default: "
+            "bots/tournament/theq-native/run_theq_native.sh)"
+        ),
+    )
+    parser.add_argument(
+        "--theq-timeout", type=float, default=900.0, help="seconds per The Q run"
+    )
     return parser
 
 
@@ -2680,11 +3186,14 @@ def config_from_args(args: argparse.Namespace) -> MatchConfig:
         turns=args.turns,
         bot_races=parse_races(args.bot_races),
         opponent=args.opponent,
+        extra_seats=tuple(args.extra_seats or ()),
         archive_name=args.archive_name,
         shiplist=args.shiplist,
         work_dir=args.work_dir or DEFAULT_WORK_DIR,
         out_dir=args.out,
         romulus_cmd=args.romulus_cmd,
+        theq_cmd=args.theq_cmd,
+        theq_timeout=args.theq_timeout,
         vpa_replay=args.vpa_replay,
         resume=args.resume,
         force=args.force,

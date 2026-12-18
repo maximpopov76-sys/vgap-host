@@ -75,7 +75,8 @@ output: `u16 count` followed by 8-byte `<written, recipient, offset>` records
 * `0x27 set_relation(race, flag)` sets the bit of the current race's relation
   word and writes the 22-byte table to `GREY.HST` at `0x71e`.
 * `0x0e read_message_line` reads a random line of a `[Section]` from a text
-  file in the game directory.
+  file in the game directory (the runner stages `QNAMES.TXT` from the
+  script's directory when the game directory lacks it).
 
 ## 2. Runner
 
@@ -91,7 +92,12 @@ the repository root on `PYTHONPATH` and `.venv/bin/python` when present.
 
 Per invocation:
 
-1. load and verify the module header once (`QSCR`, version, allowed races);
+1. load and verify the module header once (`QSCR`, version, allowed races)
+   and, when the game directory has no `QNAMES.TXT`, copy it from the
+   script's directory (builtin `0x0e` reads it from the working directory;
+   an existing file is never overwritten and a missing source is ignored;
+   the `QNAMES.QT` index is not staged because `0x0e` parses the text
+   directly);
 2. build one `QEnvironment` for all races (RNG and DGROUP state continue
    across races like one Q process), `registered=True`, aggressive mode;
 3. for every race: snapshot `HostData`, select the race, reset the per-race
@@ -198,9 +204,9 @@ small integer tag per op) instead of the `isinstance` chain.
 
 * A TRN is only accepted by PHost when the 204-byte fizz block matches the
   game's `FIZZ.BIN` (byte-exact check, verified by flipping one byte). The
-  runner writes a zero fizz when `--fizz` is absent, as specified; the arena
-  default command does not pass `--fizz` yet, so a real match needs
-  `--theq-cmd` with `-f {fizz}` (the launcher already supports it).
+  runner writes a zero fizz when `--fizz` is absent (PHost rejects that as
+  "hacked"); the arena's default The Q command now passes `-f {fizz}` with
+  the game's `FIZZ.BIN`, so real matches use the correct block.
 * `0x0e` reads the text file directly and does not rebuild the `.QT` index
   cache The Q writes next to it; the selected lines are the same.
 * `0x1e stream_pos` returns 0 (the module stream cursor is not exposed by

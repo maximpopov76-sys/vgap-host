@@ -63,6 +63,46 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class QNamesStagingTests(unittest.TestCase):
+    """Builtin 0x0e needs QNAMES.TXT in the game directory."""
+
+    def test_stages_qnames_next_to_script(self):
+        source = SCRIPT.parent / "QNAMES.TXT"
+        if not source.is_file():
+            self.skipTest("QNAMES.TXT not available: %s" % source)
+        with tempfile.TemporaryDirectory(prefix="theq_qnames_") as tmp:
+            game = Path(tmp) / "game"
+            game.mkdir()
+            script_dir = Path(tmp) / "q"
+            script_dir.mkdir()
+            shutil.copy2(source, script_dir / "QNAMES.TXT")
+            script = script_dir / "QPLAYER.Q"
+
+            staged = runner._stage_qnames(game, script)
+            self.assertEqual(staged, game / "QNAMES.TXT")
+            self.assertEqual(
+                (game / "QNAMES.TXT").read_bytes(), source.read_bytes()
+            )
+
+            # An existing file is never overwritten.
+            (game / "QNAMES.TXT").write_bytes(b"keep me")
+            self.assertIsNone(runner._stage_qnames(game, script))
+            self.assertEqual((game / "QNAMES.TXT").read_bytes(), b"keep me")
+
+            # A differently-cased existing name also counts as present.
+            (game / "QNAMES.TXT").unlink()
+            (game / "qnames.txt").write_bytes(b"lower")
+            self.assertIsNone(runner._stage_qnames(game, script))
+            self.assertEqual((game / "qnames.txt").read_bytes(), b"lower")
+
+            # A missing source is ignored.
+            (game / "qnames.txt").unlink()
+            empty = Path(tmp) / "empty"
+            empty.mkdir()
+            self.assertIsNone(runner._stage_qnames(game, empty / "QPLAYER.Q"))
+            self.assertFalse((game / "QNAMES.TXT").exists())
+
+
 class RunnerIntegrationTests(unittest.TestCase):
     """One real race on a copy of a real game directory."""
 
@@ -95,6 +135,10 @@ class RunnerIntegrationTests(unittest.TestCase):
                     "--script", str(SCRIPT),
                 ])
             self.assertEqual(code, 0, output.getvalue()[-2000:])
+            if (SCRIPT.parent / "QNAMES.TXT").is_file():
+                self.assertNotIn(
+                    "File QNAMES.TXT not found", output.getvalue()
+                )
 
             trn_path = sandbox / "PLAYER10.TRN"
             self.assertTrue(trn_path.is_file(), "no TRN written")

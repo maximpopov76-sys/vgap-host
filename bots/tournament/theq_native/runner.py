@@ -106,6 +106,28 @@ def _timestamp_for(game_dir: Path, race: int) -> tuple[bytes, int]:
     return B._turn_stamp(game_dir), 0
 
 
+def _stage_qnames(game_dir: Path, script: Path) -> Path | None:
+    """Make ``QNAMES.TXT`` available to builtin ``0x0e``.
+
+    The Q reads ``QNAMES.TXT`` from its working directory, but the arena
+    staging copy contains only the game files; the original file lives next
+    to ``QPLAYER.Q``.  When the game directory has no ``QNAMES.TXT`` (any
+    case) and the script's directory has one, copy it.  An existing file is
+    never overwritten and a missing source is ignored.
+
+    Only the text file is staged: ``0x0e`` parses it directly and does not
+    use the ``QNAMES.QT`` index cache The Q may write next to it.
+    """
+    if H.find_file(game_dir, "QNAMES.TXT") is not None:
+        return None
+    source = script.parent / "QNAMES.TXT"
+    if not source.is_file():
+        return None
+    target = game_dir / "QNAMES.TXT"
+    target.write_bytes(source.read_bytes())
+    return target
+
+
 def _message_state(game_dir: Path):
     """Bytes of MESS.TMP/MESSPNT.TMP, or ``None`` when absent."""
     mess = H.find_file(game_dir, "MESS.TMP")
@@ -188,6 +210,12 @@ def run_races(args: argparse.Namespace) -> int:
         )
 
     print("[theq] script: %s" % script, flush=True)
+    staged = _stage_qnames(game_dir, script)
+    if staged is not None:
+        print(
+            "[theq] staged QNAMES.TXT from %s" % (script.parent / "QNAMES.TXT"),
+            flush=True,
+        )
     module = Q.QPlayerModule.load(script)
     program = module.require_program()
     header = E.parse_module_header(module.data)

@@ -200,29 +200,54 @@ cumulative. `qplayer.py` is not owned by this change; a safe future
 optimization would be to dispatch on the operand class once (or store a
 small integer tag per op) instead of the `isinstance` chain.
 
-## 4. Limitations
+## 4. Cargo/budget mapping (arena-safe)
 
-* A TRN is only accepted by PHost when the 204-byte fizz block matches the
-  game's `FIZZ.BIN` (byte-exact check, verified by flipping one byte). The
-  runner writes a zero fizz when `--fizz` is absent (PHost rejects that as
-  "hacked"); the arena's default The Q command now passes `-f {fizz}` with
-  the game's `FIZZ.BIN`, so real matches use the correct block.
-* `0x0e` reads the text file directly and does not rebuild the `.QT` index
-  cache The Q writes next to it; the selected lines are the same.
-* `0x1e stream_pos` returns 0 (the module stream cursor is not exposed by
-  `qplayer`); `0x1f timer_ticks` returns 0 unless a provider is supplied.
-  Neither is used by `QPLAYER.Q`.
-* `0x19 line_mines` starts the two x87 root slots at 0.0 (their real initial
-  contents are unknown), so a mine with a negative discriminant can match a
-  segment containing 0; this mirrors the stale-root quirk of the original.
-* `0x0c int_to_str` caps the padding at 127 characters instead of looping
-  forever for `width > 127`.
-* `0x25 table_235` returns 0 for addresses beyond the modelled `0x2000`
-  bytes of DGROUP.
-* The TRN bridge is a player-order emulation of a host-side program: PHost
-  may raise RED alerts for resource/colonist limits that The Q would bypass
-  as the host, and some HOST edits have no TRN equivalent (logged as
-  skipped).
-* `MESS.TMP`/`MESSPNT.TMP` are written into the game directory by `0x11`,
-  exactly like the original; `hostdata`'s message parser does not understand
-  The Q's count-prefixed pointer file (the runner works around it).
+The Q is host-side: it writes ship cargo (fuel/colonists/supplies/cash) and
+planet economy directly into HOST.  The bridge's default safe mode skips ship
+cargo changes because a naive absolute cargo order makes PHost report the cargo
+as materialized and ignore the turn.
+
+`runner.py` now post-processes the bridge result with
+`_balance_ship_cargo(...)`:
+
+* when a ship orbits one of its own planets and Q increased its cargo, the
+  runner emits absolute ship cargo orders (`0x0B/0x0F/0x10/...`) and reduces
+  the planet's absolute cargo declaration by the same amount (paired
+  same-race transfer);
+* loads are capped by hull cargo/fuel room and by half of the bridge's
+  already-declared planet stock (`old - PHost charges`), so
+  structure/tech/build charges and ship loads cannot overdraw a planet;
+* the ship friendly code is set to the source planet code for the transfer;
+* only owned source planets are used (no unowned/foreign source, no
+  in-flight magic refuel) -- un-sourceable increases remain host-side only;
+* as a best-effort colonize bridge, a colonist carrier orbiting an unowned
+  planet emits a 1-clan `0x08` unload (mission 6 is left to PHost).
+
+Budget/tech/store/ship-build orders stay bridge-budgeted (`budget=True`): an
+unaffordable tech jump or build is dropped with a note, which prevents Red
+Alerts but also means Q's over-optimistic host-side tech/build plan may not
+fully materialise in PHost.
+
+## 5. Validation / limits (updated)
+
+* Real turn-50 arena copy, race 1, seed 3072, fizz `clients/PL1_G1/FIZZ.BIN`:
+  5.49 s, 918 149 steps, 317 TRN orders, 10 messages, 147 skipped; TRN/HOST
+  SHA256 identical before/after the nearest-query optimisation.
+* Race 10 same setup: 5.42 s, 889 925 steps, 275 orders, identical SHA256.
+  `-k` second turn (race 1): 5.22 s. Full package tests 175 OK, ruff clean.
+* PHost acceptance (real turn-50 game, race 1 TRN, PHost 4.1h): exit code 0,
+  turn 52, no "hacked".
+* Arena-style mini-probe (fresh universe, seed 1001, staging copy per turn,
+  only TRNs collected, 6 Q races 3/4/6/8/10/11, 10 turns): no Red Alerts; 2
+  Yellow Alerts total (tritanium vanished on planets 331/350, turn ignored for
+  those commands only). Race 3 moved/loaded cargo (fuel+colonists on ships,
+  ships warped to new coords) instead of sitting at home with 0 fuel.
+* Limitation: colonization is still weaker than real host-side Q because Q's
+  script assumes direct HOST mutation for planet ownership/economy. The runner
+  now makes ship movement/logistics legal and accepted, but planet-count growth
+  is not yet equivalent to native Q and needs further bridge work (safe
+  unload/beam-down mapping) for full strategic fidelity.
+* Fizz: arena default command passes `-f {fizz}` (game's `FIZZ.BIN`). Without
+  it PHost rejects the TRN as hacked.
+* QNAMES: builtin `0x0e` reads `QNAMES.TXT` from the game directory; runner
+  stages it from the script directory when missing (never overwrites).

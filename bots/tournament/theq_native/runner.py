@@ -48,6 +48,7 @@ except ImportError:  # pragma: no cover - direct execution
 
 from vgap_bot.model import TrnCommand
 from vgap_bot.trn import FIZZ_SIZE, write_trn
+from vgap_bot.military import HULLS
 
 #: The real Q script is proprietary and lives outside the repository.
 DEFAULT_SCRIPT = "/home/max/DOS_F/BOTS/Q/Q/QPLAYER.Q"
@@ -104,6 +105,211 @@ def _timestamp_for(game_dir: Path, race: int) -> tuple[bytes, int]:
     if stamp is not None:
         return stamp
     return B._turn_stamp(game_dir), 0
+
+
+# Ship cargo field -> (TRN opcode, planet cargo opcode, planet field name).
+# The planet opcode/value is the absolute "leave this much" declaration.
+_SHIP_TO_PLANET = {
+    "eleN": (B.CMD_FUEL, B.CMD_PLANET_N, "eleN"),
+    "eleT": (B.CMD_CARGO_T, B.CMD_PLANET_T, "eleT"),
+    "eleD": (B.CMD_CARGO_D, B.CMD_PLANET_D, "eleD"),
+    "eleM": (B.CMD_CARGO_M, B.CMD_PLANET_M, "eleM"),
+    "eleS": (B.CMD_CARGO_S, B.CMD_PLANET_SUPPLIES, "eleS"),
+    "col": (B.CMD_COLONISTS, B.CMD_PLANET_COLONISTS, "eleC"),
+    "cash": (B.CMD_CASH, B.CMD_PLANET_MONEY, "money"),
+}
+
+# Fuel first is wrong for colonizers; prefer colonists/supplies, then fuel.
+_CARGO_ORDER = ("col", "eleS", "eleT", "eleD", "eleM", "eleN", "cash")
+
+
+def _hull_spec(hull_id: int):
+    try:
+        return HULLS[hull_id] if not isinstance(HULLS, dict) else HULLS.get(hull_id)
+    except Exception:
+        return None
+
+
+def _find_cmd(commands: list[TrnCommand], code: int, target: int):
+    for cmd in commands:
+        if cmd.code == code and cmd.target_id == target:
+            return cmd
+    return None
+
+
+def _set_planet_long(commands: list[TrnCommand], code: int, target: int, value: int) -> None:
+    cmd = _find_cmd(commands, code, target)
+    if cmd is not None:
+        commands.remove(cmd)
+    commands.append(TrnCommand.long(code, target, max(0, int(value))))
+
+
+def _balance_ship_cargo(result: B.BridgeResult, base: H.HostData, after: H.HostData,
+                        race: int) -> None:
+    """Emit safe ship cargo loads and balance them against source planets.
+
+    Q is host-side and writes ship cargo directly into HOST.  The bridge
+    default safe mode skips those changes because a naive absolute ship-cargo
+    order would make PHost report the cargo as materialized and ignore the
+    turn.  When a ship orbits one of its own planets, the same-race transfer
+    is legal as a pair of absolute orders: the ship gets the cargo and the
+    planet is reduced by the same amount.
+
+    Only increases are emitted, and only when the source planet is owned by
+    the same race and has enough stock.  Loads are capped by hull cargo/fuel
+    room and by half the available planet stock so the paired planet order
+    cannot overdraw (PHost may apply it before the ship-side transfer).
+    """
+    ships = base.array("ship")
+    new_ships = after.array("ship")
+    planets = base.array("planet")
+    # planet field -> amount already reserved by previous ships this turn
+    reserved: dict[tuple[int, str], int] = {}
+    added: list[TrnCommand] = []
+    fcoded: set[int] = set()
+
+    for index in range(len(ships)):
+        if B._field(ships, index, "pNum") != race:
+            continue
+        ship_id = B._field(ships, index, "ID")
+        pos = base.planet_at(B._field(ships, index, "xShip"),
+                             B._field(ships, index, "yShip"))
+        if pos is None:
+            continue
+        planet_id = pos + 1
+        pindex = planets.find_by_id(planet_id)
+        if pindex is None or B._field(planets, pindex, "pNum") != race:
+            continue
+
+        spec = _hull_spec(B._field(ships, index, "hull"))
+        capacity = spec.cargo if spec is not None else 1200
+        tank = spec.fuel if spec is not None else 600
+        hold = sum(B._field(ships, index, name)
+                   for name in ("col", "eleS", "eleT", "eleD", "eleM"))
+
+        for name in _CARGO_ORDER:
+            before = B._field(ships, index, name)
+            value = B._field(new_ships, index, name)
+            if not isinstance(before, int) or not isinstance(value, int):
+                continue
+            if value <= before:
+                continue
+            ship_code, planet_code, planet_field = _SHIP_TO_PLANET[name]
+            amount = value - before
+            if name == "eleN":
+                amount = min(amount, max(0, tank - before))
+            else:
+                amount = min(amount, max(0, capacity - hold))
+            # Respect the bridge's own declaration (old minus PHost charges)
+            # when present, so structures+load never overdraw the planet.
+            existing = _find_cmd(result.commands, planet_code, planet_id)
+            declared = (existing.long_param or 0) if existing is not None else                 B._field(planets, pindex, planet_field)
+            available = declared - reserved.get((planet_id, planet_field), 0)
+            # Keep at least half of the declared stock: PHost may dump the
+            # planet order before applying the ship transfer.
+            amount = min(amount, max(0, available // 2))
+            if amount <= 0:
+                continue
+
+            reserved[(planet_id, planet_field)] = (
+                reserved.get((planet_id, planet_field), 0) + amount
+            )
+            if name != "eleN":
+                hold += amount
+            added.append(TrnCommand.words(ship_code, ship_id, before + amount))
+            if ship_id not in fcoded:
+                fcode = B._field(planets, pindex, "fCode")
+                # Replace any existing fcode order for this ship.
+                result.commands = [
+                    c for c in result.commands
+                    if not (c.code == B.CMD_FCODE and c.target_id == ship_id)
+                ]
+                result.commands.insert(0, TrnCommand.chars(B.CMD_FCODE, ship_id, fcode))
+                fcoded.add(ship_id)
+
+    # Adjust planet declarations for the reserved cargo.
+    for (planet_id, planet_field), amount in reserved.items():
+        pindex = planets.find_by_id(planet_id)
+        if pindex is None:
+            continue
+        planet_code = None
+        for _n, (_sc, pc, pf) in _SHIP_TO_PLANET.items():
+            if pf == planet_field:
+                planet_code = pc
+                break
+        if planet_code is None:
+            continue
+        existing = _find_cmd(result.commands, planet_code, planet_id)
+        if existing is not None:
+            base_value = existing.long_param or 0
+            result.commands.remove(existing)
+        else:
+            base_value = B._field(planets, pindex, planet_field)
+        result.commands.append(
+            TrnCommand.long(planet_code, planet_id, max(0, base_value - amount))
+        )
+
+    result.commands.extend(added)
+    _emit_colonize_unloads(result, base, after, race)
+
+
+def _emit_colonize_unloads(result: B.BridgeResult, base: H.HostData,
+                           after: H.HostData, race: int) -> None:
+    """Drop one clan on an unowned planet the ship orbits.
+
+    Q colonizes by editing HOST directly.  In the arena we can only emit TRN
+    orders, so when a colonist-carrying ship ends the turn orbiting an unowned
+    planet we emit a small unload.  This is a best-effort bridge: it is only
+    emitted when the ship actually carries colonists and no unload for that
+    ship/planet was already emitted.
+    """
+    ships = base.array("ship")
+    new_ships = after.array("ship")
+    planets = base.array("planet")
+    for index in range(len(ships)):
+        if B._field(ships, index, "pNum") != race:
+            continue
+        ship_id = B._field(ships, index, "ID")
+        pos = after.planet_at(B._field(new_ships, index, "xShip"),
+                              B._field(new_ships, index, "yShip"))
+        if pos is None:
+            continue
+        planet_id = pos + 1
+        pindex = planets.find_by_id(planet_id)
+        if pindex is None:
+            continue
+        owner = B._field(planets, pindex, "pNum")
+        if owner != 0:
+            continue
+        # Need colonists on board (after Q's edits).
+        col_after = B._field(new_ships, index, "col")
+        if not isinstance(col_after, int) or col_after <= 0:
+            continue
+        # Don't duplicate an unload order.
+        if _find_cmd(result.commands, B.CMD_UNLOAD, ship_id) is not None:
+            continue
+        mission = B._field(new_ships, index, "mission")
+        # Mission 6 is PHost's own colonize+disassemble; leave it alone.
+        if mission == 6:
+            continue
+        # Only unload when orbiting (same position already confirmed).
+        # Emit a single clan - enough to found the colony.
+        fcode = B._field(planets, pindex, "fCode")
+        result.commands = [
+            c for c in result.commands
+            if not (c.code == B.CMD_FCODE and c.target_id == ship_id)
+        ]
+        result.commands.insert(0, TrnCommand.chars(B.CMD_FCODE, ship_id, fcode))
+        result.commands.append(
+            TrnCommand.words(B.CMD_UNLOAD, ship_id, 0, 0, 0, 0, 1, 0, planet_id)
+        )
+        # Adjust ship colonist order to leave col_after-1 on board.
+        existing_col = _find_cmd(result.commands, B.CMD_COLONISTS, ship_id)
+        if existing_col is not None:
+            result.commands.remove(existing_col)
+        result.commands.append(
+            TrnCommand.words(B.CMD_COLONISTS, ship_id, max(0, col_after - 1))
+        )
 
 
 def _stage_qnames(game_dir: Path, script: Path) -> Path | None:
@@ -301,6 +507,8 @@ def run_races(args: argparse.Namespace) -> int:
             timestamp=timestamp,
             time_checksum=checksum,
         )
+        _balance_ship_cargo(result, base, after, race)
+        trn = result.trn(timestamp=timestamp, time_checksum=checksum)
         messages = _new_messages(
             messages_before, _message_state(game_dir), race
         )

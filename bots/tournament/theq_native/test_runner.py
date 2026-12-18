@@ -103,6 +103,54 @@ class QNamesStagingTests(unittest.TestCase):
             self.assertFalse((game / "QNAMES.TXT").exists())
 
 
+class CargoBalanceTests(unittest.TestCase):
+    """Ship cargo loads must be paired with planet debits (PHost-safe)."""
+
+    def test_balance_ship_cargo_pairs_owned_planet(self):
+        from bots.tournament.theq_native import hostdata as H, trn_bridge as B
+
+        if not any(p.is_dir() for p in GAME_CANDIDATES):
+            self.skipTest("no sample game")
+        base = H.HostData.load(GAME_CANDIDATES[0], allow_missing=True)
+        after = H.HostData.load(GAME_CANDIDATES[0], allow_missing=True)
+        # Race 3 home is planet 201; put ship 210 in orbit with fuel/col increase.
+        ships = after.array('ship')
+        idx = ships.find_by_id(210)
+        self.assertIsNotNone(idx)
+        # planet 201 coords from xyplan
+        x = after.field('xyplan', 200, 'x')
+        y = after.field('xyplan', 200, 'y')
+        # mutate ship: at planet, owned by 3, give fuel/col/supplies increase
+        def setf(arr, i, name, val):
+            arr.set_field(i, name, val)
+        setf(ships, idx, 'xShip', x)
+        setf(ships, idx, 'yShip', y)
+        setf(ships, idx, 'pNum', 3)
+        setf(ships, idx, 'eleN', 100)
+        setf(ships, idx, 'col', 200)
+        setf(ships, idx, 'eleS', 50)
+        # base ship had 0
+        base_ships = base.array('ship')
+        bidx = base_ships.find_by_id(210)
+        setf(base_ships, bidx, 'xShip', x)
+        setf(base_ships, bidx, 'yShip', y)
+        setf(base_ships, bidx, 'pNum', 3)
+        setf(base_ships, bidx, 'eleN', 0)
+        setf(base_ships, bidx, 'col', 0)
+        setf(base_ships, bidx, 'eleS', 0)
+
+        trn, result = B.build_trn(base, after, 3,
+                                  options=B.BridgeOptions(include_messages=False))
+        runner._balance_ship_cargo(result, base, after, 3)
+        codes = [(c.code, c.target_id) for c in result.commands]
+        # ship cargo orders emitted
+        self.assertIn((B.CMD_FUEL, 210), codes)
+        self.assertIn((B.CMD_COLONISTS, 210), codes)
+        # planet debits emitted
+        self.assertTrue(any(c.code == B.CMD_PLANET_N and c.target_id == 201 for c in result.commands))
+        self.assertTrue(any(c.code == B.CMD_PLANET_COLONISTS and c.target_id == 201 for c in result.commands))
+
+
 class RunnerIntegrationTests(unittest.TestCase):
     """One real race on a copy of a real game directory."""
 

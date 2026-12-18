@@ -73,6 +73,9 @@ ap.add_argument('--trap-keep', action='store_true')
 ap.add_argument('--poke', default='')
 ap.add_argument('--patch', default='')
 ap.add_argument('--key-after', type=int, default=2000)
+ap.add_argument('--token-log', default='', help='write a token dispatch log (TSV) for qmodule_disasm --trace')
+ap.add_argument('--token-max', type=int, default=200000)
+ap.add_argument('--only-token', type=int, default=-1)
 args = ap.parse_args()
 
 b = open(args.qexe, 'rb').read()
@@ -668,6 +671,36 @@ def hook_code(uc, addr, size, user):
         trace.append('PAYLOAD_EXEC t=%.2fs ints=%d' % (time.time() - started, total_int))
 
 
+token_log = []
+if args.token_log:
+    def hook_token(uc, addr, size, user):
+        if len(token_log) >= args.token_max:
+            return
+        tok = uc.reg_read(UC_X86_REG_AX) & 0xff
+        if args.only_token >= 0 and tok != args.only_token:
+            return
+        ds = uc.reg_read(UC_X86_REG_DS)
+        try:
+            base = struct.unpack('<I', uc.mem_read((ds << 4) + 0x6ba, 4))[0]
+            off = struct.unpack('<H', uc.mem_read((ds << 4) + 0x6c0, 2))[0]
+        except Exception:
+            return
+        token_log.append((base + off, tok, addr))
+    def hook_sub(uc, addr, size, user):
+        if len(token_log) >= args.token_max:
+            return
+        ax = uc.reg_read(UC_X86_REG_AX)
+        ds = uc.reg_read(UC_X86_REG_DS)
+        try:
+            base = struct.unpack('<I', uc.mem_read((ds << 4) + 0x6ba, 4))[0]
+            off = struct.unpack('<H', uc.mem_read((ds << 4) + 0x6c0, 2))[0]
+        except Exception:
+            return
+        token_log.append((base + off, 0x1000 + ax, addr))
+    uc.hook_add(UC_HOOK_CODE, hook_token, begin=0x13b7a, end=0x13b7a)
+    if args.only_token < 0:
+        uc.hook_add(UC_HOOK_CODE, hook_sub, begin=0x1385e, end=0x1385e)
+
 uc.hook_add(UC_HOOK_INTR, hook_int)
 if stop_addr is not None or callers_addr is not None:
     uc.hook_add(UC_HOOK_CODE, hook_code, begin=0, end=0xfffff)
@@ -725,4 +758,9 @@ if callers:
         print('  %04x:%04x %d' % (seg, off, n))
 print('hot blocks:', sorted(blocks.items(), key=lambda kv: -kv[1])[:200])
 dump_mem()
+if args.token_log:
+    with open(args.token_log, 'w') as fh:
+        for pos, tok, addr in token_log:
+            fh.write('%06x\t%04x\t%04x\n' % (pos, tok, addr))
+    print('token log:', args.token_log, len(token_log))
 print('dumped to', args.dump)

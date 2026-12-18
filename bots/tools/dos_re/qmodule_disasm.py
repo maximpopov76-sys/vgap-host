@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Token-level disassembler for The Q script modules (``*.Q``).
+
+Two modes
+=========
+
+Static (default) - linear decode of the module body using the token table
+recovered from Q.EXE 1.52 (see arena/analysis/DOS-RE-THEQ.md)::
+
+    python3 qmodule_disasm.py /home/max/DOS_F/BOTS/Q/Q/QPLAYER.Q
+
+The module body is a typed expression stream, not a flat bytecode: token 0x00
+ends an expression and the enclosing record parser then consumes raw fields,
+so a linear decode is only valid until the first such boundary.  The decoder
+stops at the first opcode it cannot classify and reports the offset.
+
+Trace mode - annotate the module with the token sequence actually dispatched by
+Q.EXE during a run.  Produce the trace with ``run_q_trace.py`` (its token hook)
+and feed it here::
+
+    python3 qmodule_disasm.py QPLAYER.Q --trace tokens.tsv
+
+Each dispatch entry is printed with its operand span (when the stream position
+is monotonic) and decoded operands/strings.  This mode is accurate even where
+the static grammar is unknown, and is the recommended way to inspect a phase.
+
+The token table is version specific (The Q 1.52 / Q.EXE image base 0x1000).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+# Token table recovered from the Q.EXE 1.52 token interpreter at
+# 0x1000:0x3b59..0x41de.  ``fmt`` is the operand encoding:
+#   ''      no operands
+#   'b'     one byte
+#   'w'     one little-endian word
+#   'd'     one little-endian dword
+#   's'     length-prefixed string (1-byte length)
+#   'wb'    word + byte
+#   'bwb'   byte + word + byte (observed for 0x05)
+# Confidence: c=confirmed from handler, i=inferred from handler, u=unknown.
+OPCODES = {
+    0x00: ("end", "", "c", "terminates an expression / returns to the record parser"),
+    0x01: ("str", "s", "c", "push string literal (len + chars)"),
+    0x02: ("int16", "w", "c", "push signed 16-bit immediate (sign-extended to 32)"),
+    0x03: ("int32", "d", "c", "push 32-bit immediate"),
+    0x04: ("load", "w", "c", "load value by index from the variable table"),
+    0x05: ("op05", "r6", "i", "entity accessor; 6 operand bytes observed"),
+    0x06: ("op06", "w", "i", "operand word (often 0xffff)"),
+    0x07: ("op07", "w", "i", "operand word (often 0xffff)"),
+    0x08: ("op08", "", "u", "not observed"),
+    0x09: ("op09", "w", "i", "operand word (often 0xffff)"),
+    0x0A: ("op0a", "", "u", "not observed"),
+    0x0B: ("op0b", "", "u", "not observed"),
+    0x0C: ("op0c", "", "u", "not observed"),
+    0x0D: ("op0d", "", "c", "no operand; touches variable index"),
+    0x0E: ("ext", "b", "c", "extended op: builtin id selects a far routine from the table at DGROUP:0x250"),
+    0x0F: ("add", "", "c", "32-bit add"),
+    0x10: ("sub", "", "c", "32-bit subtract"),
+    0x11: ("mul", "", "i", "calls runtime helper 0x162d:0x3a20"),
+    0x12: ("div", "", "i", "calls runtime helper 0x162d:0x3a5d"),
+    0x13: ("op13", "", "u", "uses 8087-emulation interrupts"),
+    0x14: ("eq", "", "i", "32-bit compare"),
+    0x15: ("ne", "", "i", "32-bit compare"),
+    0x16: ("cmp16", "", "i", "compare (string path when [0x7e0]==1)"),
+    0x17: ("gt", "", "i", "greater-than (32-bit)"),
+    0x18: ("le", "", "i", "less-or-equal (32-bit)"),
+    0x19: ("lt", "", "i", "less-than (32-bit)"),
+    0x1A: ("and", "", "i", "bitwise"),
+    0x1B: ("or", "", "i", "bitwise"),
+    0x21: ("special", "", "u", "handled inside the ext-op path"),
+}
+
+# Extended opcode table of Q.EXE 1.52 (DGROUP:0x250, 40 entries) - offsets in
+# segment 0x1000.  Filled from the running process; kept for readable listings.
+EXT_TABLE = {
+    0x00: 0x0FA5, 0x01: 0x1059, 0x02: 0x1073, 0x03: 0x108A, 0x04: 0x10C2,
+    0x05: 0x10FA, 0x06: 0x1141, 0x07: 0x11B6, 0x08: 0x122B, 0x09: 0x125F,
+    0x0A: 0x12B9, 0x0B: 0x12F7, 0x0C: 0x133E, 0x0D: 0x13B6, 0x0E: 0x14B9,
+    0x0F: 0x1A8F, 0x10: 0x1C3D, 0x11: 0x1CFE, 0x12: 0x1ED6, 0x13: 0x21F6,
+    0x14: 0x2207, 0x15: 0x2218, 0x16: 0x222D, 0x17: 0x23A4, 0x18: 0x252C,
+    0x19: 0x25F9, 0x1A: 0x2925, 0x1B: 0x2CF4, 0x1C: 0x2D50, 0x1D: 0x2D9E,
+    0x1E: 0x2F20, 0x1F: 0x2F3A, 0x20: 0x2F60, 0x21: 0x2F89, 0x22: 0x2FE7,
+    0x23: 0x3001, 0x24: 0x301B, 0x25: 0x3048, 0x26: 0x307D, 0x27: 0x319F,
+}
+
+
+def op_name(tok: int) -> str:
+    return OPCODES.get(tok, ("op%02x" % tok, "", "u", ""))[0]
+
+
+def decode_operand(data: bytes, off: int, fmt: str):
+    """Decode one operand at data[off:]. Return (text, new_off) or None."""
+    if fmt == "":
+        return "", off
+    if fmt == "b":
+        if off >= len(data):
+            return None
+        return "0x%02x" % data[off], off + 1
+    if fmt == "w":
+        if off + 2 > len(data):
+            return None
+        v = int.from_bytes(data[off:off + 2], "little", signed=True)
+        return "%d" % v, off + 2
+    if fmt == "d":
+        if off + 4 > len(data):
+            return None
+        v = int.from_bytes(data[off:off + 4], "little", signed=True)
+        return "%d" % v, off + 4
+    if fmt == "s":
+        if off + 1 > len(data):
+            return None
+        ln = data[off]
+        if off + 1 + ln > len(data):
+            return None
+        raw = data[off + 1:off + 1 + ln]
+        txt = raw.decode("latin1")
+        if all(0x20 <= c <= 0x7E or c in (9, 10, 13) for c in raw):
+            return '"%s"' % txt.replace("\\", "\\\\").replace('"', '\\"'), off + 1 + ln
+        return raw.hex(), off + 1 + ln
+    if fmt == "wb":
+        r1 = decode_operand(data, off, "w")
+        if r1 is None:
+            return None
+        r2 = decode_operand(data, r1[1], "b")
+        if r2 is None:
+            return None
+        return r1[0] + " 0x%02x" % int(r2[0], 16), r2[1]
+    if fmt == "r6":
+        if off + 6 > len(data):
+            return None
+        return data[off:off + 6].hex(), off + 6
+    if fmt == "bwb":
+        r1 = decode_operand(data, off, "b")
+        if r1 is None:
+            return None
+        r2 = decode_operand(data, r1[1], "w")
+        if r2 is None:
+            return None
+        r3 = decode_operand(data, r2[1], "b")
+        if r3 is None:
+            return None
+        return "%s %s %s" % (r1[0], r2[0], r3[0]), r3[1]
+    return None
+
+
+def decode_linear(data: bytes, start: int, limit: int | None = None):
+    """Yield dicts for a linear decode; stops at an unknown opcode."""
+    off = start
+    n = 0
+    while off < len(data):
+        if limit is not None and n >= limit:
+            return
+        tok = data[off]
+        spec = OPCODES.get(tok)
+        if spec is None:
+            yield {"off": off, "tok": tok, "name": "???", "operand": "",
+                   "stop": "unknown opcode 0x%02x" % tok}
+            return
+        name, fmt, conf, desc = spec
+        r = decode_operand(data, off + 1, fmt)
+        if r is None:
+            yield {"off": off, "tok": tok, "name": name, "operand": "",
+                   "stop": "truncated operand for 0x%02x" % tok}
+            return
+        text, noff = r
+        if tok == 0x0E and text.startswith("0x"):
+            sub = int(text, 16)
+            tgt = EXT_TABLE.get(sub)
+            if tgt is not None:
+                text += "  ; builtin %d -> 0x1000:%04x" % (sub, tgt)
+        yield {"off": off, "tok": tok, "name": name, "operand": text,
+               "raw": data[off:noff], "next": noff}
+        off = noff
+        n += 1
+        if tok == 0x00:
+            yield {"off": off, "tok": -1, "name": "", "operand": "",
+                   "stop": "expression ended; the enclosing record grammar is not implemented "
+                            "(use --trace for the real execution order)"}
+            return
+
+
+def read_trace(path: str):
+    """Read a dispatch trace: lines 'pos<TAB>token<TAB>addr' (hex)."""
+    rows = []
+    for line in open(path):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        pos, tok, addr = (int(p, 16) for p in parts)
+        rows.append((pos, tok, addr))
+    return rows
+
+
+def merge_trace(data: bytes, rows, limit: int | None = None):
+    """Yield annotated dispatch entries.
+
+    Operands are decoded from the module bytes with the token table; the
+    distance to the next dispatch is reported as a note because the VM can
+    jump, so it is not always the operand length.
+    """
+    disp = [(p, t) for p, t, a in rows if a == 0x13B7A]
+    n = 0
+    for i, (pos, tok) in enumerate(disp):
+        if limit is not None and n >= limit:
+            return
+        n += 1
+        off = pos - 1
+        if off < 0 or off >= len(data):
+            continue
+        spec = OPCODES.get(tok)
+        fmt = spec[1] if spec else ""
+        name = spec[0] if spec else "op%02x" % tok
+        end = pos
+        operands = ""
+        if fmt:
+            r = decode_operand(data, pos, fmt)
+            if r is not None:
+                operands, end = r
+        if tok == 0x0E and operands.startswith("0x"):
+            sub = int(operands, 16)
+            operands += "  ; builtin %d -> 0x1000:%04x" % (sub, EXT_TABLE.get(sub, 0))
+        nxt = disp[i + 1][0] if i + 1 < len(disp) else pos
+        notes = []
+        if nxt == pos:
+            notes.append("re-dispatch")
+        elif tok == 0x00 and nxt > end:
+            notes.append("%d bytes until next dispatch" % (nxt - 1 - end))
+        yield {"off": off, "tok": tok, "name": name, "operand": operands,
+               "raw": data[off:end], "repeated": nxt == pos, "note": "; ".join(notes)}
+
+
+def format_entry(e: dict) -> str:
+    if e.get("stop") and not e.get("name"):
+        return "  %06x  %-14s %-8s  ; %s" % (e["off"], "", "", e["stop"])
+    raw = e.get("raw", b"")
+    shown = raw[:24]
+    hexs = shown.hex(" ")
+    if len(raw) > len(shown):
+        hexs += " .. (%d bytes)" % len(raw)
+    tail = e.get("operand", "")
+    if e.get("note"):
+        tail = (tail + "  ; " + e["note"]).strip()
+    return "  %06x  %-14s %-8s  %s" % (e["off"], hexs, e["name"], tail)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Token-level disassembler for The Q modules")
+    ap.add_argument("module")
+    ap.add_argument("--trace", default=None, help="dispatch trace from run_q_trace.py")
+    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--start", default=None, help="start offset (hex) for static decode")
+    args = ap.parse_args(argv)
+
+    data = open(args.module, "rb").read()
+    if data[:4] != b"QSCR":
+        print("warning: no QSCR magic", file=sys.stderr)
+    start = int(args.start, 16) if args.start else min(0x21, len(data))
+    if args.trace:
+        rows = read_trace(args.trace)
+        print("; trace-driven listing: %s (%d entries)" % (args.trace, len(rows)))
+        for e in merge_trace(data, rows, args.limit):
+            print(format_entry(e))
+    else:
+        print("; static linear decode from 0x%x" % start)
+        for e in decode_linear(data, start, args.limit):
+            print(format_entry(e))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

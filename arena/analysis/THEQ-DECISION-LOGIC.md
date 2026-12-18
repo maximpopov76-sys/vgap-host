@@ -12,6 +12,36 @@ Confidence levels used below:
 - **strong** - one runtime observation plus consistent IR/structure;
 - **hypothesis** - pattern only, explicitly unproven.
 
+
+## Executive summary
+
+How The Q decides, as far as the evidence goes:
+
+- **Economy / bases.** It spends money inside `Q Performing starbase functions...`
+  and `Q planning minerals...`: raises base tech, fills starbase stores, builds
+  factories/mines/SDI on its planets, and sets colonist tax high (`taxC` up to
+  ~23) with native tax moderate (`taxN` ~10). `Q Final Economy Check...` then
+  *lowers* the native tax (`taxN 10 -> 1..4`). Per-race weights `var1..var11`
+  tune the thresholds used here.
+- **Colonization / settling.** `Q Utility Ship Assignments...` picks utility
+  ships, gives them warp 7-9 and a waypoint, and marks an unload planet;
+  `Q processing ship data...` converts that into unload orders (mission 11,
+  `unplanet`, unload resource).
+- **Defense / target selection.** `Q Planetary Firepower Check...` is the
+  heaviest decision phase: for every planet it combines `distance`,
+  `race_relation` and fixed radii (3600/850/1650/3400) and records threat/target
+  data in MEMO pages.
+- **Fleet management.** Ships with no mission get mission 2, a primary enemy is
+  assigned, and special ships get mission 11. Warp and waypoints are assigned
+  per ship in the utility/warship phases.
+- **Movement.** `Q Ship Movement...` reads ship X/Y fields and `distance`,
+  recomputes waypoints and warp, and updates the XY table.
+- **Diplomacy.** Relation bits (`race_relation`) drive ally/enemy decisions and
+  the alliance message texts; the per-race parameter blocks configure each race.
+
+Still hypothesis: the exact meaning of `var1..var11`, most MEMO page layouts,
+the script-function table and 20 builtins.
+
 ## Evidence base
 
 - VM: stack machine; VStack `DGROUP:0x1803 + i*4`, SP `DGROUP:0x1997`.
@@ -257,9 +287,80 @@ This explains why the "matrix" blocks are gated per race, why the same warship
 block repeats, and why `0xffffffdd`-style negative values exist among the 329
 `14 00 03 <u32>` records.
 
+Refinement (phase 12): a blind statistical test over all 329 records ("is the
+target byte a plausible token?") is not discriminating - most bytes of the
+module are plausible token bytes - so the evidence rests on the exact
+block-start matches above (10/10 for the race table) and the two loops. The
+working model is therefore: the jump base is the **end of the command record**;
+forward records have a 1-byte tail after the u32, the loop records a 4-byte tail.
+
 Still open: the exact record-tail length convention, the representation of
 `else`/`while` (probably the same jump pair), and the script-function table used
 by `ext 0x00 call_func`.
+
+
+## Rules by area (phase 12)
+
+Confidence: **confirmed** (two independent observations), **strong** (runtime
+observation plus consistent IR), **hypothesis**.
+
+### Economy and base building
+
+- **E1 (strong).** In `Q Performing starbase functions...` The Q upgrades its
+  bases (`techH 6->9`, `techW 5->6`), fills store arrays, and spends tech on
+  planets (`mines 132->153`, `factories 32->53`, `eleT 15->199`).
+- **E2 (strong).** In `Q planning minerals...` (executed for race 1, skipped for
+  race A) it sets `taxC 0->12/22/23` and `taxN 0->10`, adds factories/mines/SDI,
+  raises `techT 8->10`, and uses ships for mineral transport (ship `eleS` set,
+  unload order).
+- **E3 (strong).** In `Q Final Economy Check...` it lowers native tax
+  (`taxN 10->1..4`, one `17->1`) - i.e. it balances happiness against income at
+  the end of the turn.
+- **E4 (hypothesis).** `var1..var11` are per-race thresholds/weights feeding
+  these decisions: `var3..var6` are compared (two of them doubled) against ship
+  values in the warp/threat section; `var8/9` are used in starbase functions;
+  `var10/11` in ship building.
+
+### Colonization / settling
+
+- **C1 (strong).** `Q Utility Ship Assignments...` sets colony/utility ships to
+  warp 7-9, writes `xWay/yWay`, and sets `unplanet` and `col`.
+- **C2 (strong).** `Q processing ship data...` turns those into unload orders:
+  mission `0->11`, `unplanet 0->224`, unload-resource flag `@88 0->1`.
+- **C3 (hypothesis).** Target planets come from MEMO pages written earlier
+  (pages 30-32/44-45 hold coordinate words in 0..4000).
+
+### Defense / firepower
+
+- **D1 (strong).** `Q Planetary Firepower Check...` evaluates each planet with
+  `distance` (5478 calls), `race_relation` (10333), and constants
+  3600/850/1650/3400; results are written to MEMO.
+- **D2 (hypothesis).** The 3600/850/1650/3400 constants are engagement/defence
+  radii; the per-race parameters scale the threat estimate (Area 1 IR).
+
+### Fleet assignments and missions
+
+- **F1 (confirmed).** `Q Ships Default Mission Set...` sets mission 2 for ships
+  with mission 0 (6 ships race A, 10 race 1).
+- **F2 (confirmed).** `Q Ships Enemy Set...` sets primary enemy (`0->2/3/5`) and
+  `Q Warship Assignments...~` sets mission 2 + enemy 6 for warships.
+- **F3 (strong).** `Q Starship Identification...` normalises captured/unknown
+  ships: warp->0, mission->0, friendly code rewritten.
+- **F4 (strong).** The warship loop runs while `500 < var22` (`var22=501`), i.e.
+  over all ship slots, and filters by race.
+
+### Movement
+
+- **M1 (strong).** `Q Ship Movement...` reads ship X/Y (`obj_x/obj_y`), computes
+  `distance`, assigns waypoints and warp, and updates the XY table.
+- **M2 (hypothesis).** `45*var22 + var23` is the index arithmetic into the ship
+  array for those updates.
+
+### Diplomacy / messages
+
+- **P1 (hypothesis).** `race_relation` (bitmask `DGROUP:0x1b6`) decides ally vs
+  enemy; the module contains the alliance text fragments and they are pushed 9
+  times in a turn (once per other race).
 
 
 ## Variable map

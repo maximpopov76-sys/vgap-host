@@ -396,12 +396,20 @@ def main(argv=None) -> int:
     ap.add_argument("--start", default=None, help="start offset (hex) for static decode")
     ap.add_argument("--summary", action="store_true", help="with --trace: token/builtin counts")
     ap.add_argument("--race-table", action="store_true", help="decode per-race parameter blocks")
+    ap.add_argument("--pseudo", action="store_true", help="print the per-race blocks as pseudocode")
     args = ap.parse_args(argv)
 
     data = open(args.module, "rb").read()
     if data[:4] != b"QSCR":
         print("warning: no QSCR magic", file=sys.stderr)
     start = int(args.start, 16) if args.start else min(0x21, len(data))
+    if args.pseudo:
+        for blk in decode_race_blocks(data):
+            print("if race_id == %d:            ; block at %#06x, jump field %#06x"
+                  % (blk["race"], blk["off"], blk["u32"]))
+            for var, val in blk["pairs"]:
+                print("    var%-3d := %d" % (var, val))
+        return 0
     if args.race_table:
         for blk in decode_race_blocks(data):
             print("race %2d  u32=%#06x  off=%#06x" % (blk["race"], blk["u32"], blk["off"]))

@@ -19,7 +19,8 @@
 #
 # Usage: ./install_dos_RE_tools.sh [--check] [--force] [--no-apt]
 #
-# All temporary files (Ghidra zip, pip cache) live under /tmp.
+# The Ghidra zip is cached in $TOOLS_DIR/.cache (disk-backed); short-lived
+# pip/git temporary files stay under /tmp.
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
@@ -34,7 +35,8 @@ GHIDRA_ZIP_NAME="ghidra_12.2_PUBLIC_20261016.zip"
 GHIDRA_URL="https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/${GHIDRA_ZIP_NAME}"
 GHIDRA_SIZE="569712708"
 GHIDRA_SHA256="2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67"
-GHIDRA_ZIP_PATH="${GHIDRA_ZIP:-${TMP_ROOT}/${GHIDRA_ZIP_NAME}}"
+GHIDRA_CACHE_DIR="${GHIDRA_CACHE_DIR:-${TOOLS_DIR}/.cache}"
+GHIDRA_ZIP_PATH="${GHIDRA_ZIP:-${GHIDRA_CACHE_DIR}/${GHIDRA_ZIP_NAME}}"
 
 TOOLBOX_URL="https://github.com/Gravelbones/GhidraDosToolbox.git"
 TOOLBOX_DIR_NAME="GhidraDosToolbox"
@@ -79,14 +81,16 @@ deps (capstone, unicorn, r2pipe).
 
 Options:
   --check    Do not install or modify anything; only verify and report.
-  --force    Re-download/re-extract Ghidra and hard-update GhidraDosToolbox.
+  --force    Re-download/re-extract Ghidra (an explicit GHIDRA_ZIP is kept)
+             and hard-update GhidraDosToolbox.
   --no-apt   Skip apt package installation (useful in containers).
   -h, --help Show this help and exit.
 
 Environment:
   DOS_RE_TOOLS   Persistent tools directory (default: \$HOME/tools/dos_re).
-  DOS_RE_TMPDIR  Temporary/cache directory, must be under /tmp
+  DOS_RE_TMPDIR  Temporary directory for pip/git, must be under /tmp
                  (default: /tmp/opencode/dos_re_tools).
+  GHIDRA_CACHE_DIR  Cache for the Ghidra zip (default: \$DOS_RE_TOOLS/.cache).
   GHIDRA_ZIP     Use an already downloaded Ghidra zip instead of downloading.
   GHIDRA_JAVA_HOME  Java used by the ghidra-headless wrapper (default: Java 25).
 
@@ -229,6 +233,7 @@ download_ghidra() {
     local part="${zip}.part"
     log "downloading Ghidra ${GHIDRA_VERSION} (~$((GHIDRA_SIZE / 1024 / 1024)) MiB)"
     log "  $GHIDRA_URL"
+    log "  -> $zip"
     if [[ -s "$part" ]]; then
         if ! curl -fL --retry 3 --retry-delay 2 -C - -o "$part" "$GHIDRA_URL"; then
             warn "could not resume partial download; restarting from scratch"
@@ -241,20 +246,25 @@ download_ghidra() {
     mv -f "$part" "$zip"
 }
 
+is_default_ghidra_zip() {
+    # Only clean up zips that we downloaded ourselves, never a GHIDRA_ZIP.
+    [[ -z "${GHIDRA_ZIP:-}" && "$1" == "${GHIDRA_CACHE_DIR%/}"/* ]]
+}
+
 verify_ghidra_zip() {
     local zip="$1" size sha
     [[ -f "$zip" ]] || die "Ghidra zip not found: $zip"
     size="$(stat -c %s "$zip")"
     if [[ "$size" != "$GHIDRA_SIZE" ]]; then
-        if [[ "$zip" == "$TMP_ROOT"/* && -z "${GHIDRA_ZIP:-}" ]]; then
-            rm -f "$zip"
+        if is_default_ghidra_zip "$zip"; then
+            rm -f "$zip" "${zip}.part"
         fi
         die "Ghidra zip size mismatch: expected $GHIDRA_SIZE, got $size ($zip)"
     fi
     sha="$(sha256sum "$zip" | awk '{print $1}')"
     if [[ "$sha" != "$GHIDRA_SHA256" ]]; then
-        if [[ "$zip" == "$TMP_ROOT"/* && -z "${GHIDRA_ZIP:-}" ]]; then
-            rm -f "$zip"
+        if is_default_ghidra_zip "$zip"; then
+            rm -f "$zip" "${zip}.part"
         fi
         die "Ghidra zip sha256 mismatch: expected $GHIDRA_SHA256, got $sha ($zip)"
     fi
@@ -274,7 +284,6 @@ ensure_ghidra() {
         die "$ghidra_dir exists but support/analyzeHeadless is missing; rerun with --force"
     fi
 
-    ensure_tmp_root
     require_cmd curl
     require_cmd unzip
 
@@ -283,11 +292,12 @@ ensure_ghidra() {
     fi
     if [[ $FORCE -eq 1 ]]; then
         rm -rf "$ghidra_dir"
-        if [[ -z "${GHIDRA_ZIP:-}" ]]; then
+        if is_default_ghidra_zip "$zip"; then
             rm -f "$zip" "${zip}.part"
         fi
     fi
     if [[ ! -f "$zip" ]]; then
+        mkdir -p "$GHIDRA_CACHE_DIR"
         download_ghidra "$zip"
     fi
     verify_ghidra_zip "$zip"
@@ -446,7 +456,8 @@ print_status() {
 
     line="$(host_info)"
     printf '  host: %s\n' "$line"
-    printf '  temp/cache: %s\n' "$TMP_ROOT"
+    printf '  temp (pip/git): %s\n' "$TMP_ROOT"
+    printf '  Ghidra cache:   %s\n' "$GHIDRA_CACHE_DIR"
 
     for pkg in "${APT_PACKAGES[@]}"; do
         if package_installed "$pkg"; then
@@ -535,6 +546,7 @@ main() {
             log "skipping apt package installation (--no-apt)"
         fi
         mkdir -p "$TOOLS_DIR"
+        ensure_tmp_root
         ensure_ghidra
         write_env_and_wrapper
         ensure_toolbox

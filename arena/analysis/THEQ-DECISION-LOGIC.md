@@ -95,6 +95,32 @@ the script-function table and 20 builtins.
   builtins; overlay-resident code; `else`/`while` encodings.
 
 
+## Variable frames and script functions (phase 15)
+
+Two mechanisms were resolved by disassembling the helpers used by the VM:
+
+- **Variable resolver `0x1000:0x3296`.** Every variable operand passes through
+  it. For a negative index `i` it rewrites `i := i + [DGROUP:0x1805] + 1`; for a
+  positive index it verifies `i <= [0x1805]`, otherwise it raises
+  "Reference to non-existent variable". `[0x1805]` is therefore the **current
+  frame base**: globals sit at slots `1..base`, locals are negative indices
+  resolved into slots just below/at the base. In the race-A run the base was
+  20, which is why `var20` looked like a global touched by every phase.
+- **Script functions via `ext 0x00` (`call_func`).** The builtin reads a 32-bit
+  function id from the module, errors with "Missing function" on `-1`, saves the
+  current stream position, seeks to the id (a module offset), and runs a second
+  token loop (`0x1000:0x4461`) over the function body; afterwards it restores
+  the position. So there is no separate function table: **the function id is the
+  byte offset of the function body in the module**. The body interpreter at
+  `0x4461..0x466b` has its own dispatch on record bytes (0 = EOF, 2, 3, ...).
+  This explains why `ext 0x00` spans in traces are large and variable: the
+  whole function body is consumed.
+
+Consequences for the AST decoder: `call_func` cannot be given a static operand
+length without following the jump; the decoder prints `call_func(<offset>)` and
+must stop (or follow the offset recursively, which is future work).
+
+
 ## Evidence base
 
 - VM: stack machine; VStack `DGROUP:0x1803 + i*4`, SP `DGROUP:0x1997`.
@@ -458,8 +484,11 @@ that called it "cmd3 payload".
 - Control flow: `03 <u32>` is a relative jump (forward = skip, negative =
   loop-back); `14 00 03 <u32>` is an `if` statement. This supersedes the earlier
   "purpose of `03 <u32>` unknown" note.
-- Remaining: exact record-tail/base convention, `else`/`while` forms, the
-  script-function table, semantics of the 20 unnamed builtins, overlays.
+- Resolved: variable frame model (`0x3296`, `[0x1805]` = frame base) and the
+  script-function mechanism (function id = module offset, body interpreted by
+  `0x4461`).
+- Remaining: exact record-tail/base convention, `else`/`while` forms, semantics
+  of the 20 unnamed builtins, overlays.
 - Phase-to-action attribution now exists for both races; the open part is the
   exact *condition* for each action (needs the AST/control-flow grammar).
 - Builtin names now 20/40 (`max32 0x07`, `abs32 0x08`, `mission_group 0x1b`

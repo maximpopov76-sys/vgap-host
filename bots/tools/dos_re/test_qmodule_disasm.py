@@ -91,6 +91,13 @@ class TestTrace(unittest.TestCase):
         self.assertTrue(out[2]["repeated"])
         self.assertEqual(out[4]["name"], "end")
 
+    def test_summary(self):
+        rows = self._rows()
+        tok, ext = qd.summarize(self._data(), rows)
+        self.assertEqual(tok[0x0E], 1)
+        self.assertEqual(tok[0x02], 1)
+        self.assertEqual(ext[0x07], 1)
+
     def test_ext_table_size(self):
         self.assertEqual(len(qd.EXT_TABLE), 40)
         self.assertEqual(qd.EXT_TABLE[0x23], 0x3001)

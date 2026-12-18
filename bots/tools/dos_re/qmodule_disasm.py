@@ -93,10 +93,15 @@ EXT_TABLE = {
 BUILTIN_NAMES = {
     0x01: "race_id",        # returns DGROUP:0x6c2 (race being played)
     0x02: "turn_number",    # returns DGROUP:0x6dc
-    0x12: "distance",       # 4 args (x1,y1,x2,y2), 8087 emulation -> sqrt
+    0x0C: "shortstr4",      # int -> packed Pascal string, e.g. 399 -> 03 '3' '9' '9'
+    0x10: "strfrag_10",     # 4-byte chunk of the message string buffer
+    0x11: "strfrag_11",     # 4-byte chunk of the message string buffer
+    0x12: "distance_x10",   # sqrt((x1-x2)^2+(y1-y2)^2)*10, verified numerically
+    0x1C: "memo_read",      # MEMO page accessor (page index -> value)
     0x1E: "stream_pos",     # 32-bit count of module bytes consumed
     0x1F: "timer_ticks",    # BIOS 0040:006c
     0x20: "flag_dd",        # returns 0/1 from DGROUP:0xdd
+    0x21: "strfrag_21",     # 4-byte chunk of the message string buffer
     0x22: "global_1ce",     # returns DGROUP:0x1ce
     0x23: "global_1cf",     # returns DGROUP:0x1cf
     0x24: "race_relation",  # bitmask table 0x1b6, indexed by current race
@@ -269,12 +274,26 @@ def format_entry(e: dict) -> str:
     return "  %06x  %-14s %-8s  %s" % (e["off"], hexs, e["name"], tail)
 
 
+def summarize(data: bytes, rows):
+    """Count dispatched tokens and ext sub-ops from a trace."""
+    disp = [(p, t) for p, t, a in rows if a == 0x13B7A]
+    tok = {}
+    ext = {}
+    for pos, t in disp:
+        tok[t] = tok.get(t, 0) + 1
+        if t == 0x0E and pos < len(data):
+            sub = data[pos]
+            ext[sub] = ext.get(sub, 0) + 1
+    return tok, ext
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Token-level disassembler for The Q modules")
     ap.add_argument("module")
     ap.add_argument("--trace", default=None, help="dispatch trace from run_q_trace.py")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--start", default=None, help="start offset (hex) for static decode")
+    ap.add_argument("--summary", action="store_true", help="with --trace: token/builtin counts")
     args = ap.parse_args(argv)
 
     data = open(args.module, "rb").read()
@@ -283,6 +302,15 @@ def main(argv=None) -> int:
     start = int(args.start, 16) if args.start else min(0x21, len(data))
     if args.trace:
         rows = read_trace(args.trace)
+        if args.summary:
+            tok, ext = summarize(data, rows)
+            print("; token counts")
+            for t, n in sorted(tok.items(), key=lambda kv: -kv[1]):
+                print("  %02x %-10s %d" % (t, op_name(t), n))
+            print("; ext builtin counts")
+            for sub, n in sorted(ext.items(), key=lambda kv: -kv[1]):
+                print("  %02x %-14s %d" % (sub, builtin_name(sub), n))
+            return 0
         print("; trace-driven listing: %s (%d entries)" % (args.trace, len(rows)))
         for e in merge_trace(data, rows, args.limit):
             print(format_entry(e))

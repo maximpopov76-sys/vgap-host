@@ -419,7 +419,27 @@ def decode_expr(data: bytes, off: int, depth: int = 0):
             parts.append("memo[%s][%s]" % (" ".join(e1), " ".join(e2)))
             continue
         if 0x05 <= t <= 0x0C:
-            raise DecodeError("entity op %s at 0x%x (nested operands not modelled)" % (spec[0], off))
+            # entity accessor: u16 index (nested if -1/0), u8 field, u8 sub
+            # (nested expression when sub == 0xff); see Q.EXE 0x362f.
+            if off + 4 > len(data):
+                raise DecodeError("truncated %s at 0x%x" % (spec[0], off))
+            idx = int.from_bytes(data[off + 1:off + 3], "little")
+            off += 3
+            idxs = "%d" % idx
+            if idx in (0, 0xFFFF):
+                e, off = decode_expr(data, off, depth + 1)
+                idxs = "(%s)" % " ".join(e)
+            if off + 2 > len(data):
+                raise DecodeError("truncated %s operands at 0x%x" % (spec[0], off))
+            field = data[off]
+            sub = data[off + 1]
+            off += 2
+            subs = "%d" % sub
+            if sub == 0xFF:
+                e, off = decode_expr(data, off, depth + 1)
+                subs = "(%s)" % " ".join(e)
+            parts.append("%s[%s].f%d.s%s" % (spec[0], idxs, field, subs))
+            continue
         if t == 0x0E:
             if off + 1 >= len(data):
                 raise DecodeError("truncated ext at 0x%x" % off)
@@ -450,6 +470,10 @@ def decode_statements(data: bytes, off: int, end: int, lenient: bool = True):
     stmts = []
     while off < end:
         try:
+            if data[off] == 0x07:
+                stmts.append(("end",))
+                off += 1
+                continue
             if data[off] == 0x06:
                 e, off = decode_expr(data, off + 1)
                 if data[off] != 0x04:
@@ -491,6 +515,8 @@ def format_pseudo(stmts, indent: int = 0) -> list[str]:
         elif st[0] == "if":
             out.append("%sif %s:" % (pad, " ".join(st[1])))
             out.extend(format_pseudo(st[2], indent + 1))
+        elif st[0] == "end":
+            out.append("%s# end of block" % pad)
         elif st[0] == "cmd":
             out.append("%s# cmd %02x %s" % (pad, st[1], " ".join(st[2])))
         else:

@@ -1123,6 +1123,26 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
   Confirmed vs hypothesis vs unknown.
 
 
+## Phase 14: расширенный AST-декодер
+
+- `decode_expr()` теперь разбирает **entity-операнды** `0x05..0x0c`:
+  `u16 index` (вложенное выражение при `index = -1/0`), `u8 field`, `u8 sub`
+  (вложенное выражение при `sub = 0xff`) — по коду Q.EXE `0x362f`. Пример:
+  `07 05 00 03 02 00` → `ship_field[5].f3.s2`.
+- На уровне statement `0x07` трактуется как конец блока, поэтому
+  `--pseudo-range 78:6a7` теперь реконструирует **вложенные if/assign**:
+  `if race_id == 1: var1..var6 := ...; # end; if memo[0][94] memo[0][95] 45 lt and: ...`
+  и заканчивается на `0x6ce` (jump-цель 11-го блока рас).
+- **Оставшиеся desync-точки** (документированы честно): ветка `index == 0` в
+  entity-op (там VM читает ещё 2 байта и резолвит переменную через `0x3296`),
+  второй операнд `op0d`, таблица скрипт-функций `call_func`, формы `else/while`.
+  Из-за них часть строк псевдокода содержит неверные индексы (например,
+  `base_field[2050]` при лимите 500) — это видно и помечено.
+- **Builtin'ы**: новых имён нет, 20/40. Оставшиеся обработчики частично лежат в
+  overlay-сегментах, для которых нужен снимок в момент вызова; без Ghidra/DOSBox-X
+  это медленный ручной разбор. apt-пакеты не ставил.
+
+
 ## Blockers
 
 1. **`cmd=3 index` и имена переменных 1..11** не установлены; record-модель
@@ -1134,8 +1154,8 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
 
 ## Roadmap
 
-Текущая позиция: этап **«Полный AST-парсер модуля»** (statement-декодер и dossier
-готовы, вложенные операнды и builtin'ы в работе).
+Текущая позиция: этап **«Полный AST-парсер модуля»** (вложенные if/assign
+декладируются; entity `index=0` и builtin'ы в работе).
 
 | Этап/пункт | Статус | Time | Комментарий/зависимости |
 |---|---|---|---|
@@ -1147,13 +1167,13 @@ How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
 | MEMO-структура (50×1000, `.QM`) | Done | — | `QMEM\0` + страницы |
 | Record-модель `<expr> 00 <cmd>` | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; `0x3943` |
 | Таблица параметров рас (11 блоков) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; подтверждена |
-| Entity-accessor'ы cmd 5..c | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 8 типов сущностей |
+| Entity-accessor'ы cmd 5..c | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 8 типов |
 | Профиль фаз + phase→action (HOST diffs) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; расы A и 1 |
 | Control flow: `03 <u32>` = relative jump | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 10/10 блоков рас |
-| Statement-декодер (`--pseudo-range`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 11 if-блоков, конец 0x6ce |
-| Финальный rule dossier | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; Top rules R1..R10 |
-| **Полный AST-парсер (entity-операнды, else/while, call_func)** | **В работе** | ~30 мин | нужен разбор вложенных операндов `0x05..0x0c` |
-| **Семантика builtin'ов** | **В работе** | ~30 мин | 20 из 40 |
+| Statement-декодер (`--pseudo-range`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; nested if/assign |
+| Final rule dossier (R1..R10) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; `THEQ-DECISION-LOGIC.md` |
+| **AST: entity `index=0`, `op0d` второй операнд, `call_func` таблица, else/while** | **В работе** | ~30 мин | нужен разбор `0x3296` и таблицы функций |
+| **Семантика builtin'ов** | **В работе** | ~30 мин | 20 из 40; часть кода в overlay'ях |
 | Сверка с реальной партией DOSBox/VPA | План | — | нужен VPA game |
 | Остальные 3 DOS-бота | План | — | после The Q |
 

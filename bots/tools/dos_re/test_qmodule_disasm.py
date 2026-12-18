@@ -117,6 +117,16 @@ class TestTrace(unittest.TestCase):
         self.assertEqual(blocks[0]["u32"], 0x18)
         self.assertEqual(blocks[0]["pairs"], [(1, 1), (2, 250)])
 
+    def test_entity_operand(self):
+        parts, off = qd.decode_expr(b"\x07\x05\x00\x03\x02\x00", 0)
+        self.assertEqual(parts, ["ship_field[5].f3.s2"])
+        self.assertEqual(off, 6)
+
+    def test_memo_nested(self):
+        parts, off = qd.decode_expr(b"\x0d\x02\x00\x00\x00\x02\x5e\x00\x00\x00", 0)
+        self.assertEqual(parts, ["memo[int16(0)][int16(94)]"])
+        self.assertEqual(off, 10)
+
     def test_decode_statements(self):
         block = (b"\x0e\x01\x02\x02\x00\x14\x00\x03\x10\x00\x00\x00"
                  b"\x06\x02\x01\x00\x00\x04\x01\x00"

@@ -117,6 +117,21 @@ class TestTrace(unittest.TestCase):
         self.assertEqual(blocks[0]["u32"], 0x18)
         self.assertEqual(blocks[0]["pairs"], [(1, 1), (2, 250)])
 
+    def test_decode_statements(self):
+        block = (b"\x0e\x01\x02\x02\x00\x14\x00\x03\x10\x00\x00\x00"
+                 b"\x06\x02\x01\x00\x00\x04\x01\x00"
+                 b"\x06\x02\xfa\x00\x00\x04\x02\x00"
+                 b"\x07")
+        stmts, off = qd.decode_statements(block, 0, len(block))
+        self.assertEqual(stmts[0][0], "if")
+        body = stmts[0][2]
+        self.assertEqual([b[0] for b in body[:2]], ["assign", "assign"])
+        self.assertEqual(body[0][1], 1)
+        self.assertEqual(body[1][1], 2)
+        pseudo = "\n".join(qd.format_pseudo(stmts))
+        self.assertIn("if ext[1] int16(2) eq:", pseudo)
+        self.assertIn("var2 := int16(250)", pseudo)
+
     def test_summary(self):
         rows = self._rows()
         tok, ext = qd.summarize(self._data(), rows)

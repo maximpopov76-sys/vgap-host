@@ -1101,6 +1101,28 @@ Builtin'ы в этой фазе не добавлялись (20/40) — прио
   (11 блоков; например, раса 7: `var4=5000`, раса 5: `var7=6`).
 
 
+## Phase 13: частичный AST-декодер и финальный dossier
+
+Подробности: [`THEQ-DECISION-LOGIC.md`](THEQ-DECISION-LOGIC.md) (executive summary,
+How The Q plays a turn, Top rules, Confirmed vs hypothesis vs unknown).
+
+- **Statement-декодер** (`qmodule_disasm.py --pseudo-range START:END`): разбирает
+  `06 <expr> 00 04 <var>` (присваивание), `<expr> 00 03 <jump>` (if с рекурсией
+  тела), `op0d memo[<expr>][<expr>]`, `call_func(id)`; на неподдержанной
+  entity-операции (у неё вложенные операнды) помечает место и переходит на цель
+  перехода. Прогон по таблице рас `0x78:0x6a7` даёт 11 блоков
+  `if race_id == N: var... := ...` и заканчивается ровно на `0x6ce` — это
+  подтверждает jump-цель 11-го блока.
+- **Не поддержано**: вложенные операнды entity-операций `0x05..0x0c`, таблица
+  скрипт-функций `call_func`, формы `else`/`while`. Полный AST-парсер модуля
+  остаётся следующим шагом.
+- **Builtin'ы**: новых имён в этой фазе нет (20/40) — оставшиеся упираются в
+  overlay-код и неполную семантику. Честно отмечено как блокер.
+- **Dossier завершён**: добавлены «How The Q plays a turn», таблица Top rules
+  R1..R10 с условиями/действиями/confidence/evidence и раздел
+  Confirmed vs hypothesis vs unknown.
+
+
 ## Blockers
 
 1. **`cmd=3 index` и имена переменных 1..11** не установлены; record-модель
@@ -1112,8 +1134,8 @@ Builtin'ы в этой фазе не добавлялись (20/40) — прио
 
 ## Roadmap
 
-Текущая позиция: этап **«Полное извлечение правил стратегии»** (псевдокод для
-блоков рас работает; полный AST-парсер и builtin'ы в работе).
+Текущая позиция: этап **«Полный AST-парсер модуля»** (statement-декодер и dossier
+готовы, вложенные операнды и builtin'ы в работе).
 
 | Этап/пункт | Статус | Time | Комментарий/зависимости |
 |---|---|---|---|
@@ -1128,10 +1150,10 @@ Builtin'ы в этой фазе не добавлялись (20/40) — прио
 | Entity-accessor'ы cmd 5..c | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 8 типов сущностей |
 | Профиль фаз + phase→action (HOST diffs) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; расы A и 1 |
 | Control flow: `03 <u32>` = relative jump | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 10/10 блоков рас |
-| Псевдокод блоков рас (`--pseudo`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; `qmodule_disasm.py` |
-| **Полный AST-парсер модуля** | **В работе** | ~30 мин | рекурсивные op0d/op05..c, таблица скрипт-функций |
+| Statement-декодер (`--pseudo-range`) | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; 11 if-блоков, конец 0x6ce |
+| Финальный rule dossier | Done | — | Субагент _*DeepSeek 4.1 Flash free (API)*_; Top rules R1..R10 |
+| **Полный AST-парсер (entity-операнды, else/while, call_func)** | **В работе** | ~30 мин | нужен разбор вложенных операндов `0x05..0x0c` |
 | **Семантика builtin'ов** | **В работе** | ~30 мин | 20 из 40 |
-| Полное извлечение правил стратегии | План | — | правила E1..P1 уже в companion-доке |
 | Сверка с реальной партией DOSBox/VPA | План | — | нужен VPA game |
 | Остальные 3 DOS-бота | План | — | после The Q |
 

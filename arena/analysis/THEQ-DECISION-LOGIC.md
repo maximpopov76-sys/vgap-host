@@ -42,6 +42,59 @@ How The Q decides, as far as the evidence goes:
 Still hypothesis: the exact meaning of `var1..var11`, most MEMO page layouts,
 the script-function table and 20 builtins.
 
+## How The Q plays a turn
+
+1. Load `QPLAYER.Q`, initialise `var1..var11` from the block for the race being played.
+2. Read the HOST data (`HCONFIG, PDATA, BDATA, SHIP, MINES, XYPLAN`, specs, `RACE.NM`, `GREY`).
+3. `Q Clearing Old Data...` - reset MEMO working pages.
+4. `Q Alliance Status Check...` - conditional, skipped when there is nothing to check.
+5. `Q Starship Identification...` - normalise ships (warp/mission reset, friendly code).
+6. `Q Planetary Firepower Check...` - the heaviest evaluation: threats, distances,
+   relation masks, fixed radii; results go to MEMO.
+7. `Q initializing databases...` / `Q Assigning Unassigned Ships...` - build indexes.
+8. `Q Warship Arming...`, `Q Warship Armament Check...`, `Q Warship Assignments...`
+   - choose warships, set mission/enemy, arm them.
+9. `Q processing ship data...` / `Q assigning ship orders...` - turn decisions into
+   orders (mission 11, unload target, cargo); the per-ship order loop.
+10. `Q Performing starbase functions...` - base/tech/store/economy decisions.
+11. `Q Warship Missions...` / `Q Utility Ship Assignments...` - mission and utility
+    dispatch (colony ships get warp, waypoint, unload planet).
+12. `Q Ship Movement...` - warp and waypoints for moving ships; XY table updates.
+13. `Q Ships Default Mission Set...` / `Q Ships Enemy Set...` - fill gaps: mission 2
+    and primary enemy.
+14. `Q Spare Resources Utilized...`, `Q Final Economy Check...`,
+    `Q Ship Final Fuel Check...` - spend leftovers, adjust taxes, fuel.
+15. Save HOST data and the `.QM` memo file.
+
+## Top rules a bot engineer could reimplement
+
+| # | rule | condition / threshold | action / order | confidence | evidence |
+|---:|---|---|---|---|---|
+| R1 | per-race tuning | `race_id == N` | `var1..var11 = table[N]` | confirmed | 0x78..0x6a7; runs race 1 and A |
+| R2 | normalise unknown ships | ship in identification list | `warp=0, mission=0`, rewrite friendly code | strong | `Starship Identification` diffs |
+| R3 | default mission | `mission == 0` | `mission := 2` | confirmed | 6/10 ships per run |
+| R4 | primary enemy | warship without enemy | `enemy := 6` (warships), 2/3/5 elsewhere | confirmed | `Ships Enemy Set`, `Warship Assignments` |
+| R5 | unload order | cargo/fuel ship with target | `mission := 11`, `unplanet := target`, unload flag | strong | `processing ship data` |
+| R6 | utility dispatch | colony/utility ship | `warp := 7..9`, set `xWay/yWay`, `col`, `unplanet` | strong | `Utility Ship Assignments` |
+| R7 | base upgrade | owned base | `techH/techW++`, fill stores, spend planet tech | strong | `Performing starbase functions` |
+| R8 | tax policy | owned planet | `taxC ~12..23`, `taxN ~10`; then native tax → 1..4 | strong | `planning minerals`, `Final Economy Check` |
+| R9 | threat evaluation | every planet | `distance + race_relation + radii 3600/850/1650/3400` → MEMO | strong | `Planetary Firepower Check` profile |
+| R10 | relation filter | every decision | bitmask `DGROUP:0x1b6[race]` | confirmed | `race_relation` 14440 calls |
+
+## Confirmed vs hypothesis vs unknown
+
+- **Confirmed**: 11 per-race parameter blocks and their gating; `cmd 5..0xc` =
+  planet/base/ship/mine/hull/engine/beam/torp accessors with bounds; mission 2 and
+  primary enemy assignments; MEMO = 50×1000 bytes, `.QM` = `QMEM\0` + pages;
+  `03 <u32>` relative jumps (10/10 race blocks).
+- **Strong**: phase-to-action attribution from HOST diffs; tax policy direction;
+  utility-ship dispatch; base tech/store spending; jump base = end of record.
+- **Hypothesis**: exact meaning of `var1..var11`; MEMO page contents (coordinate
+  lists); radii semantics; several builtin names; `45*var22+var23`.
+- **Unknown**: `cmd=3 index`; script-function table for `call_func`; 20 of 40
+  builtins; overlay-resident code; `else`/`while` encodings.
+
+
 ## Evidence base
 
 - VM: stack machine; VStack `DGROUP:0x1803 + i*4`, SP `DGROUP:0x1997`.

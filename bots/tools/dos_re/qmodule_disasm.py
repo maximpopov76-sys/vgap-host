@@ -388,6 +388,116 @@ def summarize(data: bytes, rows):
     return tok, ext
 
 
+
+class DecodeError(Exception):
+    pass
+
+
+def decode_expr(data: bytes, off: int, depth: int = 0):
+    """Decode one VM expression up to and including its 0x00 terminator.
+
+    Handles the constructs needed for the data/race tables: literals, strings,
+    variables, extended ops (incl. call_func) and memo indexing (op0d reads two
+    nested expressions).  Entity ops 0x05..0x0c raise DecodeError because their
+    operands include further nested expressions that are not modelled yet.
+    """
+    if depth > 12:
+        raise DecodeError("expression nesting too deep at 0x%x" % off)
+    parts = []
+    while True:
+        if off >= len(data):
+            raise DecodeError("truncated expression at 0x%x" % off)
+        t = data[off]
+        if t == 0:
+            return parts, off + 1
+        spec = OPCODES.get(t)
+        if spec is None:
+            raise DecodeError("unknown token 0x%02x at 0x%x" % (t, off))
+        if t == 0x0D:
+            e1, off = decode_expr(data, off + 1, depth + 1)
+            e2, off = decode_expr(data, off, depth + 1)
+            parts.append("memo[%s][%s]" % (" ".join(e1), " ".join(e2)))
+            continue
+        if 0x05 <= t <= 0x0C:
+            raise DecodeError("entity op %s at 0x%x (nested operands not modelled)" % (spec[0], off))
+        if t == 0x0E:
+            if off + 1 >= len(data):
+                raise DecodeError("truncated ext at 0x%x" % off)
+            sub = data[off + 1]
+            if sub == 0:
+                fid = int.from_bytes(data[off + 2:off + 6], "little")
+                parts.append("call_func(%d)" % fid)
+                off += 6
+            else:
+                parts.append("ext[%d]" % sub)
+                off += 2
+            continue
+        r = decode_operand(data, off + 1, spec[1])
+        if r is None:
+            raise DecodeError("bad operand for %s at 0x%x" % (spec[0], off))
+        txt, off = r
+        parts.append("%s(%s)" % (spec[0], txt) if txt else spec[0])
+
+
+def decode_statements(data: bytes, off: int, end: int, lenient: bool = True):
+    """Decode a statement list. Returns (statements, off).
+
+    Statement forms handled: ``06 <expr> 00 04 <var>`` assignments and
+    ``<expr> 00 03 <jump>`` conditionals (the jump target delimits the body).
+    In lenient mode an unsupported construct is recorded and the rest of the
+    enclosing range is skipped.
+    """
+    stmts = []
+    while off < end:
+        try:
+            if data[off] == 0x06:
+                e, off = decode_expr(data, off + 1)
+                if data[off] != 0x04:
+                    raise DecodeError("expected store after assignment at 0x%x" % off)
+                idx = int.from_bytes(data[off + 1:off + 3], "little")
+                off += 3
+                stmts.append(("assign", idx, e))
+                continue
+            e, off2 = decode_expr(data, off)
+            cmd = data[off2]
+            off = off2 + 1
+            if cmd == 0x03:
+                v = int.from_bytes(data[off:off + 4], "little", signed=True)
+                off += 4
+                target = off + 1 + v if v > 0 else off + 4 + v
+                body, _ = decode_statements(data, off, target, lenient)
+                stmts.append(("if", e, body))
+                off = target
+            elif cmd == 0x04:
+                idx = int.from_bytes(data[off:off + 2], "little")
+                off += 2
+                stmts.append(("assign", idx, e))
+            else:
+                stmts.append(("cmd", cmd, e))
+                if not lenient:
+                    return stmts, off
+        except DecodeError as exc:
+            stmts.append(("unsupported", off, str(exc)))
+            return stmts, end
+    return stmts, off
+
+
+def format_pseudo(stmts, indent: int = 0) -> list[str]:
+    out = []
+    pad = "  " * indent
+    for st in stmts:
+        if st[0] == "assign":
+            out.append("%svar%d := %s" % (pad, st[1], " ".join(st[2])))
+        elif st[0] == "if":
+            out.append("%sif %s:" % (pad, " ".join(st[1])))
+            out.extend(format_pseudo(st[2], indent + 1))
+        elif st[0] == "cmd":
+            out.append("%s# cmd %02x %s" % (pad, st[1], " ".join(st[2])))
+        else:
+            out.append("%s...  ; stopped: %s" % (pad, st[2]))
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Token-level disassembler for The Q modules")
     ap.add_argument("module")
@@ -397,6 +507,7 @@ def main(argv=None) -> int:
     ap.add_argument("--summary", action="store_true", help="with --trace: token/builtin counts")
     ap.add_argument("--race-table", action="store_true", help="decode per-race parameter blocks")
     ap.add_argument("--pseudo", action="store_true", help="print the per-race blocks as pseudocode")
+    ap.add_argument("--pseudo-range", default="", help="START:END (hex) statement decode")
     args = ap.parse_args(argv)
 
     data = open(args.module, "rb").read()
@@ -409,6 +520,12 @@ def main(argv=None) -> int:
                   % (blk["race"], blk["off"], blk["u32"]))
             for var, val in blk["pairs"]:
                 print("    var%-3d := %d" % (var, val))
+        return 0
+    if args.pseudo_range:
+        a, b = (int(x, 16) for x in args.pseudo_range.split(":"))
+        stmts, off = decode_statements(data, a, b)
+        print("; statements 0x%x..0x%x, stopped at 0x%x" % (a, b, off))
+        print("\n".join(format_pseudo(stmts)))
         return 0
     if args.race_table:
         for blk in decode_race_blocks(data):

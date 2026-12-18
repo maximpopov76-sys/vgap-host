@@ -226,6 +226,42 @@ per-ship coordinate words (values in 0..4000), pages 17/19/20 hold index/value
 lists, and pages are read back in later phases (`memo_read`).
 
 
+## Control flow: `03 <u32>` is a relative jump (strong)
+
+In a record, `03 <u32>` follows an expression terminated by `00`. Treating the
+u32 as a *signed relative jump* from the end of the value explains the layout:
+
+| where | u32 | end of u32 | computed target | actual target |
+|---|---:|---:|---|---|
+| race 1 condition | `0xae` | `0x84` | `0x84+1+0xae = 0x133` | race 2 block at `0x133` |
+| race 2 condition | `0x83` | `0x13f` | `0x1c3` | race 3 block at `0x1c3` |
+| race 3 condition | `0x83` | `0x1cf` | `0x253` | race 4 block at `0x253` |
+| race 10 condition | `0x83` | `0x5bf` | `0x643` | race 11 block at `0x643` |
+| race 11 condition | `0x7e` | `0x64f` | `0x6ce` | epilogue after the race table |
+| warship-mission loop | `-49` | `0x7b53` | `0x7b57-49 = 0x7b26` | loop body `0x7b26` |
+| movement loop | `-51` | `0x9f73` | `0x9f77-51 = 0x9f44` | loop body `0x9f44` |
+| message skip | `0x35` | `0x6f6` | `0x6f6+1+0x35 = 0x72c` | next token `0x72c` |
+
+Observations:
+
+- Forward skips use `value_end + 1` as base in every checked sample (8/8).
+- Backward jumps use `value_end + 4` in the two checked samples. The base is
+  therefore most likely "end of the command record" and the record tail after
+  the u32 differs by command kind (1 vs 4 bytes). This is a strong model, not yet
+  a closed proof.
+- Consequence: `14 00 03 <u32>` is an **`if` statement**: evaluate the condition,
+  and if it fails, jump `u32` bytes forward over the body. Negative offsets are
+  **loop-backs** to the start of a block. `07` closes a block.
+
+This explains why the "matrix" blocks are gated per race, why the same warship
+block repeats, and why `0xffffffdd`-style negative values exist among the 329
+`14 00 03 <u32>` records.
+
+Still open: the exact record-tail length convention, the representation of
+`else`/`while` (probably the same jump pair), and the script-function table used
+by `ext 0x00 call_func`.
+
+
 ## Variable map
 
 | var | evidence | reading |
@@ -265,8 +301,11 @@ that called it "cmd3 payload".
 - Entity accessors `cmd 5..0xc`: confirmed (planets/bases/ships/mines/hulls/engines/beams/torps).
 - Race parameter table: confirmed.
 - Three decision areas sketched with IR and confidence levels.
-- Remaining: full AST/control-flow grammar, purpose of the `03 <u32>` values,
-  semantics of the 20 unnamed builtins, overlay-resident code.
+- Control flow: `03 <u32>` is a relative jump (forward = skip, negative =
+  loop-back); `14 00 03 <u32>` is an `if` statement. This supersedes the earlier
+  "purpose of `03 <u32>` unknown" note.
+- Remaining: exact record-tail/base convention, `else`/`while` forms, the
+  script-function table, semantics of the 20 unnamed builtins, overlays.
 - Phase-to-action attribution now exists for both races; the open part is the
   exact *condition* for each action (needs the AST/control-flow grammar).
 - Builtin names now 20/40 (`max32 0x07`, `abs32 0x08`, `mission_group 0x1b`

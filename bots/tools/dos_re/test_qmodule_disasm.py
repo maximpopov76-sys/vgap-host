@@ -87,6 +87,7 @@ class TestTrace(unittest.TestCase):
         self.assertIn("max32 -> 0x1000:11b6", out[0]["operand"])
         self.assertEqual(qd.builtin_name(0x01), "race_id")
         self.assertEqual(qd.builtin_name(0x00), "call_func")
+        self.assertEqual(qd.builtin_name(0x09), "random_range")
         self.assertEqual(out[1]["operand"], "4660")
         self.assertEqual(out[2]["name"], "eq")
         self.assertTrue(out[2]["repeated"])

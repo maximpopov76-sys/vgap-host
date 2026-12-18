@@ -98,6 +98,7 @@ BUILTIN_NAMES = {
     0x04: "obj_y",          # Y coordinate from the same array
     0x07: "max32",          # 32-bit max of the two stack values (0x11b6)
     0x08: "abs32",          # 32-bit absolute value (0x122b)
+    0x09: "random_range",   # uniform random in [lo,hi]: hi-lo+1 fed to the RNG (0x125f)
     0x0C: "shortstr4",      # int -> packed Pascal string, e.g. 399 -> 03 '3' '9' '9'
     0x10: "strfrag_10",     # 4-byte chunk of the message string buffer
     0x11: "strfrag_11",     # 4-byte chunk of the message string buffer
@@ -426,9 +427,16 @@ def decode_expr(data: bytes, off: int, depth: int = 0):
             idx = int.from_bytes(data[off + 1:off + 3], "little")
             off += 3
             idxs = "%d" % idx
-            if idx in (0, 0xFFFF):
+            if idx == 0xFFFF:
                 e, off = decode_expr(data, off, depth + 1)
                 idxs = "(%s)" % " ".join(e)
+            elif idx == 0:
+                # index 0 = indirect: u16 variable index resolved by 0x3296
+                if off + 2 > len(data):
+                    raise DecodeError("truncated indirect index at 0x%x" % off)
+                vi = int.from_bytes(data[off:off + 2], "little")
+                off += 2
+                idxs = "var[%d]" % vi
             if off + 2 > len(data):
                 raise DecodeError("truncated %s operands at 0x%x" % (spec[0], off))
             field = data[off]

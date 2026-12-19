@@ -409,3 +409,45 @@
   - Детали — `ROMULUS-THEQ-MOVEMENT-COMPARISON.md`.
 - **Следующее действие:** модуль «Дипломатия, разведка/исследование и
   расовые профили»; затем список улучшений и патчи RomQ_bot.
+
+### 2026-12-19 — запуск модуля «Дипломатия, разведка/исследование, расовые профили»
+
+- **Действие:** модуль движения закрыт (`ebe21ae`); запущены субагенты
+  Romulus/The Q по дипломатии/отношениям/сообщениям, разведке/исследованию/
+  скаутам/карте и расовым профилям. После отчётов — сводный список
+  улучшений для RomQ_bot, патчи, сборка и пробы.
+
+### 2026-12-19 — получен отчёт по дипломатии/разведке/расам The Q
+
+- **Действие:** завершён разбор `THEQ-DIPLOMACY-SCOUTING-RACES.md`
+  (256 строк, субагент DeepSeek 4.1 Flash free).
+- **Что выяснено:**
+  - Отношения — битовая маска DGROUP `0x1b6+cur_race*2`; builtin 24
+    race_relation; builtin 27 обновляет бит и пишет 22 байта в GREY.HST
+    offset 0x71e (из 0x1b8); инициализация из GREY/конфига; `0x1ce/0x1cf`
+    режимные флаги (QCONFIG Ally/Aggressive/Shareware), `0x1cf` выбирает
+    `var13`.
+  - `Alliance Status Check` (AST 0x866..0xd4a) условный, в пробах не
+    наблюдался: при конфликте (relation есть, но table_235 не подтверждает
+    + ATT/NUK fcode или memo[50]) шлёт break-alliance и set_relation(race,0);
+    иначе reminder «reciprocate the alliance»; новые альянсы Q не
+    инициирует (Q.DOC).
+  - Сообщения: msg_begin/append/flush в MESS.TMP/MESSPNT; на первом
+    инициализационном ходе (turn != memo[1][1]+1) всем расам кроме себя:
+    «In the interests... The Q has assumed control... The Q comes for
+    you...» при relation==0, иначе «Greetings Ally!... Let us conquer
+    together!»; входящие сообщения не парсятся.
+  - Разведка: Q всевидящ host-side (читает полные HOST/PDATA/BDATA/SHIP/
+    MINES/XYPLAN; Dark Sense по Q.DOC); fog-of-war/explore-контура нет;
+    «разведка» = Starship Identification (нормализация, memo[36]/[49],
+    fcode/имена, Crystal-обход мин) и Location Identification (привязка
+    чужих к nearest planet, своих к nearest own/preferred base).
+  - Целеуказание/угрозы: Planetary Firepower Check (rating по colonists/
+    база/owner/relation, радиусы 3600/850/1650/3400), threat mark ≤830,
+    enemy radius 870.
+  - Расовые профили: таблица var1..var14 подтверждена; Fed var7 gate/crew,
+    Lizard tax+mission9/ground/warp damage/hull24, Bird ограничено,
+    Fascist hull39/ammo, Privateer rob/tow/random waypoint/слабая экономика,
+    Cyborg tax, Crystal temp tax/terraform hull64/mines, Empire большие
+    var, Robot/Colony 100/101/72/82, Robot var9=2, Colony var5=4000.
+- **Решение:** пока нет — ждём отчёт по дипломатии/разведке/расам Romulus.

@@ -599,3 +599,101 @@
   - `making_a_choice.md` не менялся.
 - **Отчёт:** `arena/analysis/19_dec_ROMQ_PROBES.md`; обновлены
   `ROMULUS-THEQ-IMPROVEMENTS.md` и `HANDOFF.md`.
+
+### 2026-12-19 — ответы пользователя и проба 3 (100 ходов, вариант B)
+
+- **Ответы пользователя:** (1) для пробы 3 выбран **вариант B**:
+  Romulus `1,6,7,9`, RomQ `2,8,10,11`, mpBot `3,4,5`; (2) v2 пока
+  **не делать** — «текущего достаточно»; (3) расу 5 в пробах 1–2
+  **оставить как есть**.
+- **Действие:** запущена проба 3:
+  `19_dec_006_100t_romq4_romulus4_mp3_std` (seed 1001, 100 ходов, standard,
+  `--mp-driver mp --opponent romq --bot-races 3,4,5 --extra-seat
+  romulus:1,6,7,9`). Все 100 ходов приняты PHost, VPA replay 86,8 с, ошибок
+  нет; 117 warnings `Yellow Alert` относятся к mpBot-расам 3,4,5 (как в
+  предыдущих пробах с mpBot).
+- **Что выяснено (счёт):**
+  - mpBot (3,4,5) — **5035** (1678,3/раса);
+  - RomQ (2,8,10,11) — **15205** (3801,3/раса);
+  - Romulus (1,6,7,9) — **15312** (3828,0/раса);
+  - RomQ vs Romulus: **−107 (−0,7 %)** — почти паритет на 100 ходах (в
+    отличие от −5,5 % на 50 ходах); наборы рас разные, сравнение по среднему
+    на расу, один seed.
+  - T100 метрики (среднее/раса): RomQ vs Romulus — планеты 38,0 vs 36,2,
+    базы 26,8 vs 25,8, корабли 35,0 vs 49,0, боевые 15,5 vs 32,5, фабрики
+    3556 vs 4526, шахты 4535 vs 5824, кредиты 95,5k vs 161,1k, добыча 374k
+    vs 308k, население 1,98M vs 1,71M, Tech H 10,00 у обоих.
+- **Анализ действий/сходимости:**
+  - mpBot: `command_convergence_pct` 99,72 % (89 320/89 567),
+    `obligation_coverage_pct` 98,0 % (1566/1598), orphan 247, unmet 32
+    (300 рас-ходов); mission 1 explore 61,7 %, стабильность миссии 69,4 %,
+    dry 12,5 %, 89 567 приказов;
+  - RomQ: mission 5 sensor 59,1 % (top3 94,4 %), стабильность 94,0 %,
+    приказов 66 886 (changed 83,7 %), тех-команд 1467 / +1162 уровня,
+    intercept 87, primary_enemy 530;
+  - Romulus: mission 5 sensor 56,0 % (top3 91,7 %), стабильность 91,7 %,
+    приказов 69 278, тех-команд 978 / +672 уровня, intercept 38,
+    primary_enemy 654;
+  - pattern-пробы: dry_fleet 9,2 % (46/500), max_dry_streak 87,
+    fuel_delivered 48 289 kt, fuel_margin_violations 11, base_idle max 33,
+    tax margin 35, dp waste 1258, colony kit shortfall 39, terraform avg 23,6;
+  - для mpBot сгенерированы `reports/race3..5.digest.md`, `race3..5.story.md`,
+    `PATTERNS.digest.md` (флаги story: 434/405/223).
+- **Артефакты 006:** `probe_metrics.json`, `PROBE-REPORT.md`,
+  `pattern_probes.json`, `action_analysis.json`, `ACTION-ANALYSIS.md`,
+  `probe_timings.json`, `vpa/VPA1.DB` (10,64 МБ; 100 ходов × 11 рас;
+  ORDR 225 731 приказ; ошибок replay нет).
+- **Тайминги 006:** turn loop 95,547 с (`total_seconds` 95,891); seat mp
+  60,176, romq 15,652, romulus 13,213; PHost 3,325; VPA replay 86,768;
+  пост-анализ: probe_metrics 3,70 + pattern_probes 15,10 + action 10,82 +
+  digest 10,15 + story 11,44 = 51,21 с; общее внешнее время матча ~200 с.
+- **Про The Q и пароль VPA:** зависание VPA-просмотрщика на `Unpack (y/n)?`
+  и `Enter the Fed password:` не связано с логикой The Q: это дефект
+  метаданных архивных `PLAYERx.RST` (метка хода не совпадает с `GENx.DAT`
+  после патча повторяющихся секунд при replay; пароль RST пустой, а GEN —
+  `NOPASSWORD`). Слабый счёт The Q в 19_dec_001/002 объясняется неполным
+  HOST→TRN мостом (см. `19_dec_PROBES.md`), а не паролем/просмотрщиком:
+  PHost принимал TRN The Q, корабли двигались, но host-side колонизация/
+  экономика не выражались в TRN.
+
+### 2026-12-19 — VPA-просмотрщик архивов: причина и исправление
+
+- **Жалоба пользователя:** запуск VPA-базы из вкладки «Тесты» на
+  `19_dec_005_.../vpa` (и других пробах) не открывает просмотрщик: VPA
+  останавливается на `New RST file(s) found! Unpack (y/n)?`, после `y`
+  распаковывает/удаляет `PLAYER*.RST` и просит `Enter the Fed password:`.
+- **Причина (не The Q):** `archive_vpa_client` копировал в архив сырые
+  финальные `PLAYERx.RST` из `turns/tNNN/rst`: их метка хода — исходная
+  (например, `12-19-2026 11:33:13`), тогда как в `GENx.DAT` replay-клиента
+  уже лежит патченная метка (`11:33:48`, replay сдвигает повторяющиеся
+  секунды). Пароль в RST — пустой (пробелы → VPA спрашивает пароль), в GEN —
+  уже `NOPASSWORD`. The Q-логика здесь ни при чём; слабый счёт The Q в
+  19_dec_001/002 — из-за неполного HOST→TRN моста (PHost принимал TRN,
+  корабли двигались, но host-side колонизация/экономика не выражались).
+- **Исправление (субагент DeepSeek 4.1 Flash free, без коммита):**
+  - `bots/arena/run_match.py`: `_gen_stamp`, `_prepare_rst_for_vpa`,
+    `prepare_vpa_dir`; `archive_vpa_client` для каждого финального RST
+    выравнивает метку по `GENx.DAT` и нормализует пароли RST/GEN (no-op для
+    битых/маленьких файлов);
+  - `bots/tools/vpa_prepare.py` — CLI-обёртка (`python -m bots.tools.vpa_prepare
+    <vpa-dir>`), переиспользует `prepare_vpa_dir`, идемпотентна;
+  - `scripts/open_arena_vpa.sh`: после копирования архива в RAM-view перед
+    запуском VPA вызывает `vpa_prepare` на копии (архив не меняется; при
+    сбое — предупреждение и продолжение); старые архивы (001, 005 и др.)
+    теперь открываются без диалогов;
+  - `tests/test_arena_match.py`: +3 теста (`ArchiveVpaClientTests`:
+    нормализация RST-пароля и выравнивание метки по GEN, битые файлы не
+    роняют; `PrepareVpaDirTests`: фикс, идемпотентность, копия не трогает
+    архив, битые файлы, CLI).
+- **Проверка (субагент):** `bash -n scripts/open_arena_vpa.sh` OK; focused
+  `tests.test_arena_match tests.test_arena_romq tests.test_web_viewer
+  tests.test_linking` — 190 OK (skipped=1); ruff clean. Реальный VPA на
+  `/tmp`-копии 005: до фикса — `New RST`/`Unpack`/`password-protected`; после
+  `vpa_prepare` — ни одного из этих сообщений, `Current turn is 50 [host
+  date: 12-19-2026 11:33:48]`, чтение БД идёт. Через
+  `open_arena_vpa.sh` на 005 и 001: view подготовлен (11 рас, changed 11),
+  исходный архив не изменён (stamp 11:33:13, pw spaces остались в архиве).
+- **Статус:** код и тесты закоммичены (`7f19d77`); полный набор **2701 OK
+  (skipped=14)**, ruff clean. `vpa_prepare` дополнительно проверен на
+  `/tmp`-копии 006: `prepared 11 race(s), changed 11`, метки RST=GEN
+  (`12-19-2026 13:34:11`), пароли RST и GEN — `NOPASSWORD`.

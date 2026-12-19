@@ -181,9 +181,15 @@ class EnvMemoAdapter:
         self.env = env
 
     def read(self, page: int, item: int) -> int:
+        if item < 1 or item > 500:
+            # Q.EXE's memo_item_validator (0x33cc) prints an error and clamps
+            # an out-of-range item to 1 instead of aborting the script.
+            item = 1
         return self.env.read_memo(page, item)
 
     def write(self, page: int, item: int, value: int) -> None:
+        if item < 1 or item > 500:
+            item = 1
         self.env.write_memo(page, item, value)
 
 

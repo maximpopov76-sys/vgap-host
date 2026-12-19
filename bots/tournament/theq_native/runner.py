@@ -58,6 +58,40 @@ class RunnerError(Exception):
     """A fatal configuration or runtime error."""
 
 
+class _ClampedHost:
+    """HOST accessor with Q.EXE's entity-operand validation quirks.
+
+    Q's ``entity_accessor`` (0x34b4) prints an error and clamps an invalid
+    entity index to the minimum (1) and an invalid field byte to 0 instead of
+    aborting the running script.  Some Q script paths exercise that fallback
+    after the first moving turn, so mirror it here.
+    """
+
+    def __init__(self, env):
+        self.env = env
+
+    def _clamp(self, kind: int, index: int, field: int):
+        info = E.ENTITY_KINDS.get(kind)
+        if info is None:
+            return kind, index, field
+        if not 1 <= index <= info.count:
+            index = 1
+        if not 0 <= field < info.record_size:
+            field = 0
+        return kind, index, field
+
+    def read_entity(self, kind, index, field, sub, length):
+        kind, index, field = self._clamp(kind, index, field)
+        return self.env.read_entity(kind, index, field, sub, length)
+
+    def write_entity(self, kind, index, field, sub, length, value):
+        kind, index, field = self._clamp(kind, index, field)
+        return self.env.write_entity(kind, index, field, sub, length, value)
+
+    def next_entity(self, kind, start):
+        return self.env.next_entity(kind, start)
+
+
 def parse_races(spec: str) -> list[int]:
     """Parse ``1,2,10`` (commas; ``1-3`` ranges are accepted too)."""
     races: list[int] = []
@@ -484,7 +518,7 @@ def run_races(args: argparse.Namespace) -> int:
         )
         runtime = Q.Runtime(
             memo=EnvMemoAdapter(env),
-            host=env,
+            host=_ClampedHost(env),
             builtins=provider,
             message_sink=lambda text: print(text, flush=True),
             max_steps=args.max_steps,

@@ -697,3 +697,32 @@
   (skipped=14)**, ruff clean. `vpa_prepare` дополнительно проверен на
   `/tmp`-копии 006: `prepared 11 race(s), changed 11`, метки RST=GEN
   (`12-19-2026 13:34:11`), пароли RST и GEN — `NOPASSWORD`.
+
+### 2026-12-19 — патч VPA-Linux: пустой пароль = NOPASSWORD
+
+- **Запрос пользователя:** «сделай патч на VPA чтобы не спрашивал пароль».
+- **Что сделано:** клонирован исходник VPA-Linux 3.67.6
+  (`github.com/promano7/vpa-linux`, тег `v3.67.6`) во временный
+  `/tmp/opencode/vpa-linux-src`; в `VPA/VPAINIT.PAS` добавлена нормализация
+  `Trim(s); if s='' then s:=NoPassword` в `CheckDataFiles` (другие расы) и
+  `Trim(Password); if Password='' then Password:=NoPassword` в
+  `CheckPassword` (после расшифровки, до проверки/приглашения). Реальный
+  непустой пароль по-прежнему проверяется; пустой/пробельный (как в старых
+  `PLAYERx.RST`) больше не вызывает `Enter the ... password:` и не помечается
+  `password-protected`.
+- **Сборка/установка:** FPC 3.2.2 (`fpc @vpa.cfg VPA/VPA.PAS`, с локальной
+  предсборкой `UNIT/MOUSE.PAS` из-за системного `rtl-console/mouse.ppu`);
+  бинарник установлен в `VPA/VPA` (sha256 `a0d87126…`), оригинал сохранён
+  `VPA/VPA.3.67.6.orig` (sha256 `96aa318a…`). Патч исходника:
+  `scripts/patches/vpa-linux-3.67.6-blank-password.patch`; описание —
+  `arena/analysis/VPA-PASSWORD-PATCH.md`. `VPA/` в git не коммитится
+  (`.gitignore`).
+- **Проверка:** pty-запуск пропатченного VPA на сырой копии старого архива
+  005: после `y` на `Unpack (y/n)?` в выводе нет `password-protected`,
+  `Enter the ... password:`, `password:`, `Invalid password`; VPA доходит до
+  `Reading VPA database` и `PHOST version 4.1h detected` (в тесте останавливается
+  только на `VPA_GRAPH_BACKEND=dummy`). С `vpa_prepare`/launcher пропадает и
+  `Unpack`-prompt.
+- **Ограничение:** патч не отключает проверку реального непустого пароля;
+  он убирает ложное приглашение для пустого поля. Старые и новые архивы
+  арены дополнительно готовятся через `vpa_prepare` (см. выше).

@@ -88,6 +88,12 @@ fuel_delivered сильно лучше), но формально §7.4 ещё н
   `NOPASSWORD`); `scripts/open_arena_vpa.sh` перед запуском VPA готовит
   RAM-копию через `bots/tools/vpa_prepare.py` (старые архивы тоже открываются);
   тесты — см. `ROMULUS-THEQ-MERGE-LOG.md` (раздел «VPA-просмотрщик архивов»).
+- **Патч VPA-Linux:** сам клиент `VPA/VPA` пропатчен, чтобы пустой/пробельный
+  пароль считался `NOPASSWORD` (без `Enter the ... password:` и
+  `password-protected`): `VPA/VPAINIT.PAS` в `CheckDataFiles`/`CheckPassword`;
+  исходник `scripts/patches/vpa-linux-3.67.6-blank-password.patch`, описание и
+  проверка — `arena/analysis/VPA-PASSWORD-PATCH.md`. Оригинал сохранён как
+  `VPA/VPA.3.67.6.orig` (откат — копированием). VPA/ в git не коммитится.
 - `making_a_choice.md` (интервью, готовность 61 %) не менялся.
 
 ## 1. Что сделано (2026-12-15)

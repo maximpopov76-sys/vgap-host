@@ -404,7 +404,10 @@ mpBot), PHost принял все ходы.
   (`_prepare_rst_for_vpa`/`prepare_vpa_dir`), а `scripts/open_arena_vpa.sh`
   перед запуском VPA готовит RAM-копию через `bots/tools/vpa_prepare.py`
   (поэтому открываются и старые архивы 001–006, исходники архивов не
-  меняются). К логике The Q это отношения не имеет.
+  меняются). Дополнительно пропатчен сам клиент `VPA/VPA` (VPA-Linux 3.67.6):
+  пустой/пробельный пароль теперь трактуется как `NOPASSWORD`, без
+  `Enter the ... password:` — см. `VPA-PASSWORD-PATCH.md`. К логике The Q это
+  отношения не имеет.
 
 ## Тайминги (секунды)
 

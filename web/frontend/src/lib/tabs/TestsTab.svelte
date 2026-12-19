@@ -559,30 +559,36 @@
         <table class="scores-table wide-table">
           <thead>
             <tr>
-              <th>Race</th>
-              <th>Score</th>
-              <th>Planets</th>
-              <th>Colonies</th>
-              <th>Bases</th>
-              <th>Ships</th>
-              <th>Warships</th>
-              <th>Freighters</th>
-              <th>Factories</th>
-              <th>Mines</th>
-              <th>Defense</th>
-              <th>Base def</th>
-              <th>Supplies</th>
-              <th>Credits</th>
-              <th>Colonists</th>
-              <th>Natives</th>
-              <th>Population</th>
-              <th>Tech E/H/W/T</th>
-              <th>Mined N</th>
-              <th>Tritanium</th>
-              <th>Duranium</th>
-              <th>Molybdenum</th>
-              <th>Mined total</th>
-              <th>Ground N/T/D/M</th>
+              <th title="Race">Race</th>
+              <th title="Score">Score</th>
+              <th title="Planets">PLN</th>
+              <th title="Colonies">CLN</th>
+              <th title="Bases">BS</th>
+              <th title="Ships total">SHP</th>
+              <th title="Warships (combat)">WSHP</th>
+              <th title="Freighters">FRS</th>
+              <th title="Factories">FACT</th>
+              <th title="Mines">MIN</th>
+              <th title="Defense posts">DEF</th>
+              <th title="Base defense">BDEF</th>
+              <th title="Supplies total (planets+ships)">SUP</th>
+              <th title="Credits total (planets+ships)">CRD</th>
+              <th title="Colonists">COL</th>
+              <th title="Natives">NAT</th>
+              <th title="Population (colonists+natives)">POP</th>
+              <th title="Tech engines (max)">TE</th>
+              <th title="Tech hulls (max)">TH</th>
+              <th title="Tech weapons (max)">TW</th>
+              <th title="Tech torps (max)">TT</th>
+              <th title="Mined neutronium (fuel)">MN</th>
+              <th title="Mined tritanium">MT</th>
+              <th title="Mined duranium">MD</th>
+              <th title="Mined molybdenum">MM</th>
+              <th title="Mined total">MΣ</th>
+              <th title="Ground neutronium">GN</th>
+              <th title="Ground tritanium">GT</th>
+              <th title="Ground duranium">GD</th>
+              <th title="Ground molybdenum">GM</th>
             </tr>
           </thead>
           <tbody>
@@ -605,13 +611,19 @@
                 <td>{fmtNum(item.colonists)}</td>
                 <td>{fmtNum(item.natives)}</td>
                 <td>{fmtNum(item.population)}</td>
-                <td>{item.tech.e}/{item.tech.h}/{item.tech.w}/{item.tech.t}</td>
+                <td>{item.tech.e}</td>
+                <td>{item.tech.h}</td>
+                <td>{item.tech.w}</td>
+                <td>{item.tech.t}</td>
                 <td>{fmtNum(item.mined.neutronium)}</td>
                 <td>{fmtNum(item.mined.tritanium)}</td>
                 <td>{fmtNum(item.mined.duranium)}</td>
                 <td>{fmtNum(item.mined.molybdenum)}</td>
                 <td>{fmtNum(item.mined.total)}</td>
-                <td>{fmtNum(item.ground.neutronium)}/{fmtNum(item.ground.tritanium)}/{fmtNum(item.ground.duranium)}/{fmtNum(item.ground.molybdenum)}</td>
+                <td>{fmtNum(item.ground.neutronium)}</td>
+                <td>{fmtNum(item.ground.tritanium)}</td>
+                <td>{fmtNum(item.ground.duranium)}</td>
+                <td>{fmtNum(item.ground.molybdenum)}</td>
               </tr>
             {/each}
           </tbody>
@@ -763,14 +775,16 @@
     overflow-x: auto;
   }
   table {
-    width: 100%;
+    width: auto;
+    max-width: none;
+    table-layout: auto;
     border-collapse: collapse;
     font-size: 0.92rem;
   }
   th,
   td {
     text-align: left;
-    padding: 8px 10px;
+    padding: 4px 6px;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
@@ -903,7 +917,10 @@
     margin: 0.2rem 0;
   }
   .wide-table th,
-  .wide-table td,
+  .wide-table td {
+    padding: 3px 5px;
+    white-space: nowrap;
+  }
   .ships-table th,
   .ships-table td {
     white-space: nowrap;

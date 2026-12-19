@@ -1713,6 +1713,270 @@ def _db_metrics(
     return metrics, error
 
 
+def _viewer_ship_config(record, race: int) -> dict[str, Any]:
+    """One ship's identity and armament for the Viewer details panel."""
+    from vgap_bot.military import BEAMS, ENGINES, HULLS, TORPS
+
+    from bots.tools.probe_metrics import ship_kind
+
+    f = record.fields
+    hull = int(f.get("hull", 0) or 0)
+    engine = int(f.get("El", 0) or 0)
+    weapons = int(f.get("weapons", 0) or 0)
+    beam_id = int(f.get("Wl", 0) or 0)
+    launchers = int(f.get("launchers", 0) or 0)
+    torp_id = int(f.get("Tl", 0) or 0)
+    tfnum = int(f.get("TFnum", 0) or 0)
+    bays = int(f.get("bays", 0) or 0)
+    name = str(f.get("name", "") or "").strip()
+    kind = ship_kind(hull, race)
+
+    hull_name = HULLS[hull].name if hull in HULLS else (name or f"Hull {hull}")
+    if engine in ENGINES:
+        engine_name = ENGINES[engine].name
+    elif engine:
+        engine_name = f"Engine {engine}"
+    else:
+        engine_name = "—"
+
+    parts: list[str] = []
+    if weapons > 0:
+        beam_name = (
+            BEAMS[beam_id].name
+            if beam_id in BEAMS
+            else (f"Beam {beam_id}" if beam_id else "—")
+        )
+        parts.append(f"{weapons}× {beam_name}")
+    if launchers > 0:
+        torp_name = (
+            TORPS[torp_id].name
+            if torp_id in TORPS
+            else (f"Torp {torp_id}" if torp_id else "—")
+        )
+        ammo = f" ({tfnum})" if tfnum > 0 else ""
+        parts.append(f"{launchers}× {torp_name} tube{ammo}")
+    if bays > 0:
+        parts.append(f"{bays} fighter bays")
+
+    return {
+        "id": int(record.id),
+        "name": name,
+        "hull_id": hull,
+        "hull": hull_name,
+        "engine_id": engine,
+        "engine": engine_name,
+        "weapons": weapons,
+        "beam_id": beam_id,
+        "beam": BEAMS[beam_id].name if beam_id in BEAMS else None,
+        "launchers": launchers,
+        "torp_id": torp_id,
+        "torp": TORPS[torp_id].name if torp_id in TORPS else None,
+        "torpedo_ammo": tfnum,
+        "fighter_bays": bays,
+        "armament": "; ".join(parts) if parts else "—",
+        "kind": kind,
+        "civilian_type": kind if kind != "warship" else None,
+    }
+
+
+def _viewer_race_details(turn: Any, race: int) -> dict[str, Any]:
+    """Per-race metrics derived from the last VPA turn."""
+    from bots.tools.probe_metrics import ship_kind
+
+    plans = [
+        r
+        for b in turn.blocks
+        if b.tag == "PLAN"
+        for r in b.records
+        if int(r.fields.get("owner", 0) or 0) == race
+        and int(r.fields.get("when", -1) or -1) == int(turn.number)
+    ]
+    bases = [
+        r
+        for b in turn.blocks
+        if b.tag == "BASE"
+        for r in b.records
+        if int(r.fields.get("owner", 0) or 0) == race
+    ]
+    ships = [
+        r
+        for b in turn.blocks
+        if b.tag == "SHIP"
+        for r in b.records
+        if int(r.fields.get("owner", 0) or 0) == race
+        and int(r.fields.get("when", -1) or -1) == int(turn.number)
+    ]
+
+    def psum(field: str) -> int:
+        return sum(int(r.fields.get(field, 0) or 0) for r in plans)
+
+    def bsum(field: str) -> int:
+        return sum(int(r.fields.get(field, 0) or 0) for r in bases)
+
+    def ssum(field: str) -> int:
+        return sum(int(r.fields.get(field, 0) or 0) for r in ships)
+
+    mined = {
+        "neutronium": psum("N"),
+        "tritanium": psum("T"),
+        "duranium": psum("D"),
+        "molybdenum": psum("M"),
+    }
+    mined["total"] = sum(mined.values())
+    ground = {
+        "neutronium": psum("Nc"),
+        "tritanium": psum("Tc"),
+        "duranium": psum("Dc"),
+        "molybdenum": psum("Mc"),
+    }
+    ground["total"] = sum(ground.values())
+
+    kind_counts = {"warship": 0, "freighter": 0, "alchemy": 0, "refinery": 0}
+    for rec in ships:
+        kind = ship_kind(int(rec.fields.get("hull", 0) or 0), race)
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+
+    score_item = next(
+        (item for item in scores_from_turn(turn) if item.race == race),
+        None,
+    )
+    if score_item is None:
+        planets_count = len(plans)
+        bases_count = len(bases)
+        combat = (
+            kind_counts["warship"]
+            + kind_counts["alchemy"]
+            + kind_counts["refinery"]
+        )
+        freighters = kind_counts["freighter"]
+        score_value = (
+            planets_count * 10 + combat * 10 + freighters + bases_count * 120
+        )
+    else:
+        planets_count = score_item.planets
+        bases_count = score_item.bases
+        combat = score_item.combat_ships
+        freighters = score_item.freighters
+        score_value = score_item.total
+
+    supplies_planets = psum("supplies")
+    supplies_ships = ssum("Sup")
+    credits_planets = psum("funds")
+    credits_ships = ssum("credits")
+    military = kind_counts["warship"]
+    civilian = len(ships) - military
+
+    return {
+        "race": race,
+        "score": score_value,
+        "planets": planets_count,
+        "bases": bases_count,
+        "combat_ships": combat,
+        "freighters": freighters,
+        "colonies": sum(
+            1 for r in plans if int(r.fields.get("colonists", 0) or 0) > 0
+        ),
+        "factories": psum("factories"),
+        "mines": psum("mines"),
+        "defense_posts": psum("defense"),
+        "supplies_planets": supplies_planets,
+        "supplies_ships": supplies_ships,
+        "supplies_total": supplies_planets + supplies_ships,
+        "credits_planets": credits_planets,
+        "credits_ships": credits_ships,
+        "credits_total": credits_planets + credits_ships,
+        "colonists": psum("colonists"),
+        "natives": psum("natives"),
+        "population": psum("colonists") + psum("natives"),
+        "tech": {
+            "e": max((int(r.fields.get("El", 0) or 0) for r in bases), default=0),
+            "h": max((int(r.fields.get("Hl", 0) or 0) for r in bases), default=0),
+            "w": max((int(r.fields.get("Wl", 0) or 0) for r in bases), default=0),
+            "t": max((int(r.fields.get("Tl", 0) or 0) for r in bases), default=0),
+        },
+        "base_defense": bsum("defense"),
+        "base_fighters": bsum("fighters"),
+        "mined": mined,
+        "ground": ground,
+        "ships_total": len(ships),
+        "military_ships": military,
+        "civilian_ships": civilian,
+        "warship_ships": kind_counts["warship"],
+        "freighter_ships": kind_counts["freighter"],
+        "alchemy_ships": kind_counts["alchemy"],
+        "refinery_ships": kind_counts["refinery"],
+    }
+
+
+def _viewer_database_payload(db_path: Path, selected_race: int) -> dict[str, Any]:
+    """Detailed metrics + ship list for one VPA database."""
+    db = VpaDB(db_path)
+    db.parse()
+    if not db.turns:
+        raise ValueError("в базе нет ходов")
+    last = db.turns[-1]
+
+    races = [_viewer_race_details(last, race) for race in range(1, RACE_COUNT + 1)]
+    selected = next((item for item in races if item["race"] == selected_race), None)
+    if selected is None:
+        selected = races[0]
+        selected_race = int(selected["race"])
+
+    ships = [
+        r
+        for b in last.blocks
+        if b.tag == "SHIP"
+        for r in b.records
+        if int(r.fields.get("owner", 0) or 0) == selected_race
+        and int(r.fields.get("when", -1) or -1) == int(last.number)
+    ]
+    configs = [_viewer_ship_config(rec, selected_race) for rec in ships]
+    military = [item for item in configs if item["kind"] == "warship"]
+    civilian = [item for item in configs if item["kind"] != "warship"]
+    military.sort(key=lambda item: (item["hull_id"], item["id"]))
+    civilian.sort(key=lambda item: (item["kind"], item["hull_id"], item["id"]))
+
+    totals = {
+        "races": RACE_COUNT,
+        "mined": {
+            key: sum(int(item["mined"][key]) for item in races)
+            for key in ("neutronium", "tritanium", "duranium", "molybdenum", "total")
+        },
+        "ground": {
+            key: sum(int(item["ground"][key]) for item in races)
+            for key in ("neutronium", "tritanium", "duranium", "molybdenum", "total")
+        },
+        "supplies_total": sum(int(item["supplies_total"]) for item in races),
+        "credits_total": sum(int(item["credits_total"]) for item in races),
+        "ships_total": sum(int(item["ships_total"]) for item in races),
+    }
+
+    return {
+        "path": str(db_path),
+        "name": db_path.name,
+        "directory": str(db_path.parent),
+        "race": selected_race,
+        "last_turn": int(last.number),
+        "races": races,
+        "selected": selected,
+        "ships": {
+            "race": selected_race,
+            "military": military,
+            "civilian": civilian,
+            "counts": {
+                "total": len(configs),
+                "military": len(military),
+                "civilian": len(civilian),
+                "warship": sum(1 for i in configs if i["kind"] == "warship"),
+                "freighter": sum(1 for i in configs if i["kind"] == "freighter"),
+                "alchemy": sum(1 for i in configs if i["kind"] == "alchemy"),
+                "refinery": sum(1 for i in configs if i["kind"] == "refinery"),
+            },
+        },
+        "totals": totals,
+    }
+
+
 def _race_from_db_name(name: str) -> int:
     """Race encoded in a ``VPA<N>.DB`` name (0 when unknown/out of range)."""
     match = _VPA_DB_RE.match(name)
@@ -2468,6 +2732,28 @@ def _launch_vpa_archive(
         ),
         "delegated": True,
     }
+
+
+@app.get("/api/viewer/database")
+def viewer_database(
+    path: str = Query(...),
+    race: int | None = Query(None, ge=1, le=F.MAX_RACE_NUMBER),
+) -> dict[str, Any]:
+    """Detailed metrics and ship list for one VPA database."""
+    db_path = _viewer_path(path)
+    if not db_path.is_file():
+        raise HTTPException(status_code=404, detail=f"Файл не найден: {db_path}")
+    if db_path.suffix.lower() != ".db":
+        raise HTTPException(status_code=400, detail=f"Это не VPA база: {db_path}")
+    selected_race = race or _race_from_db_name(db_path.name) or 1
+    if not (1 <= selected_race <= F.MAX_RACE_NUMBER):
+        selected_race = 1
+    try:
+        return _viewer_database_payload(db_path, selected_race)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=400, detail=f"Не удалось прочитать базу: {exc}"
+        ) from exc
 
 
 @app.post("/api/viewer/launch")

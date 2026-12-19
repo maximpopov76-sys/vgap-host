@@ -430,6 +430,149 @@ class ViewerApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400, response.text)
         self.assertIn("VPA", response.json()["detail"])
 
+
+    def test_11b_launch_archive_race5_dry_run_uses_launcher(self) -> None:
+        archive = self.base / "arena-archive-vpa1-only"
+        archive.mkdir(exist_ok=True)
+        (archive / "VPA1.DB").write_bytes(b"x" * 64)
+        (archive / "PLANET.NM").write_text("names", encoding="utf-8")
+        with mock.patch.object(self.module.subprocess, "Popen") as popen:
+            response = self.client.post(
+                "/api/viewer/launch",
+                json={"path": str(archive), "race": 5, "dry_run": True},
+            )
+            popen.assert_not_called()
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["race"], 5)
+        self.assertTrue(body["launch"]["delegated"])
+        self.assertEqual(
+            body["launch"]["command"],
+            [str(self.module.ARENA_VPA_LAUNCHER), str(archive.resolve()), "5"],
+        )
+
+    def test_12_open_arena_vpa_fallback_from_vpa1(self) -> None:
+        import shutil
+        import stat
+        import subprocess
+
+        tmp_root = Path("/tmp/opencode/web_tests_metrics")
+        tmp_root.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix="vpa_fallback_", dir=str(tmp_root)))
+        try:
+            source = tmp / "match"
+            source.mkdir()
+            (source / "VPA1.DB").write_bytes(b"DB1-CONTENT")
+            (source / "PLANET.NM").write_text("names", encoding="utf-8")
+            view_root = tmp / "views"
+            view_root.mkdir()
+            log = tmp / "wrapper.log"
+            seen = tmp / "seen_vpa5.db"
+            wrapper = tmp / "vpa_mock.sh"
+            wrapper.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                f"echo \"ARGS:$*\" >> {log}\n"
+                "dir=\"$2\"\n"
+                f"echo \"HAS_VPA5:$(test -f \"$dir/VPA5.DB\" && echo yes || echo no)\" >> {log}\n"
+                f"echo \"HAS_VPA1:$(test -f \"$dir/VPA1.DB\" && echo yes || echo no)\" >> {log}\n"
+                f"if [ -f \"$dir/VPA5.DB\" ]; then cp -- \"$dir/VPA5.DB\" {seen}; fi\n"
+                "exit 0\n"
+            )
+            wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
+
+            env = os.environ.copy()
+            env["VPA_WRAPPER"] = str(wrapper)
+            env["VGAP_VIEW_DIR"] = str(view_root)
+            env["VPA_KEEP_COPY"] = "1"
+            cmd = [str(ROOT / "scripts/open_arena_vpa.sh"), str(source), "5", "/B"]
+            proc = subprocess.run(
+                [sys.executable, "-c",
+                 "import os,pty,sys; rc=pty.spawn(sys.argv[1:]); raise SystemExit(os.waitstatus_to_exitcode(rc) if isinstance(rc,int) else 1)",
+                 *cmd],
+                env=env, capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+            log_text = log.read_text()
+            self.assertIn("ARGS:5", log_text)
+            self.assertIn("/B", log_text)
+            self.assertIn("HAS_VPA5:yes", log_text)
+            self.assertTrue(seen.exists())
+            self.assertEqual(seen.read_bytes(), b"DB1-CONTENT")
+            self.assertEqual(sorted(p.name for p in source.iterdir()), ["PLANET.NM", "VPA1.DB"])
+            views = list(view_root.iterdir())
+            self.assertEqual(len(views), 1)
+            self.assertTrue((views[0] / "VPA5.DB").exists())
+            self.assertEqual((views[0] / "VPA5.DB").read_bytes(), b"DB1-CONTENT")
+            self.assertTrue((views[0] / "VPA1.DB").exists())
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_12b_open_arena_vpa_prefers_existing_race_db(self) -> None:
+        import shutil
+        import stat
+        import subprocess
+
+        tmp_root = Path("/tmp/opencode/web_tests_metrics")
+        tmp_root.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix="vpa_pref_", dir=str(tmp_root)))
+        try:
+            source = tmp / "match"
+            source.mkdir()
+            (source / "VPA1.DB").write_bytes(b"DB1")
+            (source / "VPA5.DB").write_bytes(b"DB5-REAL")
+            (source / "PLANET.NM").write_text("names", encoding="utf-8")
+            view_root = tmp / "views"
+            view_root.mkdir()
+            seen = tmp / "seen_vpa5.db"
+            wrapper = tmp / "vpa_mock.sh"
+            wrapper.write_text(
+                "#!/usr/bin/env bash\nset -euo pipefail\ndir=\"$2\"\n"
+                f"cp -- \"$dir/VPA5.DB\" {seen}\nexit 0\n"
+            )
+            wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
+            env = os.environ.copy()
+            env["VPA_WRAPPER"] = str(wrapper)
+            env["VGAP_VIEW_DIR"] = str(view_root)
+            env["VPA_KEEP_COPY"] = "1"
+            cmd = [str(ROOT / "scripts/open_arena_vpa.sh"), str(source), "5"]
+            proc = subprocess.run(
+                [sys.executable, "-c",
+                 "import os,pty,sys; rc=pty.spawn(sys.argv[1:]); raise SystemExit(os.waitstatus_to_exitcode(rc) if isinstance(rc,int) else 1)",
+                 *cmd],
+                env=env, capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + "\n" + proc.stderr)
+            self.assertEqual(seen.read_bytes(), b"DB5-REAL")
+            # source untouched
+            self.assertEqual((source / "VPA1.DB").read_bytes(), b"DB1")
+            self.assertEqual((source / "VPA5.DB").read_bytes(), b"DB5-REAL")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_12c_open_arena_vpa_missing_both_errors(self) -> None:
+        import shutil
+        import subprocess
+
+        tmp_root = Path("/tmp/opencode/web_tests_metrics")
+        tmp_root.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix="vpa_miss_", dir=str(tmp_root)))
+        try:
+            source = tmp / "match"
+            source.mkdir()
+            (source / "PLANET.NM").write_text("names", encoding="utf-8")
+            env = os.environ.copy()
+            env["VGAP_VIEW_DIR"] = str(tmp / "views")
+            cmd = [str(ROOT / "scripts/open_arena_vpa.sh"), str(source), "5"]
+            proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertTrue(
+                ("VPA1.DB" in proc.stderr) or ("no VPA" in proc.stderr),
+                proc.stderr,
+            )
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_12_launch_archive_uses_ram_copy_launcher(self) -> None:
         # An archive VPA dir has a database and PLANET.NM.  VPA cannot run on
         # its long path and must not write into the archive, so the viewer
@@ -462,6 +605,209 @@ class ViewerApiTests(unittest.TestCase):
         self.assertEqual(command[0], str(self.module.ARENA_VPA_LAUNCHER))
         self.assertEqual(command[2], "2")
 
+
+
+    def test_20_viewer_database_details_real_db(self) -> None:
+        db = ROOT / "arena/matches/19_dec_006_100t_romq4_romulus4_mp3_std/vpa/VPA1.DB"
+        if not db.exists():
+            self.skipTest("real arena DB fixture not present")
+        response = self.client.get(
+            "/api/viewer/database",
+            params={"path": str(db), "race": 5},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["last_turn"], 100)
+        self.assertEqual(body["race"], 5)
+        self.assertEqual(len(body["races"]), 11)
+        selected = body["selected"]
+        self.assertEqual(selected["race"], 5)
+        self.assertEqual(selected["planets"], 25)
+        self.assertEqual(selected["bases"], 12)
+        self.assertEqual(selected["combat_ships"], 7)
+        self.assertEqual(selected["freighters"], 30)
+        self.assertEqual(selected["mined"]["neutronium"], 61992)
+        self.assertEqual(selected["mined"]["tritanium"], 55326)
+        self.assertEqual(selected["mined"]["duranium"], 73564)
+        self.assertEqual(selected["mined"]["molybdenum"], 73358)
+        self.assertEqual(selected["mined"]["total"], 264240)
+        self.assertEqual(selected["supplies_planets"], 165046)
+        self.assertEqual(selected["supplies_ships"], 877)
+        self.assertEqual(selected["supplies_total"], 165923)
+        self.assertEqual(selected["credits_planets"], 165088)
+        self.assertEqual(selected["credits_ships"], 2356)
+        self.assertEqual(selected["credits_total"], 167444)
+        counts = body["ships"]["counts"]
+        self.assertEqual(counts["military"], 6)
+        self.assertEqual(counts["civilian"], 31)
+        self.assertEqual(counts["warship"], 6)
+        self.assertEqual(counts["alchemy"], 1)
+        self.assertEqual(counts["freighter"], 30)
+        self.assertEqual(counts["total"], 37)
+        # config present
+        mil = body["ships"]["military"]
+        self.assertTrue(mil)
+        self.assertIn("hull", mil[0])
+        self.assertIn("engine", mil[0])
+        self.assertIn("armament", mil[0])
+        self.assertIn("beam_id", mil[0])
+        civ = body["ships"]["civilian"]
+        kinds = {s["kind"] for s in civ}
+        self.assertIn("alchemy", kinds)
+        self.assertIn("freighter", kinds)
+        # totals
+        self.assertEqual(body["totals"]["mined"]["neutronium"], 778081)
+
+    def test_21_viewer_database_details_validation_and_stale_filter(self) -> None:
+        # missing
+        response = self.client.get("/api/viewer/database", params={"path": str(self.base / "nope.DB")})
+        self.assertEqual(response.status_code, 404, response.text)
+        # not db
+        txt = self.base / "note.txt"
+        txt.write_text("x", encoding="utf-8")
+        response = self.client.get("/api/viewer/database", params={"path": str(txt)})
+        self.assertEqual(response.status_code, 400, response.text)
+
+        # synthetic DB with stale records
+        def dblock(tag: bytes, number: int, payload: bytes) -> bytes:
+            import struct
+            return tag + struct.pack("<IH", len(payload), number) + payload
+
+        def turn(number: int, blocks=(), stamp=b"01-02-200012:34:56", scores=None):
+            import struct
+            payload = b"".join(blocks)
+            score = list(scores) if scores is not None else [0] * 44
+            return (b"TURN" + struct.pack("<IH", len(payload), number)
+                    + stamp.ljust(18, b"\x00") + struct.pack("<44h", *score) + payload)
+
+        def database(*turns, version=6):
+            return b"VPA Database\r\n" + bytes([version]) + b"".join(turns)
+
+        def planet(pid, *, when=2, owner=1, mines=1, factories=2, defense=3,
+                   N=10, T=20, D=30, M=40, colonists=100, supplies=5, funds=7,
+                   Nc=1, Tc=2, Dc=3, Mc=4, natives=9):
+            import struct
+            rec = bytearray(87)
+            struct.pack_into("<h", rec, 0, when)
+            struct.pack_into("<h", rec, 2, when)
+            struct.pack_into("<h", rec, 4, owner)
+            struct.pack_into("<h", rec, 9, mines)
+            struct.pack_into("<h", rec, 11, factories)
+            struct.pack_into("<h", rec, 13, defense)
+            struct.pack_into("<i", rec, 15, N)
+            struct.pack_into("<i", rec, 19, T)
+            struct.pack_into("<i", rec, 23, D)
+            struct.pack_into("<i", rec, 27, M)
+            struct.pack_into("<i", rec, 31, colonists)
+            struct.pack_into("<i", rec, 35, supplies)
+            struct.pack_into("<i", rec, 39, funds)
+            struct.pack_into("<i", rec, 43, Nc)
+            struct.pack_into("<i", rec, 47, Tc)
+            struct.pack_into("<i", rec, 51, Dc)
+            struct.pack_into("<i", rec, 55, Mc)
+            struct.pack_into("<i", rec, 77, natives)
+            return struct.pack("<h", pid) + bytes(rec)
+
+        def base(pid, *, owner=1, defense=10, fighters=20, El=3, Hl=4, Wl=5, Tl=6):
+            import struct
+            rec = bytearray(154)
+            struct.pack_into("<h", rec, 0, owner)
+            struct.pack_into("<h", rec, 2, defense)
+            struct.pack_into("<h", rec, 6, El)
+            struct.pack_into("<h", rec, 8, Hl)
+            struct.pack_into("<h", rec, 10, Wl)
+            struct.pack_into("<h", rec, 12, Tl)
+            struct.pack_into("<h", rec, 132, fighters)
+            return struct.pack("<h", pid) + bytes(rec)
+
+        def ship(sid, *, when=2, owner=1, hull=15, El=1, Wl=0, weapons=0, Tl=0, launchers=0, TFnum=0, bays=0, Sup=11, credits=13, name="FREIGHTER"):
+            import struct
+            rec = bytearray(121)
+            struct.pack_into("<h", rec, 0, when)
+            struct.pack_into("<h", rec, 2, owner)
+            struct.pack_into("<h", rec, 17, El)
+            struct.pack_into("<h", rec, 19, hull)
+            struct.pack_into("<h", rec, 21, Wl)
+            struct.pack_into("<h", rec, 23, weapons)
+            struct.pack_into("<h", rec, 25, bays)
+            struct.pack_into("<h", rec, 27, Tl)
+            struct.pack_into("<h", rec, 29, TFnum)
+            struct.pack_into("<h", rec, 31, launchers)
+            name_b = name.encode("ascii")[:20].ljust(20, b"\x00")
+            rec[45:65] = name_b
+            struct.pack_into("<h", rec, 73, Sup)
+            struct.pack_into("<h", rec, 105, credits)
+            return struct.pack("<h", sid) + bytes(rec)
+
+        # turn 2 is last; include stale records with when=1
+        plan_block = dblock(b"PLAN", 3, planet(1, when=2, owner=1, N=10, T=20, D=30, M=40, Nc=1,Tc=2,Dc=3,Mc=4, supplies=5, funds=7, colonists=100, natives=9)
+                             + planet(2, when=1, owner=1, N=999, T=999, D=999, M=999, Nc=99,Tc=99,Dc=99,Mc=99, supplies=999, funds=999, colonists=999, natives=999)
+                             + planet(3, when=2, owner=2, N=1, T=1, D=1, M=1, colonists=1))
+        base_block = dblock(b"BASE", 2, base(1, owner=1, defense=10, fighters=20, El=3, Hl=4, Wl=5, Tl=6)
+                            + base(2, owner=1, defense=2, fighters=3, El=9, Hl=1, Wl=2, Tl=3))
+        ship_block = dblock(b"SHIP", 4,
+                            ship(1, when=2, owner=1, hull=15, El=1, Sup=11, credits=13, name="FREIGHTER A")  # freighter
+                            + ship(2, when=1, owner=1, hull=15, El=1, Sup=999, credits=999, name="STALE")   # stale
+                            + ship(3, when=2, owner=1, hull=5, El=2, Wl=2, weapons=4, bays=0, Sup=1, credits=2, name="WARSHIP")  # nebula cruiser, warship
+                            + ship(4, when=2, owner=1, hull=105, El=1, Sup=0, credits=0, name="MERLIN"))      # alchemy
+        # scores: 11 races * 4 ints (planets, combat_ships, freighters, bases)
+        scores = [0] * 44
+        # race 1 (index 0): planets=1, combat=2 (warship+alchemy), freighters=1, bases=2
+        scores[0:4] = [1, 2, 1, 2]
+        db_bytes = database(turn(1), turn(2, (plan_block, base_block, ship_block), scores=scores))
+        db_path = self.base / "synthetic" / "VPA1.DB"
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        db_path.write_bytes(db_bytes)
+
+        response = self.client.get("/api/viewer/database", params={"path": str(db_path), "race": 1})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["last_turn"], 2)
+        s = body["selected"]
+        self.assertEqual(s["race"], 1)
+        # stale PLAN excluded: only planet 1 counts
+        self.assertEqual(s["planets"], 1)
+        self.assertEqual(s["score"], 271)
+        self.assertEqual(s["bases"], 2)
+        self.assertEqual(s["combat_ships"], 2)
+        self.assertEqual(s["freighters"], 1)
+        self.assertEqual(s["colonies"], 1)
+        self.assertEqual(s["mined"]["neutronium"], 10)
+        self.assertEqual(s["mined"]["tritanium"], 20)
+        self.assertEqual(s["mined"]["duranium"], 30)
+        self.assertEqual(s["mined"]["molybdenum"], 40)
+        self.assertEqual(s["mined"]["total"], 100)
+        self.assertEqual(s["ground"]["neutronium"], 1)
+        self.assertEqual(s["supplies_planets"], 5)
+        self.assertEqual(s["credits_planets"], 7)
+        # stale SHIP excluded
+        self.assertEqual(s["ships_total"], 3)
+        self.assertEqual(s["supplies_ships"], 12)
+        self.assertEqual(s["credits_ships"], 15)
+        self.assertEqual(s["supplies_total"], 17)
+        self.assertEqual(s["credits_total"], 22)
+        # tech max from bases
+        self.assertEqual(s["tech"], {"e": 9, "h": 4, "w": 5, "t": 6})
+        self.assertEqual(s["base_defense"], 12)
+        self.assertEqual(s["base_fighters"], 23)
+        counts = body["ships"]["counts"]
+        self.assertEqual(counts["total"], 3)
+        self.assertEqual(counts["military"], 1)
+        self.assertEqual(counts["civilian"], 2)
+        self.assertEqual(counts["alchemy"], 1)
+        self.assertEqual(counts["freighter"], 1)
+        # ship config
+        military = body["ships"]["military"]
+        self.assertEqual(len(military), 1)
+        self.assertEqual(military[0]["hull"], "NEBULA CLASS CRUISER")
+        self.assertIn("X-Ray Laser", military[0]["armament"])
+        self.assertEqual(military[0]["weapons"], 4)
+        civilian = body["ships"]["civilian"]
+        names = [c["name"] for c in civilian]
+        self.assertIn("FREIGHTER A", names)
+        self.assertNotIn("STALE", names)
+        kinds = {c["kind"] for c in civilian}
+        self.assertEqual(kinds, {"freighter", "alchemy"})
 
 
 @unittest.skipIf(TestClient is None, "web dependencies are not installed")

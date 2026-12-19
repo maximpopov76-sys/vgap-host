@@ -108,6 +108,12 @@ export const api = {
       `/api/viewer/report?path=${encodeURIComponent(path)}` +
         (root ? `&root=${encodeURIComponent(root)}` : '')
     ),
+  viewerDatabaseDetails: (path, race) => {
+    const params = new URLSearchParams();
+    params.set('path', path);
+    if (race) params.set('race', String(race));
+    return request(`/api/viewer/database?${params.toString()}`);
+  },
   viewerLogs: (path, race) =>
     request(
       `/api/viewer/logs?path=${encodeURIComponent(path)}` +

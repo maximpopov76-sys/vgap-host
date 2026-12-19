@@ -75,18 +75,20 @@ fi
 
 if [[ -d "$match/vpa" ]]; then
     source="$match/vpa"
-elif [[ -f "$match/VPA1.DB" || -f "$match/vpa1.db" ]]; then
+elif find "$match" -maxdepth 1 -iname "VPA${race}.DB" -print -quit | grep -q .      || find "$match" -maxdepth 1 -iname "VPA1.DB" -print -quit | grep -q .; then
     source="$match"
 else
-    echo "open_arena_vpa: $match has no vpa/ directory and no VPA1.DB" >&2
+    echo "open_arena_vpa: $match has no vpa/ directory and no VPA${race}.DB or VPA1.DB" >&2
     exit 2
 fi
 
 if ! find "$source" -maxdepth 1 -iname "VPA${race}.DB" -print -quit | grep -q .; then
-    echo "open_arena_vpa: $source has no VPA${race}.DB" >&2
-    echo "  available:" >&2
-    ls "$source" | grep -iE '^vpa[0-9]+\.db$' | sed 's/^/    /' >&2 || true
-    exit 2
+    if ! find "$source" -maxdepth 1 -iname "VPA1.DB" -print -quit | grep -q .; then
+        echo "open_arena_vpa: $source has no VPA${race}.DB and no VPA1.DB fallback" >&2
+        echo "  available:" >&2
+        ls "$source" | grep -iE '^vpa[0-9]+\.db$' | sed 's/^/    /' >&2 || true
+        exit 2
+    fi
 fi
 if ! find "$source" -maxdepth 1 -iname PLANET.NM -print -quit | grep -q .; then
     echo "open_arena_vpa: $source has no PLANET.NM; VPA cannot start" >&2
@@ -121,6 +123,16 @@ cleanup() {
 trap cleanup EXIT
 
 cp -a -- "$source/." "$view/"
+if ! find "$view" -maxdepth 1 -iname "VPA${race}.DB" -print -quit | grep -q .; then
+    vpa1_src="$(find "$view" -maxdepth 1 -iname "VPA1.DB" -print -quit || true)"
+    if [[ -n "$vpa1_src" ]]; then
+        cp -- "$vpa1_src" "$view/VPA${race}.DB"
+        echo "open_arena_vpa: VPA1.DB -> VPA${race}.DB (race ${race})" >&2
+    else
+        echo "open_arena_vpa: $view has no VPA${race}.DB and no VPA1.DB fallback" >&2
+        exit 2
+    fi
+fi
 echo "open_arena_vpa: $source -> $view (VPA${race}.DB)" >&2
 
 # Old arena archives can contain raw RSTs whose stamp/password differ from the

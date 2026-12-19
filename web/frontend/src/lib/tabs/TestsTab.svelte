@@ -25,6 +25,11 @@
   let miniStandReportPath = '';
   let miniStandReportLoading = false;
 
+  let details = null;
+  let detailsError = '';
+  let detailsLoading = false;
+  let detailsPath = '';
+
   function notify(text, kind = 'info') {
     message = text;
     messageKind = kind;
@@ -145,30 +150,56 @@
     );
   }
 
-  async function open(db) {
-    selected = db;
-    race = db.race || 1;
-    report = null;
-    launchText = '';
+  async function loadDetails(db, selectedRace) {
+    if (!db) return;
+    detailsLoading = true;
+    detailsError = '';
+    const path = db.path;
+    detailsPath = path;
     try {
-      report = await api.viewerReport(
-        db.path,
-        rootInfo ? rootInfo.path : null
-      );
+      const result = await api.viewerDatabaseDetails(path, selectedRace);
+      if (detailsPath === path && selected && selected.path === path) {
+        details = result;
+        race = Number(result.race || selectedRace || race || 1);
+      }
     } catch (error) {
-      notify(error.message, 'error');
+      if (detailsPath === path) {
+        details = null;
+        detailsError = error.message || String(error);
+      }
+    } finally {
+      if (detailsPath === path) detailsLoading = false;
     }
   }
 
-  async function launch(db) {
+  async function onRaceChange() {
+    if (selected) await loadDetails(selected, Number(race));
+  }
+
+  async function open(db) {
+    selected = db;
+    race = Number(db.race || 1);
+    report = null;
+    launchText = '';
+    details = null;
+    detailsError = '';
+    const detailsPromise = loadDetails(db, race);
+    try {
+      report = await api.viewerReport(db.path, rootInfo ? rootInfo.path : null);
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+    await detailsPromise;
+  }
+
+  async function launch(db, raceOverride = null) {
     if (!db) return;
+    const launchRace = Number(raceOverride || race || db.race || 1);
     busy = true;
     try {
-      const result = await api.viewerLaunch(
-        db.directory,
-        Number(race || db.race || 1),
-        false
-      );
+      selected = db;
+      race = launchRace;
+      const result = await api.viewerLaunch(db.directory, launchRace, false);
       const command = (result.launch.command || []).join(' ');
       const lines = [`$ ${command}`];
       if (result.launch.message) {
@@ -187,9 +218,21 @@
     }
   }
 
+  async function launchDbRace(db, raceNumber) {
+    selected = db;
+    race = Number(raceNumber);
+    launchText = '';
+    await launch(db, raceNumber);
+  }
+
   function shortDir(path) {
     const parts = String(path || '').split('/').filter(Boolean);
     return parts.slice(-2).join('/') || '/';
+  }
+
+  function fmtNum(value) {
+    const n = Number(value ?? 0);
+    return Number.isFinite(n) ? n.toLocaleString('ru-RU') : String(value ?? '—');
   }
 
   onMount(() => scan(''));
@@ -431,17 +474,18 @@
               <button class="ghost small-button" on:click={() => open(db)}>
                 Просмотр
               </button>
-              <button
-                class="primary small-button"
-                disabled={busy}
-                on:click={() => {
-                  selected = db;
-                  race = db.race || 1;
-                  launch(db);
-                }}
-              >
-                Запуск VPA
-              </button>
+              <div class="race-launch-buttons" aria-label="Запуск VPA по расе">
+                {#each races as item (item)}
+                  <button
+                    class="ghost small-button race-launch"
+                    disabled={busy}
+                    title={`Запустить VPA раса ${item}`}
+                    on:click={() => launchDbRace(db, item)}
+                  >
+                    {item}
+                  </button>
+                {/each}
+              </div>
             </td>
           </tr>
         {:else}
@@ -466,18 +510,176 @@
     <div class="viewer-actions">
       <label class="race-pick">
         <span>Раса</span>
-        <select bind:value={race} disabled={busy}>
+        <select bind:value={race} disabled={busy || detailsLoading} on:change={onRaceChange}>
           {#each races as item (item)}
             <option value={item}>{item}</option>
           {/each}
         </select>
       </label>
-      <button class="primary" on:click={() => launch(selected)} disabled={busy}>
+      <button class="primary" on:click={() => launch(selected, Number(race))} disabled={busy}>
         Запустить vpa {race} …
       </button>
+      {#if detailsLoading}
+        <span class="muted small">Загрузка метрик…</span>
+      {/if}
     </div>
 
-    {#if selected.metrics}
+    {#if detailsError}
+      <p class="muted small">Детали базы недоступны: {detailsError}</p>
+    {/if}
+
+    {#if details}
+      <div class="metrics-summary">
+        <span>Ход: <b>{details.last_turn}</b></span>
+        <span>Раса: <b>{details.race}</b></span>
+        <span>Счёт: <b>{fmtNum(details.selected?.score)}</b></span>
+        <span>Планеты: <b>{fmtNum(details.selected?.planets)}</b></span>
+        <span>Базы: <b>{fmtNum(details.selected?.bases)}</b></span>
+        <span>Корабли: <b>{fmtNum(details.selected?.ships_total)}</b></span>
+      </div>
+
+      <div class="detail-block">
+        <h3>Сводка по расе {details.race}</h3>
+        <p class="small">
+          Добыто: топливо (N) <b>{fmtNum(details.selected?.mined?.neutronium)}</b>,
+          тританиум <b>{fmtNum(details.selected?.mined?.tritanium)}</b>,
+          дураниум <b>{fmtNum(details.selected?.mined?.duranium)}</b>,
+          молибден <b>{fmtNum(details.selected?.mined?.molybdenum)}</b>,
+          всего <b>{fmtNum(details.selected?.mined?.total)}</b>.
+        </p>
+        <p class="small">
+          В наличии: supplies <b>{fmtNum(details.selected?.supplies_total)}</b>
+          (планеты {fmtNum(details.selected?.supplies_planets)} + корабли {fmtNum(details.selected?.supplies_ships)}),
+          кредиты <b>{fmtNum(details.selected?.credits_total)}</b>
+          (планеты {fmtNum(details.selected?.credits_planets)} + корабли {fmtNum(details.selected?.credits_ships)}).
+        </p>
+      </div>
+
+      <div class="db-table">
+        <table class="scores-table wide-table">
+          <thead>
+            <tr>
+              <th>Race</th>
+              <th>Score</th>
+              <th>Planets</th>
+              <th>Colonies</th>
+              <th>Bases</th>
+              <th>Ships</th>
+              <th>Warships</th>
+              <th>Freighters</th>
+              <th>Factories</th>
+              <th>Mines</th>
+              <th>Defense</th>
+              <th>Base def</th>
+              <th>Supplies</th>
+              <th>Credits</th>
+              <th>Colonists</th>
+              <th>Natives</th>
+              <th>Population</th>
+              <th>Tech E/H/W/T</th>
+              <th>Mined N</th>
+              <th>Tritanium</th>
+              <th>Duranium</th>
+              <th>Molybdenum</th>
+              <th>Mined total</th>
+              <th>Ground N/T/D/M</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each details.races as item (item.race)}
+              <tr class:active={item.race === details.race}>
+                <td>{item.race}</td>
+                <td>{fmtNum(item.score)}</td>
+                <td>{fmtNum(item.planets)}</td>
+                <td>{fmtNum(item.colonies)}</td>
+                <td>{fmtNum(item.bases)}</td>
+                <td>{fmtNum(item.ships_total)}</td>
+                <td>{fmtNum(item.combat_ships)}</td>
+                <td>{fmtNum(item.freighters)}</td>
+                <td>{fmtNum(item.factories)}</td>
+                <td>{fmtNum(item.mines)}</td>
+                <td>{fmtNum(item.defense_posts)}</td>
+                <td>{fmtNum(item.base_defense)}</td>
+                <td>{fmtNum(item.supplies_total)}</td>
+                <td>{fmtNum(item.credits_total)}</td>
+                <td>{fmtNum(item.colonists)}</td>
+                <td>{fmtNum(item.natives)}</td>
+                <td>{fmtNum(item.population)}</td>
+                <td>{item.tech.e}/{item.tech.h}/{item.tech.w}/{item.tech.t}</td>
+                <td>{fmtNum(item.mined.neutronium)}</td>
+                <td>{fmtNum(item.mined.tritanium)}</td>
+                <td>{fmtNum(item.mined.duranium)}</td>
+                <td>{fmtNum(item.mined.molybdenum)}</td>
+                <td>{fmtNum(item.mined.total)}</td>
+                <td>{fmtNum(item.ground.neutronium)}/{fmtNum(item.ground.tritanium)}/{fmtNum(item.ground.duranium)}/{fmtNum(item.ground.molybdenum)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="detail-block">
+        <h3>Военные корабли ({details.ships.counts.military})</h3>
+        {#if details.ships.military.length}
+          <div class="db-table">
+            <table class="ships-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Корпус</th>
+                  <th>Двигатель</th>
+                  <th>Вооружение</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each details.ships.military as ship (ship.id)}
+                  <tr>
+                    <td>{ship.id}</td>
+                    <td title={`Hull ${ship.hull_id}`}>{ship.hull}</td>
+                    <td title={`Engine ${ship.engine_id}`}>{ship.engine}</td>
+                    <td>{ship.armament}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <p class="muted small">Военных кораблей нет.</p>
+        {/if}
+      </div>
+
+      <div class="detail-block">
+        <h3>Гражданские корабли ({details.ships.counts.civilian})</h3>
+        {#if details.ships.civilian.length}
+          <div class="db-table">
+            <table class="ships-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Тип</th>
+                  <th>Корпус</th>
+                  <th>Двигатель</th>
+                  <th>Вооружение</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each details.ships.civilian as ship (ship.id)}
+                  <tr>
+                    <td>{ship.id}</td>
+                    <td>{ship.kind}</td>
+                    <td title={`Hull ${ship.hull_id}`}>{ship.hull}</td>
+                    <td title={`Engine ${ship.engine_id}`}>{ship.engine}</td>
+                    <td>{ship.armament}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <p class="muted small">Гражданских кораблей нет.</p>
+        {/if}
+      </div>
+    {:else if selected.metrics}
       <div class="metrics-summary">
         <span>Ходов: <b>{selected.metrics.turns}</b></span>
         <span>
@@ -616,6 +818,8 @@
   .row-actions {
     display: flex;
     gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
   .detail-path {
     overflow: hidden;
@@ -676,5 +880,32 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+  }
+  .race-launch-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+  }
+  .race-launch {
+    min-width: 1.8rem;
+    padding: 2px 6px;
+    text-align: center;
+  }
+  .detail-block {
+    margin: 0.75rem 0;
+  }
+  .detail-block h3 {
+    margin: 0 0 0.4rem;
+    font-size: 0.95rem;
+  }
+  .detail-block p {
+    margin: 0.2rem 0;
+  }
+  .wide-table th,
+  .wide-table td,
+  .ships-table th,
+  .ships-table td {
+    white-space: nowrap;
   }
 </style>

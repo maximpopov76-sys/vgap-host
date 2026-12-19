@@ -282,3 +282,61 @@
     1=друг/допустимый.
 - **Решение:** пока нет — ждём отчёт по военной логике Romulus для
   сравнения и решения по модулю.
+
+### 2026-12-19 — новые указания пользователя: полный цикл до RomQ_bot и проб
+
+- **Цель:** завершить сравнение Romulus × The Q по всем разделам
+  (экономика, война, постройка кораблей, выбор целей/маршрутов, дипломатия,
+  разведка, расовые профили), собрать список улучшений, пропатчить
+  Romulus в нового гибрида **RomQ_bot**, затем прогнать пробы:
+  1. 50 ходов: Romulus (1,3,6,9,7) vs RomQ (2,4,8,10,11);
+  2. 50 ходов, зеркально: RomQ (1,3,6,9,7) vs Romulus (2,4,8,10,11),
+     вселенная — полная копия первой пробы (те же начальные условия);
+  3. 100 ходов: RomQ (1,2,10,11), Romulus (1,6,7,9), mpBot (3,4,5) —
+     **в расах пересечение (раса 1) и пропуск расы 8; требуется
+     уточнение у пользователя**;
+  по окончании — анализ действий (сходимость к верхнему действию и т.д.),
+  метрики, общая база VPA для всех проб.
+- **Правило:** Romulus как бот сохраняем отдельно; RomQ_bot — отдельный
+  гибридный бинарник/лаунчер на базе Romulus; код меняем после списка
+  улучшений, с тестами.
+- **Текущее состояние:** военный модуль — ждём отчёт Romulus; запускаю
+  параллельно модуль «Движение/топливо/маршруты/цели».
+
+### 2026-12-19 — получен отчёт по военной логике Romulus; финализация модуля
+
+- **Действие:** завершён разбор `ROMULUS-MILITARY-LOGIC.md` (232 строки,
+  субагент DeepSeek 4.1 Flash free); сверен с `THEQ-MILITARY-LOGIC.md`.
+- **Что выяснено:**
+  - Romulus: явная таксономия классов/ролей (`shipclas`) и селекторы
+    корпусов; `FleetModifier`/`hulldemand`; `chooseHull` ставит
+    freighter/alchemy выше обычных warship; `resourceState`;
+    `loadTorps/loadFighters/loadSupplies/fixShips/refit/recycle`; богатая
+    миссионная логика (`shortIntercept` только при FP>цели, `nastyShip`,
+    `targetShip`, `respond`, BG, defense zones, minelayers/minesweep,
+    ion-storm escape, tanker/maintenance/terraform/transport/alchemy).
+  - Обнаружен баг Romulus: `aggressive` объявлен, но нигде не
+    присваивается → ветки атаки планет фактически мертвы (высокая
+    уверенность по коду; поведение — гипотеза).
+  - The Q: централизованный MEMO-план; `Planetary Firepower Check`
+    (distance/relation, радиусы 3600/850/1650/3400); рейтинг корпусов
+    `memo[33]>5`; torp target `(memo35+memo34)/2`, перераспределение по
+    tube; readiness check/догрузка supplies до `damage*5`; Privateer
+    rob/tow; mission 3 fcode mdq/md1; Default Mission по firepower-порогу;
+    Enemy Set ≤870; threat mark 830; fcode ATT/NUK/mkt (2000);
+    расовые корпуса/квоты.
+- **Решение по модулю «Военные корабли / миссии / оборона»:**
+  - **Победитель — Romulus** как исполнимая военная система (богаче роли,
+  maintenance/refit/recycle/BG/мины/шторма/защита; эмпирика probe2:
+  10–13 баз, ~32 корабля, 10.8 warships, score 7433 против 1 базы/8
+  кораблей/616 у The Q).
+  - **Берём из The Q:** глобальную firepower/threat-оценку; torp
+  target/redistribution/readiness/repair-supplies; default-mission по
+  firepower-порогу; threat-gated fighters/defense/tech; расовые корпуса
+  как policy-слой; исправить мёртвую ветку `aggressive`/атаки планет
+  Romulus с контролируемым A/B.
+  - **Не берём:** host-side правки боя, непрозрачные scoring-helper'ы,
+  случайные fcode/jitter/fallback enemy 6 без проверки.
+  - Детали — `ROMULUS-THEQ-MILITARY-COMPARISON.md`.
+- **Следующее действие:** модуль «Движение/топливо/маршруты/выбор целей»;
+  параллельно готовить список улучшений для RomQ_bot.

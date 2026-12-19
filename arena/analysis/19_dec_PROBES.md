@@ -116,3 +116,8 @@ python -m bots.tools.probe_metrics arena/matches/<архив> \
   --md-out arena/matches/<архив>/PROBE-REPORT.md --trajectory \
   --timings-json arena/matches/<архив>/probe_timings.json
 ```
+
+## Пробы RomQ_bot (Romulus × RomQ, 19_dec_004/005)
+
+Отдельный отчёт: `19_dec_ROMQ_PROBES.md` (50 ходов, seed 1001, зеркальная
+вселенная; RomQ_bot v1; метрики, анализ действий, A/B, VPA-базы).

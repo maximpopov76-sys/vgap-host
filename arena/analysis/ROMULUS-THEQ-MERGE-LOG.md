@@ -498,3 +498,22 @@
   применить I-01..I-03, собрать `romq_bot`, smoke-тест; (2) поддержка
   RomQ/Romulus как мест арены, `--mp-driver`, `--extra-seat romq`,
   `--save-initial-game`/`--init-from` для копии вселенной, тесты.
+
+### 2026-12-19 — RomQ_bot v1 собран (I-01..I-03)
+
+- **Действие:** субагент DeepSeek 4.1 Flash free создал
+  `bots/tournament/romq-native/` (копия Romulus native) и применил
+  I-01..I-03; `build/romq_bot` собран, оригинальный `romulus-native`
+  не изменён (sha256 `8f535447…`).
+- **Патчи:**
+  - I-01 `shiputil.pas` `attackShip`: вектор перехвата `ix-x, iy-y`;
+    fallback при нехватке топлива на `home=nearestOwnedWorld(ix,iy)` (или
+    nearestOwnedWorld(x,y)), а не на `wf`; удалён мёртвый `nrtd`;
+  - I-02 `diplo.pas`: `resetDip` агрессивный=false; в `doDiplomacy`
+    `aggressive := (ch>0) and (warready>=45)`;
+  - I-03 `bases.pas` `upgradeTech`: до хода 15 cap 6 без резерва (как
+    Romulus), с хода 15 cap 10 с резервом 150 mc.
+- **Smoke:** `run_romq_native.sh` на копии turn-51 игры: все 11 TRN
+  сгенерированы, PHost принял ход 51→52; на исходном Romulus та же игра
+  тоже проходит; TRN отличаются (ожидаемо).
+- **Статус:** код готов; ожидается поддержка арены (субагент), затем пробы.

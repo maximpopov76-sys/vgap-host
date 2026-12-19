@@ -375,3 +375,37 @@
     enemy ≤870 от ship+waypoint; threat mark 0xe9a5 ≤830.
   - Не найдено: `45*var22+var23`, storm/ion/mine-avoidance в movement.
 - **Решение:** пока нет — ждём отчёт по движению Romulus для сравнения.
+
+### 2026-12-19 — получен отчёт по движению Romulus; финализация модуля
+
+- **Действие:** завершён разбор `ROMULUS-MOVEMENT-LOGIC.md` (201 строка,
+  субагент DeepSeek 4.1 Flash free); сверен с `THEQ-MOVEMENT-LOGIC.md`.
+- **Что выяснено (Romulus):**
+  - шаг `warp^2`, waypoint через свои планеты (`setWaypointP`, конус <45°),
+    `setWaypointS`; перехват `shortIntercept` 1 ход (FP>цели),
+    `distanceToIntercept` до 19 ходов с возвратным плечом, `attackShip`
+    rtd+fuel gate;
+  - точная формула топлива `(dist*mass*eff)/(warp^2*100000)` (meteor /2,
+    cloak-доплата), `fuelCheck`: снять cloak → min warp → retreat к
+    nearestOwnedWorld → speed0/action7; tanker/rescue/emergency;
+  - minefield/web/ion-storm escape, deliberate minesweep, anti-stall, BG
+    только при физическом рандеву; гравитации/гиперпрыжка нет;
+  - цели: `findTargetShip` FP/масса/дистанция, патруль к своей планете
+    ближе к цели, `nastyShip` (только если цель сильнее maxfp),
+    distress/attackData; топливный pre-check почти отсутствует;
+  - квирки: `dx=x-ix, dy=y-iy` в attackShip (инверсия), reuse `wf` —
+    проверить/исправить в RomQ.
+- **Решение по модулю «Движение/топливо/маршруты/цели»:**
+  - **Победитель — Romulus** (физика топлива, перехват, retreat/танкеры,
+    мины/шторма, BG/anti-stall).
+  - **Из The Q берём:** HYP hull 51/77/87 (dist>=2000, fuel+51, fcode HYP,
+    warp1); ETA/обрезку waypoint (warp^2*10 +9, ×2 hull44..46);
+    range/rating/threat-семантику выбора целей (engine^2*10, memo[33],
+    relation==0, radius 870/830) + топливный pre-check достижимости;
+    финальный fuel safety-pass (need 1/min(26,maxFuel), warp 0..9);
+    геометрический обход/промежуточную планету по ETA — кандидат A/B.
+  - **Не берём:** jitter, host-side, непроверенные memo-поля и
+    отсутствие storm/mine-логики.
+  - Детали — `ROMULUS-THEQ-MOVEMENT-COMPARISON.md`.
+- **Следующее действие:** модуль «Дипломатия, разведка/исследование и
+  расовые профили»; затем список улучшений и патчи RomQ_bot.

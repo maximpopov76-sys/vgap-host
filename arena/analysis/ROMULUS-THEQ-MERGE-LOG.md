@@ -134,3 +134,37 @@
   кандидат на следующий слой, а не замена контура.
 - **Ожидается:** отчёт по экономике The Q (`THEQ-ECONOMY-LOGIC.md`) для
   финальной сверки; затем модуль «Колонизация / экспансия».
+
+### 2026-12-19 — получен отчёт по экономике The Q; финализация модуля
+
+- **Действие:** завершён разбор The Q (`THEQ-ECONOMY-LOGIC.md`, 243 строки,
+  субагент DeepSeek 4.1 Flash free), сверен с `ROMULUS-ECONOMY-LOGIC.md`.
+- **Что добавилось:**
+  - Налоговая формула The Q `0xe54e` близка к Romulus
+    (`target=1000-sqrt(colonists)-(mines+factories)/3-3*abs(temp-50)`, пороги
+    счастья 70/40, отдельная ветка Crystals), плюс финальный clamp
+    `base=natives*SPI/5000` и Cyborg-правило; Romulus сильнее в защитах
+    роста/дохода/молодых колоний.
+  - The Q сильнее в **тех-целях и бюджете апгрейда**: `current*100` из
+    `money+supplies-reserve`, цели по `var7/8/12/14/25`; Romulus
+    `upgradeTech` ограничен 6 и тратит только credits.
+  - The Q: явная таблица `var1..var14` для 11 рас, threat-gated
+    защита/техи (радиусы 830/2000), Spare Resources (factories>20 →
+    supplies/cash на фрахтовщик до 10000), Final Fuel из `planet.neu`,
+    планирование минералов `0x11c08` (fcode alm/alt/ald, радиус 830).
+  - В арене The Q host-side логистика/колонизация не материализуется
+    (1–3 планеты, 1000 колонистов на борту), бюджетные отсечки
+    714–1342 skipped HOST-полей на расу.
+- **Решение (финальное для модуля «Экономическое развитие»):**
+  основа — **Romulus closed-loop**; точечно берём из The Q: (1) тех-цели и
+  бюджет с резервом, (2) native-tax/Cyborg/Crystals формулы поверх
+  Romulus-защит, (3) `var1..var14` как расовый policy-слой, (4) Spare
+  Resources и кластерный спрос/предложение/радиусы — кандидаты A/B,
+  (5) threat-gated защиту/техи, (6) финальный fuel safety-pass.
+  Не берём host-side правки HOST, модель цен The Q, 1000-колонистные
+  рейсы без выгрузки и случайные fcode-ветки без проверки.
+- **Артефакты:** `ROMULUS-ECONOMY-LOGIC.md`, `THEQ-ECONOMY-LOGIC.md`,
+  `ROMULUS-THEQ-ECONOMY-COMPARISON.md` (раздел 5).
+- **Следующее действие:** модуль «Колонизация / экспансия» — сравнить
+  логику Romulus `colonyFreighter`/target selection против The Q
+  `Utility Ship Assignments`/`processing ship data`/`assigning ship orders`.

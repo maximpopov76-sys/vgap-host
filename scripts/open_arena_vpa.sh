@@ -123,6 +123,24 @@ trap cleanup EXIT
 cp -a -- "$source/." "$view/"
 echo "open_arena_vpa: $source -> $view (VPA${race}.DB)" >&2
 
+# Old arena archives can contain raw RSTs whose stamp/password differ from the
+# replayed GEN state; normalize the RAM copy (never the archive) so VPA opens
+# without "New RST"/"Fed password" prompts.
+vpa_prep_python=""
+if [[ -x "$ROOT/.venv/bin/python" ]]; then
+    vpa_prep_python="$ROOT/.venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+    vpa_prep_python="$(command -v python3)"
+fi
+if [[ -n "$vpa_prep_python" ]]; then
+    if ! PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" \
+        "$vpa_prep_python" -m bots.tools.vpa_prepare "$view" >&2; then
+        echo "open_arena_vpa: warning: VPA view prep failed; VPA may prompt for RST/password" >&2
+    fi
+else
+    echo "open_arena_vpa: warning: python not found for VPA view prep; VPA may prompt for RST/password" >&2
+fi
+
 # VPA is a console application: from a file manager there is no terminal, so
 # it would run invisibly.  A shell invocation keeps the direct path.
 export VPA_LOCK_KEY="$name-race$race"

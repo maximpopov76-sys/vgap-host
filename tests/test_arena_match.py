@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
 import struct
 import sys
 import tarfile
@@ -490,6 +491,128 @@ class ArchiveVpaClientTests(TempDirTest):
         arena.archive_vpa_client(self._client(), target)
         self.assertFalse((target / "stale.db").exists())
         self.assertTrue((target / "VPA1.DB").exists())
+
+    def test_normalizes_rst_password_and_aligns_stamp_to_gen(self):
+        client = self._client()
+        # GEN carries the replay's (patched) stamp and normalized password.
+        gen_stamp = b"12-19-202611:33:48"
+        gen = bytearray(200)
+        gen[: len(gen_stamp)] = gen_stamp
+        gen[108:128] = b"NOPASSWORD" + b" " * 10
+        (client / "GEN1.DAT").write_bytes(gen)
+
+        # Final RST has a different (raw) stamp and an empty password field.
+        final = self.tmp / "final-rst"
+        final.mkdir()
+        rst_stamp = b"12-19-202611:33:13"
+        rst = bytearray(_rst_bytes(rst_stamp, size=200))
+        # password block at base(32)+108 = 140: zeros decode to spaces
+        (final / "player1.rst").write_bytes(rst)
+
+        target = arena.archive_vpa_client(client, self.tmp / "vpa", final_rst=final)
+
+        archived = target / "PLAYER1.RST"
+        self.assertEqual(arena._rst_stamp(archived), gen_stamp)
+        data = archived.read_bytes()
+        # Password was normalized to NOPASSWORD.
+        self.assertEqual(data[140:150], b"NOPASSWORD")
+        # GEN in archive stays normalized/untouched in meaning.
+        archived_gen = (target / "GEN1.DAT").read_bytes()
+        self.assertEqual(archived_gen[:18], gen_stamp)
+        self.assertEqual(archived_gen[108:118], b"NOPASSWORD")
+
+    def test_malformed_final_rst_does_not_crash(self):
+        client = self._client()
+        final = self.tmp / "final-rst"
+        final.mkdir()
+        # Too short / invalid pointer - should be copied as-is, no crash.
+        (final / "player1.rst").write_bytes(b"tiny")
+        target = arena.archive_vpa_client(client, self.tmp / "vpa", final_rst=final)
+        self.assertEqual((target / "PLAYER1.RST").read_bytes(), b"tiny")
+
+
+class PrepareVpaDirTests(TempDirTest):
+    """Old archive copies must open in VPA without unpack/password prompts."""
+
+    def _make_pair(self, directory: Path, race: int = 1) -> tuple[Path, Path]:
+        directory.mkdir(parents=True, exist_ok=True)
+        gen_stamp = b"12-19-202611:33:48"
+        rst_stamp = b"12-19-202611:33:13"
+        gen = bytearray(200)
+        gen[: len(gen_stamp)] = gen_stamp
+        gen[108:128] = b"NOPASSWORD" + b" " * 10
+        gen_path = directory / f"GEN{race}.DAT"
+        gen_path.write_bytes(gen)
+
+        rst = bytearray(_rst_bytes(rst_stamp, size=200))
+        # password block at base(32)+108 = 140: zeros decode to spaces
+        rst_path = directory / f"PLAYER{race}.RST"
+        rst_path.write_bytes(rst)
+        return rst_path, gen_path
+
+    def test_prepare_vpa_dir_fixes_stamp_and_password(self):
+        rst_path, gen_path = self._make_pair(self.tmp / "view")
+        before_gen = gen_path.read_bytes()
+
+        summary = arena.prepare_vpa_dir(self.tmp / "view")
+
+        self.assertIn(1, summary)
+        self.assertTrue(summary[1]["rst_stamp"])
+        self.assertTrue(summary[1]["password"])
+        self.assertEqual(arena._rst_stamp(rst_path), b"12-19-202611:33:48")
+        self.assertEqual(rst_path.read_bytes()[140:150], b"NOPASSWORD")
+        # Normalized GEN stays normalized (idempotent/no semantic change).
+        self.assertEqual(gen_path.read_bytes(), before_gen)
+
+    def test_prepare_vpa_dir_is_idempotent(self):
+        rst_path, _gen_path = self._make_pair(self.tmp / "view")
+        arena.prepare_vpa_dir(self.tmp / "view")
+        after_first = rst_path.read_bytes()
+        summary = arena.prepare_vpa_dir(self.tmp / "view")
+        self.assertEqual(rst_path.read_bytes(), after_first)
+        self.assertFalse(summary[1]["rst_stamp"])
+        self.assertFalse(summary[1]["password"])
+
+    def test_prepare_vpa_dir_does_not_touch_archive_source(self):
+        source = self.tmp / "archive-vpa"
+        self._make_pair(source)
+        source_rst_before = (source / "PLAYER1.RST").read_bytes()
+        view = self.tmp / "view"
+        shutil.copytree(source, view)
+
+        arena.prepare_vpa_dir(view)
+
+        # Source archive is untouched; only the copy is prepared.
+        self.assertEqual((source / "PLAYER1.RST").read_bytes(), source_rst_before)
+        self.assertEqual(arena._rst_stamp(view / "PLAYER1.RST"), b"12-19-202611:33:48")
+
+    def test_prepare_vpa_dir_malformed_files_do_not_crash(self):
+        view = self.tmp / "view"
+        view.mkdir()
+        (view / "PLAYER1.RST").write_bytes(b"tiny")
+        (view / "GEN1.DAT").write_bytes(b"bad")
+        summary = arena.prepare_vpa_dir(view)
+        self.assertEqual((view / "PLAYER1.RST").read_bytes(), b"tiny")
+        self.assertEqual((view / "GEN1.DAT").read_bytes(), b"bad")
+        self.assertIn(1, summary)
+
+    def test_vpa_prepare_cli(self):
+        import subprocess
+        import sys
+
+        view = self.tmp / "view"
+        self._make_pair(view)
+        cmd = [sys.executable, "-m", "bots.tools.vpa_prepare", str(view)]
+        proc = subprocess.run(
+            cmd,
+            cwd=str(Path(__file__).resolve().parents[1]),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(arena._rst_stamp(view / "PLAYER1.RST"), b"12-19-202611:33:48")
+        self.assertEqual((view / "PLAYER1.RST").read_bytes()[140:150], b"NOPASSWORD")
 
 
 # ---------------------------------------------------------------------------

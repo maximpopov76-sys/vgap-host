@@ -1936,6 +1936,95 @@ def _set_rst_stamp(path: Path, stamp: bytes) -> bool:
     return True
 
 
+def _gen_stamp(path: Path) -> bytes | None:
+    """Read the 18-byte VPA timestamp from the start of a GEN file."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return None
+    if len(data) < _VPA_STAMP_SIZE:
+        return None
+    stamp = bytes(data[:_VPA_STAMP_SIZE])
+    try:
+        datetime.strptime(stamp.decode("ascii"), _VPA_STAMP_FORMAT)
+    except (UnicodeDecodeError, ValueError):
+        return None
+    return stamp
+
+
+def _prepare_rst_for_vpa(client_dir: Path, race: int) -> dict[str, bool]:
+    """Normalize one race's RST/GEN for VPA and align RST stamp to GEN.
+
+    Idempotent. Missing/invalid/malformed files are skipped without raising.
+    """
+    changed = {"rst_stamp": False, "password": False}
+    gen = _client_file(client_dir, f"GEN{race}.DAT")
+    rst = _client_file(client_dir, f"player{race}.rst")
+    if gen is not None and rst is not None:
+        gen_stamp = _gen_stamp(gen)
+        rst_stamp = _rst_stamp(rst)
+        if (
+            gen_stamp is not None
+            and rst_stamp is not None
+            and rst_stamp != gen_stamp
+        ):
+            changed["rst_stamp"] = _set_rst_stamp(rst, gen_stamp)
+    # Normalize both RST and GEN (idempotent, no-op when already clean).
+    before_rst = rst.read_bytes() if rst is not None and rst.is_file() else None
+    before_gen = gen.read_bytes() if gen is not None and gen.is_file() else None
+    try:
+        normalize_client_passwords(client_dir, race)
+    except OSError:
+        # Best effort: malformed/unreadable files must not break archive/open.
+        pass
+    rst_after = _client_file(client_dir, f"player{race}.rst")
+    gen_after = _client_file(client_dir, f"GEN{race}.DAT")
+    after_rst = (
+        rst_after.read_bytes()
+        if rst_after is not None and rst_after.is_file()
+        else None
+    )
+    after_gen = (
+        gen_after.read_bytes()
+        if gen_after is not None and gen_after.is_file()
+        else None
+    )
+    changed["password"] = (before_rst != after_rst) or (before_gen != after_gen)
+    return changed
+
+
+def prepare_vpa_dir(
+    client_dir: str | Path, *, races: list[int] | None = None
+) -> dict[int, dict[str, bool]]:
+    """Make a VPA client directory open without interactive prompts.
+
+    For each race (all races with a GEN or RST when *races* is omitted):
+    - normalize the RST/GEN password so VPA does not ask for a Fed password;
+    - align PLAYERx.RST stamp with GENx.DAT stamp so VPA does not treat the
+      RST as a new turn to unpack.
+
+    Idempotent.  Malformed/missing files are skipped without raising.
+    Returns a per-race summary of what changed.
+    """
+    client_dir = Path(client_dir)
+    if races is None:
+        found: set[int] = set()
+        if client_dir.is_dir():
+            for entry in client_dir.iterdir():
+                if not entry.is_file():
+                    continue
+                match = re.match(
+                    r"^(?:player|gen)(\d+)\.(?:rst|dat)$", entry.name, re.I
+                )
+                if match:
+                    found.add(int(match.group(1)))
+        races = sorted(found)
+    summary: dict[int, dict[str, bool]] = {}
+    for race in races:
+        summary[int(race)] = _prepare_rst_for_vpa(client_dir, int(race))
+    return summary
+
+
 def _bump_stamp(previous: bytes) -> bytes:
     """A stamp that differs from *previous* (one second later when possible).
 
@@ -2516,6 +2605,9 @@ def archive_vpa_client(
             ):
                 stale.unlink()
             shutil.copy2(source, target / f"PLAYER{race}.RST")
+            # Align to replay GEN stamp and drop empty password prompts so VPA
+            # opens the archived turn without "New RST" / password dialogs.
+            _prepare_rst_for_vpa(target, race)
     return target
 
 

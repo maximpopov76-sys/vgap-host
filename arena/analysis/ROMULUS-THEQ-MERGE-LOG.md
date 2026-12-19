@@ -340,3 +340,38 @@
   - Детали — `ROMULUS-THEQ-MILITARY-COMPARISON.md`.
 - **Следующее действие:** модуль «Движение/топливо/маршруты/выбор целей»;
   параллельно готовить список улучшений для RomQ_bot.
+
+### 2026-12-19 — запуск модуля «Движение, топливо, маршруты, цели»
+
+- **Действие:** военный модуль закрыт (`2dba446`); запущены субагенты
+  Romulus/The Q по движению/топливу/маршрутам/целеуказанию (waypoint,
+  warp, fuel, range, intercept, retreat/evasion, hyperjump, tanker/rescue,
+  gravity/обход, выбор целей по расстоянию/топливу).
+
+### 2026-12-19 — получен отчёт по движению/топливу The Q
+
+- **Действие:** завершён разбор `THEQ-MOVEMENT-LOGIC.md` (215 строк,
+  субагент DeepSeek 4.1 Flash free).
+- **Что выяснено:**
+  - `Ship Movement` (0x9f28): пред-нормализация `xWay=memo31-x,
+    yWay=memo32-y`; пустая цель → обнуление waypoint/warp; ранний подъём
+    warp (turn<=5), ограничения по hull (`hullspec[46]<100`), урону
+    (`damage-supplies/5`, race2 -50), `memo[45]`.
+  - Геометрия: `dist=distance_x10(0,0,xWay,yWay)`, шаг `warp^2*10` (*2 для
+    hull 44..46, +9 допуск), оценка ходов `ceil` через `0x9c66`, обрезка
+    waypoint `0xa194`, jitter `±2` по X/Y.
+  - **HYP:** hull 51/77/87 при `dist>=2000` и `memo[2]==0` → `fuel+=51`
+    (cap), fcode `HYP`, warp=1.
+  - Маршрут/обход: при `var29>1` промежуточная планета (`nearest_planet`)
+    по числу шагов, иначе геометрический обход (`builtin 0x1a/26`,
+    waypoint относительный); второй проход — safety-pass.
+  - Топливо: `cost=min(round(dist/10),warp^2)` (×2), при `memo[2]==0`
+    fuel+=cost, иначе добор из `planet.neu` у `memo[37]`; Final Fuel:
+    need=1 или `min(26,maxFuel)` при маршруте, добор из своей планеты;
+    враги в движении → `memo[49]=x*10+y`/2; warp 0..9 warning.
+  - Range/цели: `0x2785` range=`engine^2*10` (*2 hull44..46, +30 при
+    `memo[0][148]&&engine>1`); враг выбирается по relation==0, не mission10,
+    не memo30/49, max `memo[33]`, в радиусе range; Enemy Set — nearest
+    enemy ≤870 от ship+waypoint; threat mark 0xe9a5 ≤830.
+  - Не найдено: `45*var22+var23`, storm/ion/mine-avoidance в movement.
+- **Решение:** пока нет — ждём отчёт по движению Romulus для сравнения.

@@ -102,6 +102,7 @@ __all__ = [
     "ALL_RACES",
     "BOT_SEAT_INPUT_FILES",
     "DEFAULT_OUT_DIR",
+    "DEFAULT_ROMQ",
     "DEFAULT_THEQ",
     "DEFAULT_WORK_DIR",
     "MatchConfig",
@@ -126,19 +127,23 @@ __all__ = [
     "estimate_eta",
     "format_duration",
     "format_progress",
+    "init_game_from_template",
     "main",
     "match_id",
     "parse_extra_seat",
     "parse_extra_seats",
     "parse_races",
+    "play_native_bot_seat",
     "play_theq_seat",
     "prepare_client",
     "read_modes",
     "reconcile_state",
     "replay_client_dir",
     "replay_turns",
+    "romq_command",
     "romulus_command",
     "run_match",
+    "save_initial_game_snapshot",
     "seat_plan",
     "seat_score_rows",
     "split_races",
@@ -205,8 +210,12 @@ DEFAULT_ROMULUS = (
 DEFAULT_THEQ = (
     ROOT / "bots" / "tournament" / "theq-native" / "run_theq_native.sh"
 )
-#: Seat drivers understood by the arena: our bot, Romulus, The Q.
-SEAT_DRIVERS: tuple[str, ...] = ("mp", "romulus", "theq")
+#: Native RomQ_bot launcher (arena builds the command line / uses --romq-cmd).
+DEFAULT_ROMQ = (
+    ROOT / "bots" / "tournament" / "romq-native" / "run_romq_native.sh"
+)
+#: Seat drivers understood by the arena.
+SEAT_DRIVERS: tuple[str, ...] = ("mp", "romulus", "theq", "romq")
 DEFAULT_VPA_DIR = ROOT / "VPA"
 
 #: Example: ``[turn 042/100] mp=1234 rom=1100 Δ=+134 | ships 120/100 | 6.7s/turn ETA 06:30``
@@ -323,7 +332,7 @@ def split_races(
     two-seat view; :func:`seat_plan` is the full model that also knows
     about extra seats.
     """
-    if opponent not in ("romulus", "theq", "self"):
+    if opponent not in ("romulus", "theq", "romq", "self"):
         raise MatchError(f"unknown opponent: {opponent!r}")
     mp = tuple(sorted(set(int(race) for race in bot_races)))
     if not mp:
@@ -396,7 +405,12 @@ def seat_plan(config: MatchConfig) -> tuple[Seat, ...]:
     """
     mp_races = parse_races(config.bot_races)
     extras = parse_extra_seats(config.extra_seats)
-    primary_driver = "mp" if config.opponent == "self" else config.opponent
+    mp_driver = getattr(config, "mp_driver", "mp")
+    if mp_driver not in SEAT_DRIVERS:
+        raise MatchError(
+            f"unknown mp driver {mp_driver!r} (choose from mp, romulus, romq)"
+        )
+    primary_driver = mp_driver if config.opponent == "self" else config.opponent
     if primary_driver not in SEAT_DRIVERS:
         raise MatchError(
             f"unknown opponent {config.opponent!r} "
@@ -434,7 +448,7 @@ def seat_plan(config: MatchConfig) -> tuple[Seat, ...]:
         raise MatchError("bot races must not be empty")
 
     seats = [
-        Seat(name="mp", driver="mp", races=mp_races),
+        Seat(name="mp", driver=mp_driver, races=mp_races),
         Seat(name=primary_name, driver=primary_driver, races=primary_races),
         *extra_seats,
     ]
@@ -576,7 +590,7 @@ def build_progress(
 
 
 def _progress_line(progress: dict) -> str:
-    labels = {"romulus": "rom", "theq": "theq"}
+    labels = {"romulus": "rom", "theq": "theq", "romq": "romq"}
     return format_progress(
         turn=progress["turn"],
         turns=progress["turns"],
@@ -691,6 +705,9 @@ class MatchConfig:
     turns: int = 100
     bot_races: tuple[int, ...] = (1, 2, 3, 4, 5, 6)
     opponent: str = "romulus"
+    #: Driver of the primary ``mp`` seat (``mp``, ``romulus`` or ``romq``).
+    #: ``bot_races`` names this seat's races regardless of driver.
+    mp_driver: str = "mp"
     #: Extra seats as ``DRIVER:RACES`` strings (``romulus:2,4`` or
     #: ``theq:6-9``); the primary opponent gets the remaining races.
     extra_seats: tuple[str, ...] = ()
@@ -707,6 +724,12 @@ class MatchConfig:
     #: Override the The Q launcher; supports ``{game}``, ``{sandbox}`` and
     #: ``{fizz}`` placeholders like :func:`romulus_command`.
     theq_cmd: str | None = None
+    #: Override the RomQ launcher; supports {game},{sandbox},{fizz} placeholders.
+    romq_cmd: str | None = None
+    #: Copy a fresh mastered+warm-up game directory here before turn 1.
+    save_initial_game: Path | None = None
+    #: Start from this prepared game directory (turn 1 RSTs) instead of mastering.
+    init_from: Path | None = None
     vpa_replay: bool = True
     resume: bool = False
     force: bool = False
@@ -742,10 +765,18 @@ class MatchConfig:
         # Optional fields stay out of the document when unused, so the saved
         # configuration of a plain two-seat match is byte-identical to the
         # one older archives carry.
+        if self.mp_driver != "mp":
+            data["mp_driver"] = self.mp_driver
         if self.extra_seats:
             data["extra_seats"] = list(self.extra_seats)
         if self.theq_cmd:
             data["theq_cmd"] = self.theq_cmd
+        if self.romq_cmd:
+            data["romq_cmd"] = self.romq_cmd
+        if self.save_initial_game is not None:
+            data["save_initial_game"] = str(self.save_initial_game)
+        if self.init_from is not None:
+            data["init_from"] = str(self.init_from)
         return data
 
 
@@ -761,10 +792,18 @@ def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
         raise MatchError("seed must be an integer")
     if config.seed < 0:
         raise MatchError(f"seed must not be negative, got {config.seed}")
-    if config.opponent not in ("romulus", "theq", "self"):
+    if config.opponent not in ("romulus", "theq", "romq", "self"):
         raise MatchError(
-            f"opponent must be 'romulus', 'theq' or 'self', "
+            f"opponent must be 'romulus', 'theq', 'romq' or 'self', "
             f"got {config.opponent!r}"
+        )
+    if config.mp_driver not in ("mp", "romulus", "romq"):
+        raise MatchError(
+            f"mp_driver must be 'mp', 'romulus' or 'romq', got {config.mp_driver!r}"
+        )
+    if config.opponent == "self" and config.mp_driver != "mp":
+        raise MatchError(
+            "opponent 'self' is only supported with the default mp driver"
         )
     if isinstance(config.bot_workers, bool) or not isinstance(
         config.bot_workers, int
@@ -778,6 +817,10 @@ def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
         raise MatchError(
             f"theq_timeout must be positive, got {config.theq_timeout}"
         )
+    if config.romulus_timeout <= 0:
+        raise MatchError(
+            f"romulus_timeout must be positive, got {config.romulus_timeout}"
+        )
     races = parse_races(config.bot_races)
     # Validates the extra seats and the full 1..11 partition.
     config.extra_seats = tuple(
@@ -788,6 +831,12 @@ def validate_config(config: MatchConfig, root: Path = ROOT) -> MatchConfig:
     seat_plan(config)
     if config.archive_name is not None:
         config.archive_name = validate_archive_name(config.archive_name)
+    if config.init_from is not None:
+        config.init_from = Path(config.init_from).expanduser().resolve()
+        if not config.init_from.is_dir():
+            raise MatchError(f"--init-from directory does not exist: {config.init_from}")
+    if config.save_initial_game is not None:
+        config.save_initial_game = Path(config.save_initial_game).expanduser().resolve()
 
     work = Path(config.work_dir).expanduser().resolve()
     out = Path(config.out_dir).expanduser().resolve()
@@ -873,6 +922,9 @@ def match_id(config: MatchConfig) -> str:
         f"s{config.seed}-t{config.turns}-{config.opponent}"
         f"-r{compress_races(config.bot_races)}-{shiplist or 'std'}"
     )
+    mp_driver = getattr(config, "mp_driver", "mp")
+    if mp_driver != "mp":
+        identifier += f"-mpd{mp_driver}"
     # Extra seats only extend the id when they are used, so the id (and the
     # work directory) of every existing two-seat match stays identical.
     extras = parse_extra_seats(config.extra_seats)
@@ -1167,6 +1219,47 @@ def romulus_command(
     ]
 
 
+def romq_command(
+    config: MatchConfig,
+    staging: Path,
+    sandbox: Path,
+    fizz: Path | None = None,
+) -> list[str]:
+    """Build the RomQ native invocation (same interface as Romulus)."""
+    if config.romq_cmd:
+        parts = shlex.split(config.romq_cmd)
+        replacements = {
+            "{game}": str(staging),
+            "{sandbox}": str(sandbox),
+            "{fizz}": str(fizz) if fizz is not None else "",
+        }
+        for key, value in replacements.items():
+            parts = [part.replace(key, value) for part in parts]
+        return parts
+    return [
+        str(DEFAULT_ROMQ),
+        "-g",
+        str(staging),
+        "-s",
+        str(sandbox),
+        "-k",
+    ]
+
+
+def native_seat_command(
+    config: MatchConfig,
+    driver: str,
+    staging: Path,
+    sandbox: Path,
+    fizz: Path | None = None,
+) -> list[str]:
+    if driver == "romulus":
+        return romulus_command(config, staging, sandbox, fizz)
+    if driver == "romq":
+        return romq_command(config, staging, sandbox, fizz)
+    raise MatchError(f"no native command for driver {driver!r}")
+
+
 def _bot_env() -> dict[str, str]:
     env = dict(os.environ)
     existing = env.get("PYTHONPATH")
@@ -1320,6 +1413,63 @@ def play_bot_seat(
     return time.monotonic() - started
 
 
+def play_native_bot_seat(
+    context: MatchContext,
+    seat_name: str,
+    driver: str,
+    races: tuple[int, ...],
+    turn: int,
+    log,
+    *,
+    run_command_fn=run_command,
+) -> float:
+    """Play one native bot seat (romulus/romq) via its wrapper.
+
+    Staging is recreated each turn (only this seat's RSTs + xyplan.dat). The
+    persistent work directory keeps -k state and receives produced TRNs.
+    """
+    seat = context.sandboxes / seat_name
+    staging = seat / "game"
+    sandbox = seat / "work"
+    _rmtree(staging)
+    staging.mkdir(parents=True, exist_ok=True)
+    sandbox.mkdir(parents=True, exist_ok=True)
+    # Do not clean sandbox/work: wrappers use -k and may keep state.
+    for race in races:
+        source = find_file(context.game, f"player{race}.rst")
+        if source is None:
+            raise MatchError(f"missing RST for race {race} in {context.game}")
+        shutil.copy2(source, staging / f"player{race}.rst")
+    xyplan = find_file(context.game, "xyplan.dat")
+    if xyplan is None:
+        raise MatchError(f"missing xyplan.dat in {context.game}")
+    shutil.copy2(xyplan, staging / "xyplan.dat")
+
+    command = native_seat_command(context.config, driver, staging, sandbox, context.fizz)
+    timeout = context.config.romulus_timeout
+    if driver == "romq" and getattr(context.config, "romq_timeout", None):
+        timeout = context.config.romq_timeout
+    log(f"  {seat_name} seat races {list(races)}: {' '.join(command)}")
+    started = time.monotonic()
+    code, output, seconds = run_command_fn(
+        command,
+        cwd=ROOT,
+        timeout=timeout,
+    )
+    context.logs_dir.mkdir(parents=True, exist_ok=True)
+    (context.logs_dir / f"{seat_name}-turn{turn:03d}.log").write_text(
+        output or "", encoding="utf-8", errors="replace"
+    )
+    if code != 0:
+        label = "Romulus" if driver == "romulus" else "RomQ"
+        raise MatchError(
+            f"{label} ({seat_name}) failed (rc={code}, {seconds:.1f}s):\n"
+            f"{tail(output, 12)}"
+        )
+    log(f"  {seat_name}: rc=0 ({seconds:.2f}s)")
+    return time.monotonic() - started
+
+
 def play_romulus_seat(
     context: MatchContext,
     turn: int,
@@ -1331,41 +1481,15 @@ def play_romulus_seat(
 ) -> float:
     """Play one Romulus seat inside DOSBox; returns the elapsed seconds."""
     races = context.opponent_races if races is None else races
-    seat = context.sandboxes / seat_name
-    staging = seat / "game"
-    sandbox = seat / "work"
-    staging.mkdir(parents=True, exist_ok=True)
-    sandbox.mkdir(parents=True, exist_ok=True)
-    for old in staging.glob("player*.rst"):
-        old.unlink()
-    for race in races:
-        source = find_file(context.game, f"player{race}.rst")
-        if source is None:
-            raise MatchError(f"missing RST for race {race} in {context.game}")
-        shutil.copy2(source, staging / f"player{race}.rst")
-    xyplan = find_file(context.game, "xyplan.dat")
-    if xyplan is None:
-        raise MatchError(f"missing xyplan.dat in {context.game}")
-    shutil.copy2(xyplan, staging / "xyplan.dat")
-
-    command = romulus_command(context.config, staging, sandbox, context.fizz)
-    log(f"  {seat_name} seat races {list(races)}: {' '.join(command)}")
-    started = time.monotonic()
-    code, output, seconds = run_command_fn(
-        command,
-        cwd=ROOT,
-        timeout=context.config.romulus_timeout,
+    return play_native_bot_seat(
+        context,
+        seat_name,
+        "romulus",
+        tuple(races),
+        turn,
+        log,
+        run_command_fn=run_command_fn,
     )
-    (context.logs_dir / f"{seat_name}-turn{turn:03d}.log").write_text(
-        output or "", encoding="utf-8", errors="replace"
-    )
-    if code != 0:
-        raise MatchError(
-            f"Romulus ({seat_name}) failed (rc={code}, {seconds:.1f}s):\n"
-            f"{tail(output, 12)}"
-        )
-    log(f"  {seat_name}: rc=0 ({seconds:.2f}s)")
-    return time.monotonic() - started
 
 
 def theq_command(
@@ -2615,6 +2739,39 @@ def _create_context(config: MatchConfig) -> MatchContext:
     )
 
 
+def copy_game_dir(source: Path, destination: Path) -> None:
+    source = Path(source)
+    destination = Path(destination)
+    if not source.is_dir():
+        raise MatchError(f"game source is not a directory: {source}")
+    if destination.exists():
+        _rmtree(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, destination)
+
+
+def save_initial_game_snapshot(context: MatchContext, destination: Path, log) -> Path:
+    destination = Path(destination)
+    log(f"saving initial game snapshot to {destination}")
+    copy_game_dir(context.game, destination)
+    return destination
+
+
+def init_game_from_template(context: MatchContext, source: Path, log) -> None:
+    source = Path(source)
+    if not source.is_dir():
+        raise MatchError(f"--init-from directory does not exist: {source}")
+    log(f"initialising game from {source} (skipping universe creation/warm-up)")
+    copy_game_dir(source, context.game)
+    actual = read_turn_number(context.game / "nextturn.hst")
+    if actual != 1:
+        raise MatchError(
+            f"--init-from game must be at turn 1 (nextturn.hst==1), got {actual}"
+        )
+    if not rst_files(context.game):
+        raise MatchError(f"--init-from game has no playerN.rst files: {source}")
+
+
 def _create_universe(context: MatchContext, log) -> None:
     log(
         f"mastering a fresh universe in {context.game} "
@@ -2663,13 +2820,14 @@ def _play_seat(
             label=label,
             run_command_fn=run_command_fn,
         )
-    if seat.driver == "romulus":
-        return play_romulus_seat(
+    if seat.driver in ("romulus", "romq"):
+        return play_native_bot_seat(
             context,
+            seat.name,
+            seat.driver,
+            seat.races,
             turn,
             log,
-            races=seat.races,
-            seat_name=seat.name,
             run_command_fn=run_command_fn,
         )
     if seat.driver == "theq":
@@ -3011,7 +3169,12 @@ def run_match(
                 context.work.mkdir(parents=True, exist_ok=True)
                 for sub in ("turns", "logs", "sandboxes"):
                     (context.work / sub).mkdir(parents=True, exist_ok=True)
-                _create_universe(context, log)
+                if config.init_from is not None:
+                    init_game_from_template(context, config.init_from, log)
+                else:
+                    _create_universe(context, log)
+                if config.save_initial_game is not None:
+                    save_initial_game_snapshot(context, config.save_initial_game, log)
                 state = new_state(context)
                 write_json(context.state_path, state)
             else:
@@ -3081,12 +3244,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--opponent",
-        choices=("romulus", "theq", "self"),
+        choices=("romulus", "theq", "romq", "self"),
         default="romulus",
         help=(
             "who plays the primary opponent seat: Romulus in DOSBox, "
-            "The Q (native) or the same bot"
+            "The Q (native), RomQ (native) or the same bot"
         ),
+    )
+    parser.add_argument(
+        "--mp-driver",
+        choices=("mp", "romulus", "romq"),
+        default="mp",
+        help="driver for the mp seat (default mp bot); --bot-races are its races",
     )
     parser.add_argument(
         "--extra-seat",
@@ -3177,6 +3346,27 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--theq-timeout", type=float, default=900.0, help="seconds per The Q run"
     )
+    parser.add_argument(
+        "--romq-cmd",
+        default=None,
+        help=(
+            "override the RomQ launcher; supports {game}, {sandbox} and "
+            "{fizz} placeholders (default: "
+            "bots/tournament/romq-native/run_romq_native.sh)"
+        ),
+    )
+    parser.add_argument(
+        "--save-initial-game",
+        type=Path,
+        default=None,
+        help="copy the mastered warm-up game (turn 1 start state) to this path",
+    )
+    parser.add_argument(
+        "--init-from",
+        type=Path,
+        default=None,
+        help="start from this prepared turn-1 game directory instead of mastering",
+    )
     return parser
 
 
@@ -3186,6 +3376,7 @@ def config_from_args(args: argparse.Namespace) -> MatchConfig:
         turns=args.turns,
         bot_races=parse_races(args.bot_races),
         opponent=args.opponent,
+        mp_driver=getattr(args, "mp_driver", "mp"),
         extra_seats=tuple(args.extra_seats or ()),
         archive_name=args.archive_name,
         shiplist=args.shiplist,
@@ -3193,6 +3384,9 @@ def config_from_args(args: argparse.Namespace) -> MatchConfig:
         out_dir=args.out,
         romulus_cmd=args.romulus_cmd,
         theq_cmd=args.theq_cmd,
+        romq_cmd=getattr(args, "romq_cmd", None),
+        save_initial_game=getattr(args, "save_initial_game", None),
+        init_from=getattr(args, "init_from", None),
         theq_timeout=args.theq_timeout,
         vpa_replay=args.vpa_replay,
         resume=args.resume,

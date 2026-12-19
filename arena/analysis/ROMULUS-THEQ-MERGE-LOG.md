@@ -451,3 +451,34 @@
     Cyborg tax, Crystal temp tax/terraform hull64/mines, Empire большие
     var, Robot/Colony 100/101/72/82, Robot var9=2, Colony var5=4000.
 - **Решение:** пока нет — ждём отчёт по дипломатии/разведке/расам Romulus.
+
+### 2026-12-19 — получен отчёт Romulus по дипломатии/разведке/расам; анализ завершён
+
+- **Действие:** завершён `ROMULUS-DIPLOMACY-SCOUTING-RACES.md` (212 строк,
+  субагент DeepSeek 4.1 Flash free); сверен с
+  `THEQ-DIPLOMACY-SCOUTING-RACES.md`; написано сравнение
+  `ROMULUS-THEQ-DIPLOMACY-SCOUTING-COMPARISON.md`.
+- **Что выяснено (Romulus):**
+  - дипломатия: `dipstate` 0..3, `attitude` 0..1000, isEnemy/intendWar,
+    реакция на атаки/территорию/границы (FP в 200 ly + мины), ceasefire/
+    peace/war/ASSIST/HELP, реальные сообщения $3C и парсинг ROMU/HELP;
+    `setLimits(0..4)`; `aggressive` не присваивается (мёртвые атаки планет);
+  - разведка: карта/кластеры (<82 ly), знание из RST/targets/VCR;
+    `scouted[1..50]` пишется, но не используется; активного explore нет;
+    scout = beam-фрахтовщик moneyTransport; `targdb` до 500 целей,
+    warshipFP для дипломатии;
+  - расы: точечные ветки (Fed refit/Thor/Missouri, Lizard transport,
+    Privateer kill-beams/rob/tow, Borg self-repair, Crystal web/temp,
+    Empire SSD, Robots/Colonies carriers и др.).
+- **Решение по модулю:**
+  - **Дипломатия:** база Romulus (динамика/протокол); из Q — идея
+    relation-маски/разрыва альянса при агрессии, первое объявление и
+    relation-фильтры.
+  - **Разведка/целеуказание:** база Romulus map/targetdb; из Q —
+    идентификация/классификация и глобальная firepower/threat-оценка;
+    активное исследование — отдельный синтез-кандидат (у Q его нет).
+  - **Расовые профили:** Q `var1..var14` и подтверждённые расовые правила —
+    policy-слой поверх Romulus-веток; без слепой замены.
+- **Следующее действие:** сводный список улучшений
+  (`ROMULUS-THEQ-IMPROVEMENTS.md`), затем патчи `RomQ_bot`, сборка,
+  поддержка арены и пробы.

@@ -241,3 +241,44 @@
   - Детали — `ROMULUS-THEQ-COLONIZATION-COMPARISON.md`.
 - **Следующее действие:** модуль «Военные корабли: постройка на базе, роли,
   вооружение, назначения, миссии и оборона».
+
+### 2026-12-19 — запуск модуля «Военные корабли / миссии / оборона»
+
+- **Действие:** модуль колонизации закрыт (коммит `f9d1b43`); запущены
+  два субагента: военно-флотовая логика Romulus и The Q (постройка на базе,
+  роли/корпуса, вооружение/торпеды/fighters, назначения/цели, миссии,
+  оборона/угрозы, отношения/расовые ветки). Код не меняется.
+
+### 2026-12-19 — получен отчёт по военной логике The Q
+
+- **Действие:** завершён разбор `THEQ-MILITARY-LOGIC.md` (216 строк,
+  субагент DeepSeek 4.1 Flash free).
+- **Что выяснено:**
+  - флот — часть централизованного MEMO-плана; warship-кандидат:
+    свой, `memo[30]==0`, `memo[36]==0`, `memo[33][hull]>5`;
+  - торпедные цели по hull `memo[34/35]` → target `(35+34)/2`;
+    `Warship Arming` перераспределяет торпы между своими с тем же tube и
+    догружает с базы `0xff6a`; `Armament Check` проверяет готовность,
+    низкие торпы/повреждение → `memo[30]=1`, waypoint к снабжению/ремонту,
+    supplies до `damage*5`;
+  - `Planetary Firepower Check` — тяжёлая оценка угроз/сил (distance,
+    race_relation, радиусы 3600/850/1650/3400, MEMO);
+  - `Warship Assignments`: Privateer (race5) rob/tow; иначе выбор
+    вражеской цели по relation==0, `memo[49]==1`, max `memo[33]`,
+    mission 7; `Warship Missions`: colonize-assist, weak/damaged →
+    `0x7949`, mission 3 fcode `mdq/md1`, Privateer support, intercept/tow,
+    fallback mission 2/enemy 6;
+  - `Default Mission`: `mission_group` + firepower-порог
+    (`beams*weapon^2*memo[0][98] >= 500`) → 2, иначе Birdmen 9/Cyborg? 10;
+    Privateer 9; Lizard 9 + налоговый бонус;
+  - `Enemy Set`: self-enemy очистка, `memo[20]` owner/coords, ближайший
+    враг ≤870;
+  - `Ship Movement`: hyperjump hull 51/77/87 при `dist(0,0,waypoint)>=2000`
+    и `memo[2]==0` → `fuel=min(fuel+51,maxFuel)`, `HYP`, warp 1; иначе
+    waypoint/warp/fuel шагами `warp^2*10(+9)`, gravity bonus, обход,
+    jitter ±2, дозаправка из `planet.neu`;
+  - оборона: threat mark `memo[16]` ≤830, fcode ATT/NUK/mkt scan 2000,
+    fighters/defensive builds; отношения `race_relation` 0=враг,
+    1=друг/допустимый.
+- **Решение:** пока нет — ждём отчёт по военной логике Romulus для
+  сравнения и решения по модулю.
